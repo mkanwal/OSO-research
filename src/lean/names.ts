@@ -2,6 +2,7 @@
 // An experiment without a name here shows its id; ids starting with "stub" are pipeline tests with stand-in agents.
 
 export const EXPERIMENT_NAMES: Record<string, string> = {
+  'code-sql40-haiku-3': "SQL database in layers, medium size (40 targets), strong and weak labs, money follows earnings: traditional, shared library, OSO α 0.2, 2 strong and 6 weak Claude Haiku labs, $0.75 a lab, f 0.5 in 4 epochs, five runs each, one repeat at a time (Dec 13)",
   'code-sql40-haiku-2': "SQL database in layers, medium size (40 targets), strong and weak labs, money follows earnings: STOPPED, no result, 12 runs at once overloaded the Mac (Dec 12)",
   'code-sql40-haiku-1': "SQL database in layers, medium size (40 targets), strong and weak labs, money follows earnings: VOID, repeat 1 only, a runner fault (Dec 11)",
   'code-sql-haiku-2-trad-fixed': "SQL database in layers, small size (20 targets): traditional again after the publishing fix, 4 Claude Haiku labs, $0.50 a lab, one run (Dec 11)",
@@ -69,6 +70,7 @@ export const EXPERIMENT_NAMES: Record<string, string> = {
 /** The question each experiment asks, in plain words: one piece of OSO's central question (which organizational
  *  structure gets the most out of a group). The letter is the core experiment it belongs to (A scaling, B incentives). */
 export const EXPERIMENT_QUESTIONS: Record<string, string> = {
+  'code-sql40-haiku-3': "The case the simulation (4ah) picked for OSO: labs of different strength, and money that follows earnings. On a coding set where most targets rest on a few hidden shared parts, does flow-back keep money with the strong labs that build those parts, and so solve more targets for the same money than sharing only?",
   'code-sql40-haiku-2': "The case the simulation (4ah) picked for OSO: labs of different strength, and money that follows earnings. On a coding set where most targets rest on a few hidden shared parts, does flow-back keep money with the strong labs that build those parts, and so solve more targets for the same money than sharing only?",
   'code-sql40-haiku-1': "The case the simulation (4ah) picked for OSO: labs of different strength, and money that follows earnings. On a coding set where most targets rest on a few hidden shared parts, does flow-back keep money with the strong labs that build those parts, and so solve more targets for the same money than sharing only?",
   'code-sql-haiku-2-trad-fixed': "Traditional in code-sql-haiku-2 was held back by a publishing fault. With the fault fixed, how many of the 20 targets does traditional solve?",

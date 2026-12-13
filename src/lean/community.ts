@@ -332,6 +332,30 @@ export const stopsRun = (message: string): string | null =>
   : /\b402\b|credits/i.test(message) ? 'out of credit'
   : null;
 
+/** A model call that came back with nothing (2026-12-12): an empty reply, "No messages returned from query", a call
+ *  cut off by a hook, or one that timed out. Not a lab's answer being refused: that is an ordinary failed turn. */
+export const isNoReply = (message: string) => /gave no reply|No messages returned from query|Hook cancelled|timed out/i.test(message);
+/** Stops a run when model calls keep coming back with nothing (code-sql40-haiku-2: 12 runs at once overloaded Claude
+ *  Code, about half of all turns got no reply, and the rounds ran on without them). Every turn is noted, in the order
+ *  turns end: `note` gives why the run should stop, or null. Stops at 8 no-replies in a row, or more than 20% of the
+ *  last 50 turns. */
+export class NoReplyGuard {
+  private recent: boolean[] = [];
+  private streak = 0;
+  private inRow: number;
+  private window: number;
+  private share: number;
+  constructor(inRow = 8, window = 50, share = 0.2) { this.inRow = inRow; this.window = window; this.share = share; }
+  note(noReply: boolean): string | null {
+    this.recent.push(noReply);
+    if (this.recent.length > this.window) this.recent.shift();
+    this.streak = noReply ? this.streak + 1 : 0;
+    const n = this.recent.filter(Boolean).length;
+    const why = this.streak >= this.inRow ? `${this.streak} model calls in a row` : this.recent.length >= this.window && n > this.share * this.window ? `${n} of the last ${this.window} model calls` : null;
+    return why ? `no reply from the model: ${why} came back empty (overloaded machine or provider); run this repeat again when calls work` : null;
+  }
+}
+
 export async function listPrices(models: string[]): Promise<Record<string, { input: number; output: number }>> {
   const res = await fetch(`${OPENROUTER_API}/models`);
   const data = (await res.json()) as { data: { id: string; pricing: { prompt: string; completion: string } }[] };
@@ -1132,6 +1156,7 @@ export async function runCommunity(opts: CommunityOptions, chatFor: (com: Commun
   }
   const chats = opts.agents.map((_, i) => chatFor(com, i));
   let stopped: string | undefined;
+  const guard = new NoReplyGuard();
   for (let round = firstRound; round <= opts.rounds && !com.done() && !stopped; round++) {
     com.fund(round);
     const before = [...com.earnings], spentBefore = [...com.spent], coordBefore = [...com.coord];
@@ -1158,7 +1183,7 @@ export async function runCommunity(opts: CommunityOptions, chatFor: (com: Commun
       appendFileSync(file, JSON.stringify(a) + '\n');
       const solved = com.targets.filter((t) => com.solved(t.publicId)).length;
       log(`  round ${round} · agent ${i + 1} (${a.model.split('/').pop()}): ${a.kind === 'target' ? `target ${a.target}` : a.kind === 'conjecture' ? `conjecture ${a.target}` : a.kind === 'lemma' ? `lemma ${a.name ?? '?'}` : a.kind === 'pass' ? 'passed' : 'no action'} ${a.ok ? 'accepted' : 'failed'}${a.reason ? ` (${a.reason})` : ''} · $${costOf(a).toFixed(3)} · ${solved}/${com.targets.length} targets solved`);
-    }).catch((e) => {
+    }).then(() => { guard.note(false); }, (e) => {
       const msg = (e as Error).message;
       log(`  round ${round} · agent ${i + 1}: error ${msg}`);
       // Kept in the log, so a lost turn is counted, not silently missing.
@@ -1167,11 +1192,11 @@ export async function runCommunity(opts: CommunityOptions, chatFor: (com: Commun
       appendFileSync(file, JSON.stringify(a) + '\n');
       // Out of credit, or the Claude subscription's usage limit: every later call fails too, so the run would only
       // look like labs giving up, and would use up its rounds on turns that never happened.
-      stopped = stopReason(msg, opts) ?? stopped;
+      stopped = stopReason(msg, opts) ?? guard.note(isNoReply(msg)) ?? stopped;
     })));
     com.settle(before);
   }
-  if (stopped) log(`  stopped: ${stopped}`);
+  if (stopped) { log(`  stopped: ${stopped}`); writeFileSync(join(dir, 'stopped.json'), JSON.stringify({ reason: stopped, round: com.actions.at(-1)?.round ?? 0 }) + '\n'); }
   const result: CommunityResult = { opts, actions: com.actions, library: com.library, earnings: com.earnings, spent: com.spent, ...(stopped ? { stopped } : {}), ledger: com.ledger, ...(opts.follow !== undefined ? { released: com.released, releases: com.releases } : {}), ...(opts.notebook ? { notebooks: com.notebooks, notebookCut: com.notebookCut } : {}) };
   result.audit = audit(result);
   if (!result.audit.ok) log(`  audit: ${result.audit.problems.join('; ')}`);

@@ -212,6 +212,39 @@ test('every setup states its rules in the same three lines; only the rule lines 
   assert.match(oso.join('\n'), /keeps 20%/);
 });
 
+test('no reply from the model: 8 in a row, or more than 20% of the last 50 turns, stops the run; a refused answer does not count', async () => {
+  const { NoReplyGuard, isNoReply } = await import('../src/lean/community.ts');
+  for (const m of ['Claude Code gave no reply: ', 'Claude Code gave no reply: Error: No messages returned from query', 'Claude Code gave no reply: SessionEnd hook [x] failed: Hook cancelled', 'the call timed out']) assert.ok(isNoReply(m), m);
+  for (const m of ['upstream 500 after retries', "Claude Code: You've hit your weekly limit", 'Failed 3 of 40 hidden tests']) assert.ok(!isNoReply(m), m);
+  // In a row: the 8th stops; a turn that came back (refused or not) starts the count again.
+  const g = new NoReplyGuard();
+  for (let k = 0; k < 7; k++) assert.equal(g.note(true), null);
+  assert.equal(g.note(false), null);
+  for (let k = 0; k < 7; k++) assert.equal(g.note(true), null);
+  assert.match(g.note(true)!, /^no reply from the model: 8 model calls in a row/);
+  // Scattered: 11 of the last 50 (more than 20%) stops; 10 of 50 does not.
+  const at = (bad: number) => { const h = new NoReplyGuard(); let out: string | null = null; for (let k = 0; k < 50; k++) out = h.note(k % 4 === 0 && k / 4 < bad) ?? out; return out; };
+  assert.equal(at(10), null);
+  assert.match(at(11)!, /11 of the last 50 model calls/);
+  // In a run: labs whose calls come back empty stop it after the 8th, with stopped.json and no more rounds.
+  const { runCommunity } = await import('../src/lean/community.ts');
+  const { mkdtempSync, readFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const root = mkdtempSync(join(tmpdir(), 'oso-noreply-'));
+  let calls = 0;
+  const empty = (async () => { calls++; throw new Error('Claude Code gave no reply: '); }) as never;
+  const r = await runCommunity({ rules: 'shared', agents: ['a', 'b'], budget: 1, rounds: 40, repairs: 0, alpha: 1, mint: 0, effort: 'low', knowledge: 'off' }, () => empty, () => 0, 'test-noreply', () => {}, root);
+  assert.match(r.stopped!, /8 model calls in a row/);
+  assert.equal(calls, 8, 'stops at the end of the round of the 8th');
+  assert.match(JSON.parse(readFileSync(join(root, 'test-noreply', 'stopped.json'), 'utf8')).reason, /no reply from the model/);
+  // An ordinary error does not stop it.
+  calls = 0;
+  const boom = (async () => { calls++; throw new Error('upstream 500 after retries'); }) as never;
+  const r2 = await runCommunity({ rules: 'shared', agents: ['a'], budget: 1, rounds: 12, repairs: 0, alpha: 1, mint: 0, effort: 'low', knowledge: 'off' }, () => boom, () => 0, 'test-noreply-500', () => {}, root);
+  assert.equal(r2.stopped, undefined);
+  assert.equal(calls, 12);
+});
+
 test('a turn that throws is kept in the log as an error, and not counted as a failed proof', async () => {
   const { runCommunity, stats } = await import('../src/lean/community.ts');
   const { mkdtempSync, readFileSync } = await import('node:fs');
