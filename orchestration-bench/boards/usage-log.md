@@ -9,3 +9,6 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-14 | Problem Expert | Goals rewrite and coding-benchmark survey | 134,608 | 34 | 3 min | none (no record) | 0 |
 | 2026-12-14 | Implementation Lead | Check the overview's 28 claims | 152,701 | 24 | 3 min | none (no record) | 0 |
 | 2026-12-14 | Problem Expert | goals-2 card questions | 93,119 | 6 | 1 min | none (no record) | 0 |
+| 2026-12-14 | Problem Expert (research) | Literature: coordination | 167,383 | 54 | 6.5 min | ~3 min, from the benchmark survey line | 0 |
+| 2026-12-14 | Problem Expert (research) | Literature: product view and method | 155,256 | 51 | 6.9 min | ~3 min, from the benchmark survey line | 0 |
+| 2026-12-14 | Problem Expert (research) | Literature: difficulty ladders | n/a | n/a | n/a | ~3 min, from the benchmark survey line | 0 |

@@ -4,177 +4,136 @@
 
 ## The point
 
-- **Measure the frontier as the 50% point of a fitted curve, not as "the highest rung reached".** Everyone who measures a capability frontier well (METR's time horizon, Epoch's capability index, IRT, Elo) fits a logistic curve of success against an item difficulty and reports where it crosses 50% (and 80%). "Highest rung reached" is noisy, depends on luck at one rung, and has no error bar. We need several seeds per rung and a fitted horizon with a confidence interval.
-- **Our difficulty axis should be structural, then calibrated, not human time.** METR's unit (human expert time) is expensive. In METR's latest suite only about 9% of time estimates come from real human baselines. We can measure structure directly: the number of verified sub-results, the depth and width of their graph, and how many intermediate nodes are hidden. We would then calibrate that axis empirically with an IRT fit on a reference panel of systems.
-- **The budget is part of the measurement.** A horizon only means something at a stated budget. Agents often fail to use extra budget: METR's long single agents plateaued, and the BATS paper found ReAct agents hit a ceiling. Report the horizon at two or three fixed budgets, or report a horizon-versus-budget curve. Matched-budget baselines are essential. At equal tokens, self-consistency or best-of-k often matches or beats elaborate multi-agent schemes (Wang et al. 2024; Tran & Kiela 2026). METR's own swarm experiments (Nov 2026) beat best-of-k only on decomposable tasks with exact feedback.
-- **Static public sets saturate in about a year, so the ladder has to be generated.** miniF2F is at about 99%. PutnamBench has claimed 100% solves (self-reported), and its leaderboard now ranks entries cheapest-first. METR's TH1.1 suite saturated within about a year. A generator with depth and width knobs (as in DyVal, GSM-∞, Reasoning Gym, TaskCraft) lets us add rungs at will and issue fresh instances against contamination.
-- **Existing graded formal-math sets grade by source, not by structure.** They grade by where problems come from (competition, undergraduate, PhD exam), and their intermediate lemmas are hidden. A few recent sets force agents to *build infrastructure*: FATE-X, AutoformBench, Vero, and the LeanMarathon setting. Those are the ones where coordination plausibly matters, and they are hardest. The colleague's Lean sets (depth in a reference lemma DAG) are already closer to our idea than any public benchmark.
-- **No coding benchmark scales dependency depth and width on purpose.** Whole-project builds (Commit0, NL2Repo, MirrorCode, Zero2Repo) vary in size naturally but not controllably. The synthetic, size-scaled sets (CABRA, Codoku) are single-agent-sized puzzles. A code ladder with a controllable module DAG would have to be built. Zero2Repo's validation recipe (the reference implementation must pass, mutants must fail) is the one to copy.
-- **The common shape for math and code is a node = statement + checker, edge = dependency graph.** Difficulty knobs: number of nodes, depth, width, per-node hardness, and the share of intermediate nodes given versus hidden. Hidden nodes test decomposition. Given nodes test parallel execution and integration. These are different coordination skills, and the ladder should vary them separately.
-- **Expect compounding.** If each step succeeds with chance p, the length done at success rate s is about ln s / ln p (Sinha et al. 2025). Accuracy decays sigmoidally with graph size (GSM-∞, DyVal). A coordination mechanism's value should therefore show up as a *slower decay* along the ladder: a later 50% crossing at the same budget. A uniform lift is not the signal to expect.
+- **Report the frontier as the 50% point of a fitted curve, not "the highest rung reached".** METR's time horizon, Epoch's capability index, IRT and Elo all fit a logistic curve of success against item difficulty and read off where it crosses 50% (and 80%). A single "highest rung" is luck-driven and has no error bar. So: several seeds per rung, a fitted horizon, a bootstrap interval.
+- **Make the difficulty axis structural, then calibrate it; don't use human time.** Human baselines are costly: only about 9% of METR's latest time estimates come from real baselines. We can measure structure directly (verified sub-results, graph depth and width, how many intermediate nodes are hidden) and calibrate it with an IRT fit on a small reference panel of systems.
+- **The budget is part of the measurement, and matched-budget baselines are essential.** A horizon only means something at a stated budget, and agents often don't use extra budget (METR's long single agents plateaued; BATS found ReAct agents hit a ceiling). At equal tokens, self-consistency or best-of-k often matches or beats elaborate multi-agent schemes (Wang et al. 2024; Tran & Kiela 2026). METR's November 2026 swarms beat best-of-k only on a decomposable task with exact feedback.
+- **Static public sets saturate in about a year, so the ladder must be generated.** miniF2F is at about 99%; PutnamBench has self-reported 100% claims and now ranks entries cheapest-first; METR's TH1.1 saturated within about a year. Generators with depth and width knobs (DyVal, GSM-∞, Reasoning Gym, TaskCraft) give rungs at will and fresh instances against contamination.
+- **Formal-math sets grade by where problems come from, not by structure, and hide the intermediate lemmas.** Only a few recent sets force agents to build infrastructure (FATE-X, AutoformBench, Vero, the LeanMarathon setting): the places where coordination plausibly matters, and the hardest. The colleague's Lean sets (depth in a reference lemma DAG) are closer to our idea than any public benchmark.
+- **No coding benchmark scales dependency depth or width on purpose.** Whole-project builds (Commit0, NL2Repo, MirrorCode, Zero2Repo) vary in size only naturally; the size-scaled synthetic sets (CABRA, Codoku) are single-agent puzzles. A code ladder with a controllable module DAG must be built. Copy Zero2Repo's validation: the reference implementation must pass, wrong mutants must fail.
+- **One shape fits both domains.** Node = statement + checker; edge = dependency. Knobs: number of nodes, depth, width, how hard each node is, and the share of intermediate nodes given versus hidden. Hidden nodes test decomposition; given nodes test parallel work and integration. Vary them separately.
+- **Expect compounding.** With per-step success p, the length completed at success rate s is about ln s / ln p (Sinha et al. 2025), and accuracy decays sigmoidally with graph size (GSM-∞, DyVal). A coordination mechanism should show up as a *slower decay* (a later 50% crossing at the same budget), not as a uniform lift.
 
-## 1. Measuring a capability frontier rather than a pass rate
+## 1. Measuring a frontier rather than a pass rate
 
-**METR task time horizon.** Each task gets a difficulty equal to the time a skilled human takes. For each model, METR fits success probability as a logistic function of log human time. The 50% horizon is the task length at which predicted success is 50%; the 80% horizon is shorter. Confidence intervals come from bootstrapping over task families, tasks and runs. Version history:
+**METR task time horizon.** Each task's difficulty is the time a skilled human takes. Success is fitted as a logistic function of log human time; the 50% horizon is where predicted success is 50% (the 80% horizon is shorter). Intervals come from bootstrapping over task families, tasks and runs. Versions:
+- TH1 (March 2025): doubling about every 7 months.
+- TH1.1 (January 2026): 228 tasks; 31 take 8 hours or more, but only 5 of those have measured baselines. Doubling since 2024: about 89 days.
+- TH2 (November 2026): 36 harder tasks in 12 families, split into verifiable and judgment subsets. Combined doubling: about 3.6 months. Frontier pooled 50% horizons: about 40 hours, with upper bounds past 1,000 hours.
 
-- TH1 (March 2025): about a 7-month doubling.
-- TH1.1 (January 2026): 228 tasks, of which 31 take 8 hours or more but only 5 of those have measured human baselines. Doubling since 2024 is about 89 days.
-- TH2 (November 2026): 36 tasks in 12 families, harder, with verifiable and judgment subsets. The combined TH1.1 + TH2 doubling is about 3.6 months. Frontier pooled 50% horizons are about 40 hours, with intervals so wide that the upper bounds run past 1,000 hours.
+*Pros:* an interpretable unit; one number per system with an interval; tolerates mixed task sizes. *Cons:* baselines are costly (now mostly researcher estimates); results are sensitive to which tasks are in the suite and to the scaffold (the Vivaria-to-Inspect move shifted some models); the ceiling keeps running out; budgets are set "to plateau performance", the opposite of our fixed-budget question.
 
-Pros for us:
-- An interpretable unit.
-- One number per system, with an interval.
-- Robust to mixing tasks of very different sizes.
+**METR's TH2 swarm experiments are the closest existing measurement to ours.** Agents shared a forum-style board with no leader and were compared with best-of-k at matched total token spend.
+- They helped consistently only on nanoGPT speedrunning: decomposable, exact grades, 5 agents.
+- They hurt where agents built their own feedback loops (overfitting to self-made validation sets).
+- They were mixed on serial or coordination tasks; once, a self-appointed coordinator became a bottleneck.
+- Results were sensitive to prompts and organisation, with no clean relation to swarm size; the experiments cost about $500k in tokens.
 
-Cons:
-- Human baselines are costly, and METR now relies mostly on researcher estimates.
-- Results are sensitive to task composition and to the scaffold (Vivaria against Inspect shifted some models).
-- The ceiling keeps running out.
-- Budgets are set "to plateau performance", which is the opposite of our fixed-budget question.
+Effects are small and fragile; expect the same.
 
-Directly relevant to us: METR's TH2 swarm experiments (a forum-style shared board, no leader) were compared against best-of-k at matched total token spend. Results by task type:
-- **Swarms helped consistently** only on a verifiable, decomposable task with exact grades (nanoGPT speedrun, 5 agents).
-- **Swarms hurt** when agents had to build their own feedback loops: they overfit to self-built validation sets.
-- **Results were mixed** on serial or coordination tasks. A self-appointed coordinator became a bottleneck.
-- **Overall**, outcomes were sensitive to prompts and organisation, with no clean relation to swarm size. The swarm experiments cost about $500k in tokens.
+**IRT and calibrated item banks.** IRT models P(success) = σ(a·(θ_system − b_item)): an ability θ per system, and a difficulty b and discrimination a per item.
+- Epoch's Capabilities Index fits this per benchmark (Bayesian); its slope says how fast a benchmark will saturate.
+- "Agent psychometrics" (Ge et al. 2026) predicts per-task success on agentic coding benchmarks. It splits ability into an LLM part and a scaffold part, which is exactly our "model vs organisation" split, and it predicts a new task's difficulty from its features without running agents.
+- ATLAS uses calibrated banks for adaptive testing: give each system the most informative items.
 
-This is the closest existing measurement to what we want, and it shows the effect sizes are small and fragile.
+*Pros:* systems and tasks on one scale; horizons comparable across ladders; tolerates missing data; adaptive testing saves budget. *Cons:* needs a calibration panel; item parameters drift as models change; one ability dimension, while coordination may be a second.
 
-**IRT and difficulty-calibrated item banks.** IRT models P(success) = σ(a·(θ_system − b_item)). It gives every item a difficulty b, every system an ability θ, and every item a discrimination a. Uses to date:
-- **Epoch's Capabilities Index** fits this at benchmark granularity (Bayesian; capability, difficulty and slope jointly). Its slope parameter tells you how fast a benchmark will saturate.
-- **"Agent psychometrics"** (Ge et al., 2026) predicts per-task success on agentic coding benchmarks. It splits ability into an **LLM component and a scaffold component**, which is exactly the "model vs organisation" split we care about. It also predicts difficulty for new tasks from task features without running agents.
-- **Adaptive testing (ATLAS)** uses calibrated banks to pick the most informative items for each system, which reduces cost.
+**Elo.** CodeElo submits to Codeforces and inherits problem difficulty from the human solver population; arena Elo needs head-to-head matches. For verifiable tasks, rating systems against tasks reduce to a Rasch model, and borrowing a human calibration isn't possible for synthetic tasks. Elo adds nothing over IRT for us.
 
-Pros:
-- Puts systems and tasks on one scale.
-- Makes horizons comparable across ladders.
-- Handles missing data.
-- Adaptive testing saves budget.
+**Performance-vs-budget curves.**
+- Repeated sampling raises coverage roughly log-linearly in the number of samples (Large Language Monkeys; from memory).
+- HAL (ICLR 2026) plots accuracy–cost Pareto frontiers over 21,730 rollouts. Higher reasoning effort *reduced* accuracy in 21 of 36 runs. A follow-up finds 27 of 35 frontier steps statistically unresolved, and reported costs off by up to 11.7×.
+- Cost-of-pass (expected dollars per correct solution) is a clean efficiency measure for the client's second axis.
+- Complex reasoning strategies mostly win through extra compute, and debate and Reflexion can degrade as budget grows (Wang et al., EMNLP 2024). Single agents match or beat multi-agent systems on multi-hop reasoning at equal thinking budgets (Tran & Kiela 2026).
 
-Cons:
-- Needs a panel of systems to calibrate. Item parameters drift as systems change.
-- Assumes one ability dimension, while coordination may be a second dimension.
+So every mechanism must be compared at equal budget with best-of-k and with one long-running agent.
 
-**Elo-style ratings.** Two styles:
-- **CodeElo** submits to Codeforces and computes a human-comparable rating. Problem difficulty is inherited from the human solver population.
-- **Arena-style Elo** needs head-to-head comparisons.
+**"How far up a ladder."** GSM-∞ and DyVal plot decay against a graph-complexity parameter: a ladder with a logistic fit. Sinha et al. derive the horizon from per-step accuracy. This is the cleanest match to our structural idea.
 
-Rating systems against tasks ("task as opponent") are equivalent to a Rasch/IRT model, so Elo adds nothing beyond IRT for verifiable tasks. Its one advantage, borrowed calibration from a large human population, is unavailable for our synthetic tasks.
+**With a fixed budget B,** the horizon becomes "the largest graph completed at 50% within B tokens". Two designs:
+1. **One fixed B for every rung:** the horizon is where the budget runs out, so capability and efficiency mix.
+2. **B scaled to each rung's reference cost:** this separates the two.
 
-**Performance-vs-budget curves.** Relevant work:
-- **Repeated sampling** raises coverage roughly log-linearly with the number of samples (Large Language Monkeys, 2024; from memory, not re-checked).
-- **HAL** (ICLR 2026) reports accuracy–cost Pareto frontiers across 21,730 rollouts. It found higher reasoning effort *reduced* accuracy in 21 of 36 runs. A follow-up found 27 of 35 frontier steps statistically unresolved, and reported costs off by up to 11.7× from token-based estimates.
-- **Cost-of-pass** (Erol et al.) is the expected dollars per correct solution, which is a clean efficiency measure for our second axis.
-- **Wang et al.** (EMNLP 2024) show complex reasoning strategies mostly win through extra compute. Multi-agent debate and Reflexion can *degrade* as budget grows. Tran & Kiela (2026) find single agents match or beat multi-agent systems on multi-hop reasoning at equal thinking-token budgets.
-
-Implication: every mechanism must be compared at equal budget against best-of-k and against one long-running agent.
-
-**"How far up a ladder".** GSM-∞ and DyVal report a decay curve against a graph-complexity parameter, which is a ladder with a logistic fit. Sinha et al. derive the horizon from per-step accuracy. This is the cleanest fit to our structural idea.
-
-**Under a fixed budget,** the horizon becomes "the largest graph a system completes at 50% with B tokens". Two designs:
-1. **Fixed absolute B across all rungs.** The horizon is then where the budget runs out. It mixes capability and efficiency.
-2. **B scaled with rung size** (for example, tokens proportional to the reference cost). This separates the two measures.
-
-The client's two measures map naturally onto (1) the horizon at fixed B and (2) cost-of-pass at a fixed rung.
+The client's two measures map onto (1) the horizon at fixed B and (2) cost-of-pass at a fixed rung.
 
 ## 2. Graded formal-math benchmarks
 
-- **miniF2F** has 488 problems (244 validation, 244 test) at olympiad, AIME/AMC and MATH level. Difficulty is set by source. Seed-Prover reports 99.6%, Hilbert 99.2%. It is saturated, and its intermediate lemmas are implicit.
-- **ProofNet** has 371 undergraduate textbook exercises, originally in Lean 3 (Lean 4 ports exist). Difficulty is by source; there are no explicit lemmas. Current state of the art not checked.
-- **PutnamBench**: the leaderboard counts 672 Lean problems.
-  - Seed-Prover (July 2025) reported 331/657, and Hilbert reported 462/660.
-  - In 2026, Logical Intelligence's Aleph (August) and NEAR AI (September) both *claim* 672/672. These are self-reports; I could not read the leaderboard rows.
-  - The leaderboard is now sorted cheapest-first, which itself signals saturation.
-- **FormalMATH** has 5,560 statements, autoformalized from olympiad to undergraduate level, with a 425-problem Lite subset. Its best prover got 16.46% at release (May 2025). Community reviewers found misformalized statements.
-- **Lean Workbook** has about 57k autoformalized contest problems, plus about 83k in its "Plus" split. It is a training corpus more than a ladder.
-- **miniCTX** has 762 theorems from 6 real Lean projects. Each theorem must be proved *in context*, using the project's own definitions and lemmas. miniCTX-v2 adds post-November-2024 theorems to limit contamination (its size was not checked). It is the closest public set to "lemmas available from a shared library", but those lemmas are given, not built.
-- **ProverBench** (DeepSeek-Prover-V2) has 325 problems, including 15 from AIME 2024–25.
-- **FATE**: FATE-M has 150 undergraduate problems, FATE-H 100 graduate problems, and FATE-X 100 PhD-qualifying-plus problems, all in algebra.
-  - Difficulty is tiered by level, and FATE-X goes beyond Mathlib, so agents must build new definitions and auxiliary lemmas.
-  - The best model had about 3% pass@64 on FATE-H and 0% on FATE-X at release (ICLR 2026).
-  - This is the best "top rungs" research-level set, but its tiers are human-labelled and coarse.
-- **AutoformBench** (Meta, October 2026) has 341 tasks from 24 advanced sources. The agent gets the informal proof and must build the missing definitions, lemmas and infrastructure. Success depends more on infrastructure-building than on domain. Per a secondary summary, top models need tens of millions of tokens to finish half the tasks (not confirmed in the abstract).
-- **Vero** (August 2026) has 43 multi-module Lean repositories requiring implementation and proofs together. The best agent fully solves 27 of 43. It bridges code and math.
-- **VeriSoftBench** has 500 proof obligations from verification repositories. Goedel-Prover-V2 solves about 5%.
+- **miniF2F:** 488 olympiad/AMC/AIME problems, graded by source. Saturated (Seed-Prover 99.6%, Hilbert 99.2%).
+- **ProofNet:** 371 undergraduate textbook exercises (Lean 3; Lean 4 ports exist). Current state of the art not checked.
+- **PutnamBench:** 672 Lean problems on the leaderboard. Seed-Prover had 331/657 (July 2025), Hilbert 462/660. In 2026, Aleph (August) and NEAR AI (September) both *claim* 672/672: self-reports, leaderboard rows not read. It now ranks entries cheapest-first.
+- **FormalMATH:** 5,560 autoformalized statements, olympiad to undergraduate (Lite: 425). 16.46% best at release (May 2025); reviewers found misformalized statements.
+- **Lean Workbook:** about 57k autoformalized contest problems, plus about 83k in "Plus". A training corpus, not a ladder.
+- **miniCTX:** 762 theorems from 6 real Lean projects, each proved *in context* using the project's own definitions and lemmas. v2 adds post-November-2024 theorems (size not checked). The closest public analogue of a shared lemma library, but the lemmas are given, not built.
+- **ProverBench** (DeepSeek-Prover-V2): 325 problems, 15 of them from AIME 2024–25.
+- **FATE:** algebra in three tiers: M (150, undergraduate), H (100, graduate), X (100, beyond PhD qualifying). FATE-X goes beyond Mathlib, so new definitions and auxiliary lemmas are needed. Best at release: about 3% pass@64 on H, 0% on X. The best research-level top rungs, but tiers are coarse and human-labelled.
+- **AutoformBench** (Meta, October 2026): 341 tasks from 24 advanced sources. The informal proof is given; the agent builds the missing definitions, lemmas and infrastructure, and success tracks infrastructure more than domain. "Tens of millions of tokens for half the tasks" is from a secondary summary, not the abstract.
+- **Vero** (August 2026): 43 multi-module Lean repositories needing implementations and proofs together; best agent fully solves 27. Spans code and math.
+- **VeriSoftBench:** 500 proof obligations from verification repositories; Goedel-Prover-V2 solves about 5%.
 
-**Library-building and subgoal settings (methods, not benchmarks):**
-- **LEGO-Prover** grows a library of more than 20,000 verified skills (lemmas) while proving miniF2F.
-- **LeanAgent** does lifelong learning over 23 repositories, with a curriculum ordered by theorem complexity, and proved 162 previously-`sorry` theorems.
-- **DreamProver** (2026) evolves a compact library of transferable lemmas in wake–sleep cycles.
-- **Subgoal decomposition**:
-  - DeepSeek-Prover-V2 sketches a proof and leaves `sorry` subgoals for a small prover.
-  - Hilbert recursively decomposes, with an informal reasoner, a prover, a retriever and a verifier. Here **the reasoner model mattered more than the prover**, which is an early role-assignment result.
-  - Seed-Prover keeps a "lemma pool" across runs.
-- **Explicit multi-agent Lean settings**:
-  - LeanMarathon (June 2026): a shared blueprint DAG in one Lean file, four contract-scoped agents, proved bottom-up in parallel CI-gated rounds, 258 lemmas for 7 targets from Erdős-problem papers.
-  - Market-mediated multi-agent proving: private and public libraries, merged after verification.
-  - A distributed autoformalization protocol ("Choir").
-  - These last two were seen only as titles and snippets.
-- **The colleague's sets** (`lean/README.md`, `lean/reference-dag*.md`): 42 reference theorems, 8 posted targets, with difficulty = depth in the reference proof DAG (1 + the deepest lemma used), up to depth 7, and bounty 4·2^(depth−1).
-  - Strengths: the depth is measured, and intermediate lemmas are hidden.
-  - Acknowledged caveat: the depth reflects *one* route, and agents may find shorter ones.
+**Methods that build libraries or split goals.**
+- LEGO-Prover grows a library of 20,000+ verified lemmas while proving miniF2F.
+- LeanAgent learns continually across 23 repositories, ordered by a theorem-complexity curriculum; it proved 162 previously-`sorry` theorems.
+- DreamProver (2026) evolves a compact library of transferable lemmas.
+- DeepSeek-Prover-V2 sketches a proof and leaves `sorry` subgoals for a small prover.
+- Hilbert decomposes recursively (reasoner, prover, retriever, verifier); the reasoner model mattered more than the prover, an early role-assignment result.
+- Seed-Prover keeps a lemma pool across runs.
 
-**Read-across.** Public sets give a coarse source-based ladder (miniF2F → Putnam → FATE-H → FATE-X/AutoformBench). Only the top rungs require building intermediate results. None gives a dependency graph with controllable size, and none is designed for agents sharing lemmas.
+**Explicit multi-agent Lean settings.**
+- LeanMarathon (June 2026): a shared blueprint DAG in one Lean file; four agents with set duties; proved bottom-up in parallel, CI-gated rounds; 258 lemmas for 7 targets from Erdős-problem papers.
+- Market-mediated proving (private and public libraries, merged after verification) and the "Choir" protocol: seen as snippets or titles only.
+
+**The colleague's sets** (`lean/README.md`, `lean/reference-dag*.md`): 42 reference theorems and 8 posted targets. Difficulty = depth in the reference proof DAG (1 + the deepest lemma used), up to 7, with bounty 4·2^(depth−1). Intermediate lemmas are hidden. Caveat (theirs): the depth is one route, and shorter ones may exist.
+
+**Read-across:** public sets give a coarse ladder by source (miniF2F → Putnam → FATE-H → FATE-X/AutoformBench). Only the top rungs require building intermediate results. None has a controllable dependency graph, and none is designed for agents sharing lemmas.
 
 ## 3. Graded coding benchmarks with growing dependency structure
 
-- **Commit0** (ICLR 2025): 54 Python libraries to implement from specification, skeleton and unit tests. Commit0-lite is the 16 libraries with fewer functions, so size is the implicit difficulty. Scoring gives partial credit (share of tests passed). Best at release: 21.46% on lite and under 7% on all. Current scores not checked.
-- **NL2Repo-Bench** (ICML 2026): 104 tasks with a requirements document only (about 19k tokens on average) and an empty workspace. Scored by the upstream pytest suite; average pass rate below 40%. Failures were premature stopping, loss of global coherence, and fragile cross-file dependencies, which are coordination-type failures.
-- **Zero2Repo** (September 2026): 11 tasks with a product requirements document, an interface contract and hidden tests, in four languages. The best agent solves 10 of 11. It is nearly saturated at birth, but its validation recipe is worth copying (reference passes, adversarial wrong implementations fail, no LLM judge).
-- **MirrorCode** (Epoch and METR): reimplement whole command-line programs without their source, with held-out tests (about 34%). The largest runs cost $2,600 and lasted 19 days. The best model scores 56%. Contamination is a concern because the originals are public. METR notes it showed fast doubling in late 2025.
-- **DevBench** (22 tasks), **ProjectEval** (20 tasks, 284 tests), **ProjDevBench** (20): small, from-scratch project builds. Difficulty is not structured.
-- **CABRA** (October 2026): 6,840 synthetic tasks built as call-graph transformations, with a size parameter on four axes. LLM accuracy falls with size, but agents stay near-perfect by using tools. This warns that "size" alone may not be hard for tool-using agents.
-- **Codoku** (September 2026): 300 generated "code sudoku" puzzles with controllable size. Proprietary models solve about half of the large ones. Renewable, but single-agent-sized.
-- The colleague's survey (`../benchmark-survey.md`) covers SWE-bench Pro/rebench, Terminal-Bench and MSEval, plus the CAID manager-worker result on Commit0.
+- **Commit0** (ICLR 2025): 54 Python libraries implemented from spec, skeleton and unit tests. "Lite" is the 16 libraries with fewer functions, so size is the implicit difficulty. Partial credit = share of tests passed. At release: 21.46% on lite, under 7% on all; current scores not checked.
+- **NL2Repo-Bench** (ICML 2026): 104 tasks; a requirements document (about 19k tokens) and an empty workspace; scored by the upstream pytest suite. Average pass rate under 40%. Its failure modes look like coordination failures: stopping early, losing global coherence, fragile cross-file dependencies.
+- **Zero2Repo** (September 2026): 11 tasks in four languages; a requirements document, an interface contract and hidden tests. Best agent 10/11, so near-saturated at release, but the validation recipe is worth copying (no LLM judge).
+- **MirrorCode** (Epoch and METR): reimplement whole command-line programs without their source; about 34% of tests held out. Best model 56%; the largest runs cost $2,600 over 19 days. The originals are public, so contamination is a worry.
+- **DevBench (22), ProjectEval (20 tasks, 284 tests), ProjDevBench (20):** small from-scratch builds with no difficulty structure.
+- **CABRA** (October 2026): 6,840 synthetic call-graph tasks with a size knob on four axes. LLM accuracy falls with size, but agents stay near-perfect using tools like grep. Size alone may not be hard for agents.
+- **Codoku** (September 2026): 300 generated "code sudoku" puzzles with a size knob; frontier models solve about half of the large ones. Renewable, but single-agent-sized.
+- SWE-bench Pro/rebench, Terminal-Bench, MSEval and CAID's manager-worker result on Commit0 are in `../benchmark-survey.md`.
 
-**Read-across.** Natural size variation (functions per library, commands per tool, lines of code) is the only "ladder" in real-project coding sets. Depth of the module dependency graph is never a controlled variable.
+**Read-across:** natural size (functions per library, commands per tool) is the only ladder in real-project coding sets. Depth of the module graph is never controlled.
 
 ## 4. Procedurally generated task graphs
 
 **General reasoning.**
-- **DyVal** (ICLR 2024) builds tasks from generated DAGs for arithmetic, logic and graph algorithms. Graph depth and width regulate complexity, and samples are generated fresh. Models that looked strong on static sets did poorly.
-- **GSM-∞** (ICML 2025) builds computational graphs dressed as word problems. Its knobs are the number of operations and distractor nodes. Accuracy decays sigmoidally with complexity.
-- **Reasoning Gym** (NeurIPS 2025) has more than 100 generators with difficulty parameters and code verifiers. ReSyn (2026) has an LLM write both the generator and the verifier.
-- **TaskCraft** (ICLR 2026) extends atomic tool tasks by *depth* (chain an answer into the next sub-problem) and *width* (combine independent sub-problems). It verifies only the increment at each step, which is a cheap way to keep long generated tasks correct.
-- **Faith and Fate** (2023, from memory) frames compositional tasks as computation graphs and shows accuracy collapses with graph depth and width.
+- DyVal (ICLR 2024): tasks from generated DAGs; depth and width set complexity. Models that looked strong on static sets did poorly.
+- GSM-∞ (ICML 2025): computational graphs written as word problems; knobs for the number of operations and distractor nodes. Accuracy decays sigmoidally.
+- Reasoning Gym (NeurIPS 2025): 100+ generators with difficulty parameters and code verifiers. ReSyn (2026) has an LLM write both generator and verifier.
+- TaskCraft (ICLR 2026): grows atomic tool tasks by *depth* (one answer feeds the next sub-problem) and *width* (independent sub-problems combined). Only each increment is verified, a cheap way to keep long generated tasks correct.
+- Faith and Fate (2023; from memory): accuracy collapses as computation-graph depth and width grow.
 
 **Formal math.**
-- **INT** (ICLR 2021) generates inequality theorems from field axioms, with knobs for 6 generalization types. From memory, these include axiom combinations and proof length; not checked in the abstract.
-- **"Lean meets theoretical computer science"** (2025–26) generates arbitrarily many Lean theorem-proof pairs from Busy Beaver and mixed Boolean-arithmetic families. DeepSeek-Prover-V2 solves about 57.5% and about 12% respectively.
-- An OpenReview submission (title not identified) generates high-depth Lean proofs by procedural forward reasoning from Lean Workbook states, with depth settings. Unverified beyond snippets.
-- Mathlib mutation and conjecturing pipelines (STP, Alchemy and others) generate training data but are not designed as ladders (not checked in detail).
+- INT (ICLR 2021) generates inequality theorems from field axioms, with knobs for 6 generalization types (axiom combinations and proof length, from memory).
+- "Lean meets theoretical computer science" generates unlimited Lean theorem-proof pairs from Busy Beaver and mixed Boolean-arithmetic families; DeepSeek-Prover-V2 solves about 57.5% and 12% respectively.
+- An unnamed OpenReview submission generates deep Lean proofs by forward reasoning from Lean Workbook states, with depth settings (snippets only).
+- Mathlib mutation and conjecturing pipelines (STP, Alchemy) make training data, not ladders (not checked in detail).
 
-**Code.**
-- CABRA and Codoku generate tasks with size knobs.
-- SWE-smith and R2E-style pipelines synthesize bugs at scale (see the colleague's survey).
-- I found no generator of multi-module *specifications* with a controllable dependency DAG and hidden tests. This is a gap we would fill.
+**Code.** CABRA and Codoku have size knobs; SWE-smith and R2E synthesize bugs at scale. I found no generator of multi-module *specifications* with a controllable dependency DAG and hidden tests. That is the gap we would fill.
 
 **What the generator work shows:**
 1. Accuracy against graph size is smooth and logistic-like, so a fitted horizon is well-posed.
 2. Fresh generation defeats contamination.
-3. Correctness of generated items is the main cost. The fixes are incremental verification (TaskCraft) and reference-plus-mutant validation (Zero2Repo).
-4. Pure size can be gamed by tools (CABRA). Per-node hardness must be a separate knob.
+3. Making generated items correct is the main cost. Fixes: verify only increments (TaskCraft); check that the reference passes and mutants fail (Zero2Repo).
+4. Tools can game pure size (CABRA), so per-node hardness needs its own knob.
 
-## 5. Implications for one ladder across math and coding
+## 5. One ladder for math and coding
 
-1. **Shared task model.** A task is a DAG. Each node is a statement plus a checker:
-   - in math, a Lean theorem statement, checked by the kernel with a banned-tactic list;
-   - in code, a module interface plus hidden unit tests.
+1. **The task model.** A task is a DAG of nodes, each a statement plus a checker: a Lean theorem checked by the kernel with banned tactics, or a module interface with hidden unit tests. Edges are dependencies (a cited lemma, an imported module); the target is the root. Partial credit = verified nodes, weighted by reference cost.
+2. **The knobs.** Each rung fixes:
+   - N nodes and depth D (width W ≈ N/D);
+   - per-node hardness h, calibrated by the single-agent solve rate on that node alone;
+   - visibility v of intermediate nodes: given, interfaces only, or hidden (the colleague's design);
+   - coupling: how much a node depends on definitions or APIs that the agents themselves design.
 
-   Edges are dependencies: a cited lemma, or an imported module. The target is the root. Partial credit is the verified nodes, weighted by the reference cost.
-2. **Knobs.** Each rung fixes:
-   - N (nodes) and D (depth), with width W ≈ N/D;
-   - per-node hardness h, calibrated by the single-agent solve rate for each node in isolation;
-   - the visibility v of intermediate nodes: all given, interfaces only, or hidden, the last being the colleague's design;
-   - coupling, meaning how much a node's statement depends on choices made in other nodes (definitions or APIs designed by the agents).
-
-   High W with given nodes rewards parallelism. High D with hidden nodes rewards decomposition and planning.
-3. **Difficulty value.** Fit an IRT difficulty b for each generated item on a small reference panel: a single agent, best-of-k, and one simple manager–worker setup, all at the same budget. Check that b is predictable from (N, D, h, v); Agent psychometrics shows feature-based prediction is feasible. Report each mechanism's horizon in rung units with bootstrap intervals, at 2–3 budgets.
-4. **Generators per domain.**
-   - **Math:** parameterized theory families (the colleague's sequence, sorting and matrix areas; algorithmic families like Busy Beaver), where the reference proof DAG is generated alongside, and depth is reported as "≤ reference depth".
-   - **Code:** generated specifications with a module DAG, a reference implementation, hidden tests, and mutant checks.
-   - Anchor both to a few real items (Commit0-lite libraries, FATE-H or AutoformBench tasks) to check that synthetic horizons predict real ones.
-5. **Baselines are part of the ladder.** Every rung is run with a single agent and best-of-k at equal budget. A mechanism "achieves harder tasks" only if its curve crosses 50% at a higher rung than both.
+   Wide graphs with given nodes reward parallel work; deep graphs with hidden nodes reward decomposition.
+3. **The difficulty value.** Fit an IRT difficulty b for each item on a small panel: a single agent, best-of-k, and a simple manager–worker, all at the same budget. Check that b is predictable from (N, D, h, v), which Agent psychometrics suggests is feasible. Report each mechanism's horizon in rung units with bootstrap intervals, at 2–3 budgets.
+4. **The generators.** Math: parameterized theory families (like the colleague's sequence, sorting and matrix areas, or algorithmic families like Busy Beaver), generating the reference proof DAG alongside and reporting depth as "≤ reference depth". Code: generated specs with a module DAG, a reference implementation, hidden tests and mutant checks. Anchor both to a few real items (Commit0-lite libraries, FATE-H or AutoformBench tasks) to test whether synthetic horizons predict real ones.
+5. **Baselines on every rung.** Run a single agent and best-of-k at equal budget on every rung. A mechanism "achieves harder tasks" only if its 50% crossing is higher than both.
 
 ## Main benchmarks
 
