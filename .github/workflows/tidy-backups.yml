@@ -1,0 +1,44 @@
+name: Tidy backup branches
+
+# Deletes backup/* branches whose work is already in main (firm decision 2026-11-13), so
+# agents' per-task backup branches do not pile up. Cloud sessions cannot delete branches;
+# GitHub can. A branch is deleted only when its tip commit is in main, and the delete is
+# pinned to that commit, so a branch an agent is still pushing to is never lost. Only
+# backup/* refs are touched. Logic: scripts/tidy-backups.sh.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only list what would be deleted'
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: tidy-backups
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  tidy:
+    name: Delete merged backup branches
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Delete backup/* branches already in main
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$DRY_RUN" = "true" ]; then
+            bash scripts/tidy-backups.sh --dry-run
+          else
+            bash scripts/tidy-backups.sh
+          fi

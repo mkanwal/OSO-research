@@ -1,0 +1,817 @@
+<title>Project progress</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<style>
+  /* The firm's plain-language progress dashboard (skill: progress-dashboard).
+   VOICE a calm status page for one reader, the client, on a phone
+   IDEA nearest first: his steps, then the stage now, then the route; every piece carries a bar
+   PICTURE progress bars ("n of m done", counted from the board by count.py) on each part and each stage
+   COLOUR neutral tokens below; when the project has a style kit (specs/style.md), replace the
+     token values (and the font, with its stylesheet link above this tag) with the kit's, in light and dark.
+     --tint marks what needs the client; --ok marks done; --accent and --fill mark now and links
+   TYPE the system font, tabular numbers for dates and counts
+   LAYOUT laptop: his steps, the parts in a grid, then the intro beside the route; phone: one column
+   The page holds no facts: everything comes from plain-picture.json, published beside it. */
+  :root {
+    --bg: #eef1f5;
+    --surface: #ffffff;
+    --raised: #f7f9fb;
+    --ink: #14202e;
+    --muted: #4a5868;
+    --line: #d6dde6;
+    --control: #7a8796;
+    --accent: #1f5fa8;
+    --fill: #1f5fa8;
+    --on-fill: #ffffff;
+    --tint: #ffe6d5;
+    --ok: #17704a;
+    --neutral: #6b7685;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --bg: #10161f;
+      --surface: #18212d;
+      --raised: #1e2936;
+      --ink: #e6edf5;
+      --muted: #a3b1c2;
+      --line: #2c3a4b;
+      --control: #74859a;
+      --accent: #8cb8f0;
+      --fill: #8cb8f0;
+      --on-fill: #0b1522;
+      --tint: #4a2f20;
+      --ok: #6fd39a;
+      --neutral: #8291a3;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --bg: #10161f;
+    --surface: #18212d;
+    --raised: #1e2936;
+    --ink: #e6edf5;
+    --muted: #a3b1c2;
+    --line: #2c3a4b;
+    --control: #74859a;
+    --accent: #8cb8f0;
+    --fill: #8cb8f0;
+    --on-fill: #0b1522;
+    --tint: #4a2f20;
+    --ok: #6fd39a;
+    --neutral: #8291a3;
+    color-scheme: dark;
+  }
+  * {
+    box-sizing: border-box;
+    min-width: 0;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font:
+      16px/1.55 system-ui,
+      -apple-system,
+      'Segoe UI',
+      sans-serif;
+    overflow-x: clip;
+  }
+  a {
+    color: var(--accent);
+  }
+  .band {
+    padding-block: clamp(22px, 4vw, 44px);
+    padding-left: max(5vw, 16px, env(safe-area-inset-left, 0px));
+    padding-right: max(5vw, 16px, env(safe-area-inset-right, 0px));
+  }
+  .wrap {
+    max-width: 1140px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: clamp(30px, 5vw, 44px);
+    line-height: 1.08;
+    letter-spacing: -0.02em;
+    margin: 0 0 10px;
+    font-weight: 600;
+  }
+  h2 {
+    font-size: clamp(22px, 3vw, 28px);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    margin: 0 0 6px;
+    font-weight: 600;
+  }
+  h3 {
+    font-size: 17px;
+    line-height: 1.3;
+    margin: 0;
+    font-weight: 600;
+  }
+  p {
+    margin: 0;
+  }
+  .lead {
+    font-size: clamp(18px, 2.2vw, 21px);
+    line-height: 1.45;
+    max-width: 46ch;
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .sub {
+    color: var(--muted);
+    margin-bottom: 18px;
+    max-width: 62ch;
+  }
+  .top {
+    border-bottom: 1px solid var(--line);
+    background: var(--surface);
+  }
+  .pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 16px;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-weight: 500;
+    text-decoration: none;
+    border: 1px solid var(--line);
+    background: var(--raised);
+    color: var(--ink);
+  }
+  .pill.you {
+    background: var(--tint);
+    border-color: transparent;
+  }
+  .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex: none;
+  }
+  .big {
+    display: grid;
+    gap: 28px;
+  }
+  @media (min-width: 880px) {
+    .big {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: 48px;
+    }
+    .big > div:first-child {
+      position: sticky;
+      top: 16px;
+      align-self: start;
+    }
+  }
+  .who {
+    list-style: none;
+    padding: 0;
+    margin: 20px 0 0;
+    display: grid;
+    gap: 12px;
+  }
+  .who li {
+    border-left: 3px solid var(--accent);
+    padding-left: 12px;
+  }
+  .who b {
+    font-weight: 600;
+  }
+  .route {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    position: relative;
+  }
+  .route li {
+    position: relative;
+    padding: 0 0 18px 34px;
+  }
+  .route li::before {
+    content: '';
+    position: absolute;
+    left: 10px;
+    top: 8px;
+    bottom: -8px;
+    width: 3px;
+    background: var(--line);
+  }
+  .route li:last-child::before {
+    display: none;
+  }
+  .route li.done::before {
+    background: var(--ok);
+  }
+  .stop {
+    position: absolute;
+    left: 2px;
+    top: 3px;
+    width: 19px;
+    height: 19px;
+    border-radius: 50%;
+    border: 3px solid var(--control);
+    background: var(--surface);
+  }
+  .done .stop {
+    background: var(--ok);
+    border-color: var(--ok);
+  }
+  .now .stop {
+    background: var(--fill);
+    border-color: var(--fill);
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--fill) 25%, transparent);
+  }
+  .next .stop {
+    border-color: var(--accent);
+  }
+  .tidy .stop {
+    border-color: var(--ok);
+  }
+  .route .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+  }
+  .meter {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0 6px;
+    font-size: 14px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .bar {
+    flex: 1;
+    max-width: 260px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+  }
+  .bar.full > span {
+    background: var(--ok);
+  }
+  .meter .n {
+    white-space: nowrap;
+  }
+  .dn {
+    font-size: 15px;
+    margin-top: 2px;
+  }
+  .dn b {
+    font-weight: 600;
+  }
+  .dn.next {
+    color: var(--muted);
+  }
+  .now .card-in {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 14px;
+    margin: -4px 0 0 -6px;
+  }
+  .chip {
+    display: inline-block;
+    font-size: 13px;
+    font-weight: 600;
+    border-radius: 999px;
+    padding: 1px 10px;
+    white-space: nowrap;
+    border: 1px solid var(--line);
+    color: var(--muted);
+    background: var(--raised);
+  }
+  .chip.done {
+    color: var(--ok);
+    border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+  }
+  .chip.now {
+    background: var(--fill);
+    color: var(--on-fill);
+    border-color: var(--fill);
+  }
+  .chip.next {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+  .chip.tidy {
+    color: var(--ok);
+    border-color: color-mix(in srgb, var(--ok) 40%, transparent);
+  }
+  .chip.you {
+    background: var(--tint);
+    color: var(--ink);
+    border-color: transparent;
+  }
+  .ask {
+    display: grid;
+    gap: 12px;
+  }
+  details.task {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+  }
+  details.task > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 16px 18px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 4px 14px;
+    align-items: start;
+  }
+  details.task > summary::-webkit-details-marker {
+    display: none;
+  }
+  details.task > summary:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 20px;
+  }
+  .num {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: var(--tint);
+    display: grid;
+    place-items: center;
+    font-weight: 600;
+  }
+  .caret {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--control);
+    display: grid;
+    place-items: center;
+    transition: transform 0.2s;
+  }
+  details[open] .caret {
+    transform: rotate(180deg);
+  }
+  .due {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-top: 2px;
+  }
+  .body {
+    padding: 0 18px 18px 64px;
+  }
+  @media (max-width: 600px) {
+    .body {
+      padding: 0 14px 16px;
+    }
+    details.task > summary {
+      padding: 14px;
+    }
+  }
+  .body .why {
+    margin-bottom: 12px;
+  }
+  .btn {
+    display: inline-block;
+    background: var(--fill);
+    color: var(--on-fill);
+    text-decoration: none;
+    font-weight: 600;
+    border-radius: 999px;
+    padding: 10px 18px;
+    margin-bottom: 14px;
+  }
+  ol.steps {
+    margin: 0;
+    padding-left: 22px;
+    display: grid;
+    gap: 10px;
+  }
+  ol.steps li::marker {
+    font-weight: 600;
+    color: var(--accent);
+  }
+  .code {
+    display: flex;
+    align-items: stretch;
+    margin-top: 6px;
+    border: 1px solid var(--control);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--raised);
+  }
+  .code code {
+    flex: 1;
+    padding: 9px 12px;
+    font:
+      14px/1.45 ui-monospace,
+      SFMono-Regular,
+      Menlo,
+      monospace;
+    overflow-wrap: anywhere;
+  }
+  .code button {
+    font:
+      600 14px system-ui,
+      sans-serif;
+    border: 0;
+    border-left: 1px solid var(--control);
+    background: var(--surface);
+    color: var(--accent);
+    padding: 0 14px;
+    cursor: pointer;
+    min-width: 64px;
+  }
+  .code button:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: -3px;
+  }
+  .group {
+    margin-top: 26px;
+  }
+  .group h3 {
+    margin-bottom: 8px;
+  }
+  .plainlist {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: grid;
+    gap: 10px;
+  }
+  .plainlist li {
+    border-top: 1px solid var(--line);
+    padding-top: 10px;
+  }
+  .mid {
+    background: var(--surface);
+    border-block: 1px solid var(--line);
+  }
+  .parts {
+    display: grid;
+    gap: 14px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  }
+  .part {
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 16px;
+    background: var(--bg);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .part .head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: start;
+  }
+  .part .meter {
+    margin: 2px 0 4px;
+  }
+  .changes {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  .changes li {
+    display: grid;
+    grid-template-columns: 4.2em minmax(0, 1fr);
+    gap: 14px;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+  }
+  .changes .d {
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .links {
+    display: grid;
+    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  }
+  .links a {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    align-items: center;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 14px;
+    text-decoration: none;
+    color: var(--ink);
+  }
+  .links a span:first-child {
+    text-decoration: underline;
+    text-decoration-color: var(--line);
+    text-underline-offset: 3px;
+  }
+  .err {
+    background: var(--tint);
+    border-radius: 16px;
+    padding: 14px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .caret {
+      transition: none;
+    }
+  }
+</style>
+
+<header class="band top">
+  <div class="wrap">
+    <h1 id="title">Project progress</h1>
+    <p class="muted" id="updated">Loading…</p>
+    <div class="pills" id="pills"></div>
+  </div>
+</header>
+
+<main>
+  <section class="band" id="you" aria-labelledby="h-you">
+    <div class="wrap">
+      <h2 id="h-you">What I need from you</h2>
+      <p class="sub">Tap one for its steps.</p>
+      <div class="ask" id="now"></div>
+      <div class="group">
+        <h3>Also open</h3>
+        <ul class="plainlist" id="also"></ul>
+      </div>
+      <div class="group">
+        <h3>Later</h3>
+        <p class="muted" style="margin-bottom: 8px">Nothing to do yet; steps come when ready.</p>
+        <ul class="plainlist" id="later"></ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="band mid" aria-labelledby="h-mid">
+    <div class="wrap">
+      <h2 id="h-mid">Now: <span id="mid-stage"></span></h2>
+      <p class="sub" id="mid-sum"></p>
+      <div class="parts" id="parts"></div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="h-big">
+    <div class="wrap big">
+      <div>
+        <h2 id="h-big">The big picture</h2>
+        <p class="lead" id="headline" style="margin-bottom: 8px"></p>
+        <p id="bp-what"></p>
+        <p class="muted" id="bp-why" style="margin-top: 8px"></p>
+        <ul class="who" id="who"></ul>
+      </div>
+      <div>
+        <h2>The route</h2>
+        <p class="sub" id="route-note"></p>
+        <ol class="route" id="route"></ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="h-chg" style="padding-top: 0">
+    <div class="wrap">
+      <h2 id="h-chg">Lately</h2>
+      <ul class="changes" id="changes"></ul>
+      <h2 style="margin-top: 32px">Links</h2>
+      <div class="links" id="links"></div>
+    </div>
+  </section>
+</main>
+
+<script>
+  {
+    const esc = (s) =>
+      String(s ?? '').replace(
+        /[&<>"']/g,
+        (c) =>
+          ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+          })[c],
+      );
+    const LABEL = {
+      done: 'Done',
+      now: 'Now',
+      next: 'Next',
+      later: 'Later',
+      you: 'Needs you',
+      waiting: 'Waiting',
+      tidy: 'Leftovers',
+    };
+    const chip = (s) => '<span class="chip ' + esc(s) + '">' + esc(LABEL[s] || s) + '</span>';
+    const $ = (id) => document.getElementById(id);
+    const link = (href, text) => '<a href="' + esc(href) + '">' + esc(text) + '</a>';
+
+    const meter = (c) => {
+      if (!c || !c.total) return '<div class="meter"><span class="n">Not started</span></div>';
+      const pct = Math.round((100 * c.done) / c.total);
+      return (
+        '<div class="meter"><span class="bar' +
+        (c.done === c.total ? ' full' : '') +
+        '" aria-hidden="true"><span style="width:' +
+        pct +
+        '%"></span></span><span class="n">' +
+        c.done +
+        ' of ' +
+        c.total +
+        ' done</span></div>'
+      );
+    };
+    const dn = (x) =>
+      (x.done ? '<p class="dn"><b>Done:</b> ' + esc(x.done) + '</p>' : '') +
+      (x.next ? '<p class="dn next"><b>Next:</b> ' + esc(x.next) + '</p>' : '');
+
+    const render = (d) => {
+      const bp = d.bigPicture,
+        need = d.needFromYou,
+        mid = d.medium;
+      if (d.title) $('title').textContent = d.title;
+      $('updated').textContent = 'Updated ' + d.updated + '. ' + (d.updatedNote || '');
+      $('pills').innerHTML =
+        '<a class="pill you" href="#you">' +
+        need.now.length +
+        ' thing' +
+        (need.now.length === 1 ? '' : 's') +
+        ' need you</a>' +
+        '<span class="pill"><span class="dot"></span>Now: ' +
+        esc(mid.stage) +
+        '</span>';
+
+      $('now').innerHTML = need.now.length
+        ? need.now
+            .map(
+              (t, i) =>
+                '<details class="task"><summary><span class="num">' +
+                (i + 1) +
+                '</span><div><h3>' +
+                esc(t.title) +
+                '</h3>' +
+                '<span class="muted">' +
+                esc(t.summary) +
+                '</span>' +
+                (t.due ? '<div class="due">' + esc(t.due) + '</div>' : '') +
+                '</div><span class="caret" aria-hidden="true">&#9662;</span></summary><div class="body">' +
+                '<p class="why"><b>Why:</b> ' +
+                esc(t.why) +
+                '</p>' +
+                (t.link
+                  ? '<a class="btn" href="' +
+                    esc(t.link) +
+                    '">' +
+                    esc(t.linkText || 'Open') +
+                    '</a>'
+                  : '') +
+                '<ol class="steps">' +
+                (t.steps || [])
+                  .map(
+                    (s) =>
+                      '<li>' +
+                      esc(s.text) +
+                      (s.code
+                        ? '<div class="code"><code>' +
+                          esc(s.code) +
+                          '</code><button type="button" data-copy="' +
+                          esc(s.code) +
+                          '">Copy</button></div>'
+                        : '') +
+                      '</li>',
+                  )
+                  .join('') +
+                '</ol></div></details>',
+            )
+            .join('')
+        : '<p class="muted">Nothing needs you right now.</p>';
+      const simple = (x) =>
+        '<li><b>' +
+        esc(x.title) +
+        '.</b> <span class="muted">' +
+        esc(x.why) +
+        '</span>' +
+        (x.link ? ' ' + link(x.link, x.linkText || 'Open') : '') +
+        '</li>';
+      $('also').innerHTML = (need.alsoOpen || []).map(simple).join('');
+      $('later').innerHTML = (need.later || []).map(simple).join('');
+
+      $('mid-stage').textContent = mid.stage;
+      $('mid-sum').textContent = mid.summary + (mid.alongside ? ' ' + mid.alongside : '');
+      $('parts').innerHTML = mid.parts
+        .map(
+          (p) =>
+            '<article class="part"><div class="head"><h3>' +
+            esc(p.name) +
+            '</h3>' +
+            chip(p.state) +
+            '</div>' +
+            meter(p.count) +
+            dn(p) +
+            '</article>',
+        )
+        .join('');
+
+      $('route-note').textContent = bp.routeNote || '';
+      $('headline').textContent = bp.headline;
+      $('bp-what').textContent = bp.what;
+      $('bp-why').textContent = bp.why;
+      $('who').innerHTML = bp.who
+        .map((w) => '<li><b>' + esc(w.name) + '.</b> ' + esc(w.what) + '</li>')
+        .join('');
+      $('route').innerHTML = bp.stages
+        .map(
+          (s) =>
+            '<li class="' +
+            esc(s.state) +
+            '"><span class="stop" aria-hidden="true"></span><div class="card-in">' +
+            '<div class="head"><h3>' +
+            esc(s.name) +
+            '</h3>' +
+            chip(s.state) +
+            '</div>' +
+            meter(s.count) +
+            dn(s) +
+            '</div></li>',
+        )
+        .join('');
+
+      $('changes').innerHTML = (d.changes || [])
+        .map(
+          (c) =>
+            '<li><span class="d">' +
+            esc(c.date) +
+            '</span><div><h3>' +
+            esc(c.title) +
+            '</h3><p class="muted">' +
+            esc(c.text) +
+            '</p></div></li>',
+        )
+        .join('');
+      const L = d.links || {};
+      const items = (d.cards || []).map((c) => [c.link, c.name, c.state]);
+      (L.more || []).forEach((m) => items.push([m.link, m.name, m.state || 'Live']));
+      if (L.everyTask) items.push([L.everyTask, 'Every task', 'Live']);
+      $('links').innerHTML = items
+        .map(
+          ([h, n, s]) =>
+            '<a href="' +
+            esc(h) +
+            '"><span>' +
+            esc(n) +
+            '</span><span class="chip' +
+            (s === 'Waiting on you' ? ' you' : '') +
+            '">' +
+            esc(s) +
+            '</span></a>',
+        )
+        .join('');
+    };
+
+    document.addEventListener('click', async (e) => {
+      const b = e.target.closest('button[data-copy]');
+      if (!b) return;
+      try {
+        await navigator.clipboard.writeText(b.dataset.copy);
+        b.textContent = 'Copied';
+      } catch (err) {
+        b.textContent = 'Select it';
+      }
+      setTimeout(() => {
+        b.textContent = 'Copy';
+      }, 1800);
+    });
+
+    fetch('plain-picture.json', { cache: 'no-store' })
+      .then((r) => {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      })
+      .then(render)
+      .catch(() => {
+        $('updated').innerHTML =
+          '<span class="err">This did not load. Try again in a minute, or ask the PM.</span>';
+      });
+  }
+</script>

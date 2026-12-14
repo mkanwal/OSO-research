@@ -1,0 +1,235 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.pd{--pd-active:var(--pd-c0);--pd-client:var(--color-warn);--pd-blocked:var(--color-bad);--pd-ready:var(--cds-chart-muted);--pd-done:var(--color-ok);font-family:var(--font-anthropic-sans);color:var(--color-fg)}
+.pd *{box-sizing:border-box;min-width:0}
+.pd h1{font-family:var(--font-anthropic-serif);font-weight:400;font-size:clamp(30px,4.4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 var(--cds-gap-sm)}
+.pd h2{font-size:var(--cds-font-size-heading);font-weight:var(--cds-font-weight-medium);margin:0}
+.pd h3{font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium);margin:0 0 var(--cds-gap-sm)}
+.pd-take{font-size:clamp(17px,2vw,20px);line-height:1.4;margin:0;max-width:62ch}
+.pd-take b{font-weight:var(--cds-font-weight-medium);font-variant-numeric:tabular-nums}
+.pd-fresh{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:var(--cds-gap-sm) 0 0}
+.pd-band{margin-top:var(--cds-gap-xl)}
+.pd-bandhead{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--cds-gap-sm);margin-bottom:var(--cds-gap-md)}
+.pd-legend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:0;padding:0;list-style:none}
+.pd-legend li{display:flex;align-items:center;gap:6px}
+.pd-key{width:10px;height:10px;border-radius:2px;display:inline-block}
+.pd-plan{position:relative;display:grid;gap:4px;min-height:200px}
+.pd-row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 7.5em;align-items:center;gap:var(--cds-gap-md);width:100%;padding:8px 10px;border:1px solid transparent;border-radius:var(--cds-radius);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.pd-row:hover{background:var(--color-panel)}
+.pd-row:focus-visible{outline:2px solid var(--pd-active);outline-offset:1px}
+.pd-row[aria-pressed=true]{background:var(--color-panel);border-color:var(--color-border-line)}
+.pd-row.pd-side{opacity:.8}
+.pd-rname{display:flex;flex-direction:column;line-height:1.25}
+.pd-rname b{font-weight:var(--cds-font-weight-medium)}
+.pd-rname span{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pd-bar{display:flex;height:14px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--color-fg) 6%,transparent)}
+.pd-bar i{display:block;height:100%}
+.pd-bar i+i{border-left:1px solid var(--color-bg)}
+.pd-rnum{font-size:var(--cds-font-size-caption);color:var(--color-fg-muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pd-rnum b{color:var(--color-fg);font-size:var(--cds-font-size-body);font-weight:var(--cds-font-weight-medium)}
+.pd-now{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--cds-gap-sm);margin-bottom:var(--cds-gap-md)}
+.pd-figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:var(--cds-gap-sm);margin-bottom:var(--cds-gap-lg);min-height:84px}
+.pd-fig{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-md);border-top:3px solid var(--pd-k)}
+.pd-fig div{font-family:var(--font-anthropic-serif);font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
+.pd-fig span{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.pd-cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:var(--cds-gap-xl);align-items:start}
+.pd-group{margin:0 0 var(--cds-gap-lg)}
+.pd-group h3{display:flex;align-items:center;gap:8px}
+.pd-list{list-style:none;margin:0;padding:0;border-top:1px solid var(--color-border-line)}
+.pd-list li{padding:10px 0 10px 14px;border-bottom:1px solid var(--color-border-line);position:relative}
+.pd-list li::before{content:"";position:absolute;left:0;top:14px;width:6px;height:6px;border-radius:50%;background:var(--pd-k)}
+.pd-t{font-weight:var(--cds-font-weight-medium);line-height:1.35}
+.pd-o{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption)}
+.pd-s{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);line-height:1.45;margin-top:2px;overflow-wrap:anywhere}
+.pd-done summary{cursor:pointer;color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);padding:6px 0}
+.pd-aside{display:grid;gap:var(--cds-gap-lg)}
+.pd-card{background:var(--color-panel);border:1px solid var(--color-border-line);border-radius:var(--cds-radius);padding:var(--cds-pad-lg)}
+.pd-card .pd-list{border-top:0}
+.pd-card .pd-list li:last-child{border-bottom:0}
+.pd-log{list-style:none;margin:0;padding:0}
+.pd-log li{padding:8px 0;border-bottom:1px solid var(--color-border-line);font-size:var(--cds-font-size-caption);line-height:1.45}
+.pd-log li:last-child{border-bottom:0}
+.pd-log time{display:block;color:var(--color-fg-muted);font-variant-numeric:tabular-nums}
+.pd-empty{color:var(--color-fg-muted);font-size:var(--cds-font-size-caption);margin:0}
+.pd-tip{position:absolute;z-index:2;pointer-events:none;background:var(--cds-surface-popover);border:1px solid var(--cds-border);box-shadow:var(--cds-shadow-popover);border-radius:var(--cds-radius);padding:8px 10px;font-size:var(--cds-font-size-caption);line-height:1.5;white-space:nowrap}
+@media (max-width:760px){.pd-cols{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:560px){.pd-row{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}.pd-bar{grid-column:1/-1;grid-row:2}}
+@media (prefers-reduced-motion:no-preference){.pd-bar i{transition:flex-grow var(--cds-dur-slow) var(--cds-ease-out)}}
+</style>
+
+<div class="pd">
+  <header id="top">
+    <h1 id="title">Project progress</h1>
+    <p class="pd-take dash-skeleton" data-draw="takeaway">—</p>
+    <p class="pd-fresh">Drawn from the task board and board log. Made <span data-draw="made" data-source="about" data-field="made" data-row="0">—</span>; the PM refreshes it at each milestone.</p>
+  </header>
+
+  <section class="pd-band" id="plan">
+    <div class="pd-bandhead">
+      <h2>The whole plan</h2>
+      <ul class="pd-legend" aria-label="Legend">
+        <li><i class="pd-key" style="background:var(--pd-done)"></i>Done</li>
+        <li><i class="pd-key" style="background:var(--pd-active)"></i>In progress</li>
+        <li><i class="pd-key" style="background:var(--pd-client)"></i>Waiting on you</li>
+        <li><i class="pd-key" style="background:var(--pd-blocked)"></i>Blocked</li>
+        <li><i class="pd-key" style="background:var(--pd-ready)"></i>Up next or later</li>
+      </ul>
+    </div>
+    <div class="pd-plan dash-skeleton" data-draw="plan" data-source="sections"></div>
+  </section>
+
+  <section class="pd-band" id="now">
+    <div class="pd-now">
+      <h2 id="now-title">Now: <span data-draw="focusname">—</span></h2>
+    </div>
+    <div class="pd-figs" data-draw="figs" data-source="sections"></div>
+    <div class="pd-cols">
+      <div id="tasks" data-draw="tasks" data-source="tasks"></div>
+      <aside class="pd-aside">
+        <div class="pd-card" id="you">
+          <h3>Waiting on you</h3>
+          <ul class="pd-list" data-draw="you" data-source="tasks"></ul>
+        </div>
+        <div class="pd-card" id="latest">
+          <h3>Latest</h3>
+          <ol class="pd-log" data-draw="latest" data-source="updates"></ol>
+        </div>
+      </aside>
+    </div>
+  </section>
+</div>
+
+<script>
+{
+  const STATES = [
+    ['active', 'In progress', 'var(--pd-active)'],
+    ['client', 'Waiting on you', 'var(--pd-client)'],
+    ['blocked', 'Blocked', 'var(--pd-blocked)'],
+    ['ready', 'Up next', 'var(--pd-ready)'],
+    ['later', 'Later', 'var(--pd-ready)'],
+    ['done', 'Done', 'var(--pd-done)'],
+  ];
+  const BAR = ['done', 'active', 'client', 'blocked', 'ready', 'later'];
+  const label = Object.fromEntries(STATES.map((s) => [s[0], s[1]]));
+  const color = Object.fromEntries(STATES.map((s) => [s[0], s[2]]));
+  const enc = (v) => String(v).replace(/%/g, '%25').replace(/&/g, '%26').replace(/=/g, '%3D');
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const mark = (e, src, field, where) => { e.dataset.source = src; e.dataset.field = field; if (where) e.dataset.where = where; return e; };
+  const head = (name) => { const i = String(name).indexOf(':'); return i < 0 ? [name, ''] : [name.slice(0, i), name.slice(i + 1).trim()]; };
+  const ok = (...ids) => ids.every((id) => dash.data(id).status === 'ok');
+  const failed = (...ids) => ids.some((id) => ['error', 'missing'].includes(dash.data(id).status));
+  const pd = (window.pdState = window.pdState || { pick: null });
+  const focus = () => {
+    const secs = dash.data('sections').data || [];
+    const fromAbout = ok('about') ? dash.data('about').data[0]?.focus : null;
+    return secs.find((s) => s.section === pd.pick) || secs.find((s) => s.section === fromAbout) || secs.find((s) => s.focus) || secs[0];
+  };
+  const redraw = () => ['plan', 'focusname', 'figs', 'tasks', 'takeaway'].forEach((n) => dash.draw(n));
+  const notLoaded = (el, ids) => { el.replaceChildren(mk('p', 'pd-empty', failed(...ids) ? 'This part did not load.' : '—')); };
+
+  document.querySelectorAll('.pd').forEach((e) => e.style.setProperty('--pd-c0', dash.colors[0]));
+
+  dash.draw('made', (el) => {
+    el.textContent = ok('about') ? d3.utcFormat('%-d %b %Y, %H:%M UTC')(new Date(dash.data('about').data[0].made.replace('Z', ':00Z'))) : '—';
+  });
+
+  dash.draw('takeaway', (el) => {
+    if (!ok('sections', 'about')) return notLoaded(el, ['sections', 'about']);
+    el.classList.remove('dash-skeleton');
+    const s = focus(), a = dash.data('about').data[0];
+    const w = 'section=' + enc(s.section);
+    const num = (field, v) => mark(mk('b', null, v), 'sections', field, w);
+    const parts = [head(s.section)[0] + ': ', num('done', s.done), ' of ', num('total', s.total), ' tasks done, ', num('active', s.active), ' in progress, ', num('blocked', s.blocked), ' blocked. '];
+    const you = mark(mk('b', null, a.client_waiting), 'about', 'client_waiting'); you.dataset.row = '0';
+    parts.push(a.client_waiting === 1 ? 'One task waits on you.' : '', a.client_waiting === 0 ? 'Nothing waits on you.' : '');
+    if (a.client_waiting > 1) parts.push(you, ' tasks wait on you.');
+    el.replaceChildren(...parts.map((p) => (typeof p === 'string' ? document.createTextNode(p) : p)));
+  });
+
+  dash.draw('plan', (el) => {
+    if (!ok('sections')) return notLoaded(el, ['sections']);
+    el.classList.remove('dash-skeleton');
+    const secs = dash.data('sections').data, f = focus();
+    const tip = mk('div', 'pd-tip'); tip.hidden = true;
+    const rows = secs.map((s) => {
+      const b = mk('button', 'pd-row' + (s.plan ? '' : ' pd-side')); b.type = 'button';
+      b.setAttribute('aria-pressed', String(s.section === f.section));
+      const [h, rest] = head(s.section);
+      const nm = mk('span', 'pd-rname'); nm.append(mk('b', null, h), mk('span', null, rest));
+      const bar = mk('span', 'pd-bar'); bar.setAttribute('role', 'img');
+      bar.setAttribute('aria-label', `${h}: ` + BAR.filter((k) => s[k]).map((k) => `${s[k]} ${label[k].toLowerCase()}`).join(', '));
+      BAR.forEach((k) => { if (s[k]) { const i = mk('i'); i.style.flexGrow = s[k]; i.style.background = color[k]; if (k === 'later') i.style.opacity = '.55'; bar.append(i); } });
+      const n = mk('span', 'pd-rnum'); n.append(mark(mk('b', null, s.done), 'sections', 'done', 'section=' + enc(s.section)), ` of ${s.total} done`);
+      b.append(nm, bar, n);
+      b.onclick = () => { pd.pick = s.section; redraw(); document.getElementById('now')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+      b.onmouseenter = () => {
+        tip.replaceChildren(mk('b', null, h), ...BAR.filter((k) => s[k]).map((k) => mk('div', null, `${label[k]}: ${s[k]}`)));
+        tip.hidden = false;
+        const r = bar.getBoundingClientRect(), p = el.getBoundingClientRect();
+        tip.style.left = Math.max(0, Math.min(r.left - p.left, p.width - 180)) + 'px';
+        tip.style.top = (r.bottom - p.top + 6) + 'px';
+      };
+      b.onmouseleave = () => { tip.hidden = true; };
+      return b;
+    });
+    el.replaceChildren(...rows, tip);
+  });
+
+  dash.draw('focusname', (el) => { el.textContent = ok('sections') ? focus().section : '—'; });
+
+  dash.draw('figs', (el) => {
+    if (!ok('sections')) return notLoaded(el, ['sections']);
+    const s = focus(), w = 'section=' + enc(s.section);
+    el.replaceChildren(...['done', 'active', 'client', 'blocked', 'ready'].map((k) => {
+      const c = mk('div', 'pd-fig'); c.style.setProperty('--pd-k', color[k]);
+      const v = k === 'ready' ? s.ready + s.later : s[k];
+      const d = mk('div', null, v); if (k !== 'ready') mark(d, 'sections', k, w);
+      c.append(d, mk('span', null, k === 'ready' ? 'Up next or later' : label[k]));
+      return c;
+    }));
+  });
+
+  const item = (t, withSection) => {
+    const li = mk('li'); li.style.setProperty('--pd-k', color[t.state]);
+    const w = 'id=' + enc(t.id);
+    li.append(mark(mk('div', 'pd-t', t.task), 'tasks', 'task', w));
+    const o = mk('div', 'pd-o');
+    o.append(mark(mk('span', null, t.owner || '—'), 'tasks', 'owner', w), ' · ', mark(mk('span', null, t.id), 'tasks', 'id', w));
+    if (withSection) o.append(' · ' + head(t.section)[0]);
+    li.append(o, mark(mk('div', 'pd-s', t.status), 'tasks', 'status', w));
+    return li;
+  };
+
+  dash.draw('tasks', (el) => {
+    if (!ok('tasks', 'sections')) return notLoaded(el, ['tasks', 'sections']);
+    const f = focus(), rows = dash.data('tasks').data.filter((t) => t.section === f.section);
+    const out = [];
+    STATES.forEach(([k, name]) => {
+      const g = rows.filter((t) => t.state === k);
+      if (!g.length) return;
+      const ul = mk('ul', 'pd-list'); ul.append(...g.map((t) => item(t)));
+      const h = mk('h3'); const key = mk('i', 'pd-key'); key.style.background = color[k];
+      h.append(key, `${name} (${g.length})`);
+      if (k === 'done') { const d = mk('details', 'pd-group pd-done'); d.append(mk('summary', null, `Done (${g.length})`), ul); out.push(d); }
+      else { const sec = mk('div', 'pd-group'); sec.append(h, ul); out.push(sec); }
+    });
+    el.replaceChildren(...(out.length ? out : [mk('p', 'pd-empty', 'No tasks in this part of the board.')]));
+  });
+
+  dash.draw('you', (el) => {
+    if (!ok('tasks')) return notLoaded(el, ['tasks']);
+    const rows = dash.data('tasks').data.filter((t) => t.state === 'client');
+    el.replaceChildren(...(rows.length ? rows.map((t) => item(t, true)) : [mk('li', 'pd-empty', 'Nothing waits on you.')]));
+  });
+
+  dash.draw('latest', (el) => {
+    if (!ok('updates')) return notLoaded(el, ['updates']);
+    el.replaceChildren(...dash.data('updates').data.slice(0, 8).map((u) => {
+      const li = mk('li'); const w = 'order=' + u.order;
+      li.append(mark(mk('time', null, u.when), 'updates', 'when', w), mark(mk('span', null, u.text), 'updates', 'text', w));
+      return li;
+    }));
+  });
+}
+</script>

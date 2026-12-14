@@ -1,0 +1,32 @@
+<title>Project progress</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+:root{--color-bg:#ffffff;--color-fg:#16181d;--color-fg-muted:#5b6170;--color-panel:#f2f4f8;--color-border-line:#dde1ea;--color-ok:#2f8a57;--color-warn:#c27a00;--color-bad:#c2362f;--cds-chart-muted:#9aa3b5;--cds-border:#dde1ea;--cds-surface-popover:#ffffff;--cds-shadow-popover:0 4px 16px rgba(20,24,36,.12);--pd-c0:#1240e0}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--color-bg:#0f1218;--color-fg:#e8eaf0;--color-fg-muted:#a0a7b6;--color-panel:#1a1f29;--color-border-line:#2b3240;--color-ok:#4cb67b;--color-warn:#e0a030;--color-bad:#e5675f;--cds-chart-muted:#6c7588;--cds-border:#2b3240;--cds-surface-popover:#1a1f29;--cds-shadow-popover:0 4px 16px rgba(0,0,0,.5);--pd-c0:#6f8cff;color-scheme:dark}}
+:root[data-theme="dark"]{--color-bg:#0f1218;--color-fg:#e8eaf0;--color-fg-muted:#a0a7b6;--color-panel:#1a1f29;--color-border-line:#2b3240;--color-ok:#4cb67b;--color-warn:#e0a030;--color-bad:#e5675f;--cds-chart-muted:#6c7588;--cds-border:#2b3240;--cds-surface-popover:#1a1f29;--cds-shadow-popover:0 4px 16px rgba(0,0,0,.5);--pd-c0:#6f8cff;color-scheme:dark}
+:root{--font-anthropic-sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;--font-anthropic-serif:Georgia,"Times New Roman",serif;--cds-font-size-body:15px;--cds-font-size-caption:13px;--cds-font-size-heading:18px;--cds-font-weight-medium:600;--cds-gap-sm:8px;--cds-gap-md:14px;--cds-gap-lg:20px;--cds-gap-xl:32px;--cds-pad-md:12px;--cds-pad-lg:18px;--cds-radius:8px;--cds-dur-slow:.4s;--cds-ease-out:cubic-bezier(.2,.7,.2,1)}
+body{background:var(--color-bg);color:var(--color-fg);padding-block:24px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pd{max-width:1180px;margin:0 auto}
+.dash-skeleton:empty{min-height:40px}
+</style>
+<script>
+{
+  // Stand-in for the Dashboard type's runtime (not offered on this account): data from the four JSON files published beside the page.
+  const ids = ['about', 'sections', 'tasks', 'updates'];
+  const store = Object.fromEntries(ids.map((id) => [id, { status: 'loading', data: null }]));
+  const fns = {};
+  const run = (name) => { const f = fns[name]; if (!f) return; document.querySelectorAll('[data-draw="' + name + '"]').forEach((el) => { try { f(el); } catch (e) { el.textContent = 'This part did not load.'; } }); };
+  window.dash = {
+    colors: [getComputedStyle(document.documentElement).getPropertyValue('--pd-c0').trim() || '#1240e0'],
+    data: (id) => store[id] || { status: 'missing', data: null },
+    draw: (name, fn) => { if (fn) fns[name] = fn; if (document.readyState === 'loading') return; run(name); },
+  };
+  const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const p2 = (n) => String(n).padStart(2, '0');
+  window.d3 = { utcFormat: () => (d) => d.getUTCDate() + ' ' + M[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ', ' + p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()) + ' UTC' };
+  const all = () => Object.keys(fns).forEach(run);
+  Promise.all(ids.map((id) => fetch(id + '.json', { cache: 'no-store' }).then((r) => { if (!r.ok) throw 0; return r.json(); })
+    .then((d) => { store[id] = { status: 'ok', data: d }; }, () => { store[id] = { status: 'error', data: null }; }))).then(all);
+  document.addEventListener('DOMContentLoaded', all);
+}
+</script>

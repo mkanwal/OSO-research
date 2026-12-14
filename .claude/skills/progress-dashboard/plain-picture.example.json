@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "title": "Tool Library progress",
+  "updated": "2026-01-15",
+  "updatedNote": "Facts as of the board log's line of 15 January, 09:00 UTC.",
+  "links": {
+    "everyTask": "https://example.com/every-task",
+    "more": [{ "name": "The test site", "link": "https://example.com/test-site", "state": "Live" }]
+  },
+  "needFromYou": {
+    "now": [
+      {
+        "id": "launch-texts",
+        "title": "Answer the welcome-texts cards, reply \"done\"",
+        "summary": "4 questions, then approve the welcome email.",
+        "why": "Neighbours can sign up once the welcome email is approved.",
+        "link": "https://example.com/cards/welcome-texts",
+        "linkText": "Open the cards",
+        "steps": [
+          { "text": "Open the cards (button above)." },
+          { "text": "Answer each question. The recommended option is marked." },
+          { "text": "Send. You should see a review screen listing your answers." },
+          { "text": "Reply in chat:", "code": "done" }
+        ]
+      },
+      {
+        "id": "test-site-update",
+        "title": "Update the test site",
+        "summary": "One paste. It shows what changes, asks you, then updates.",
+        "why": "So you can try borrowing a tool yourself.",
+        "due": "By 20 January",
+        "steps": [
+          { "text": "Open your cloud console's shell, signed in as yourself." },
+          { "text": "Paste this:", "code": "cd ~/tool-library && git pull -q && bash scripts/update-test-site.sh" },
+          { "text": "You should see a list of changes, then \"Type yes to update\"." },
+          { "text": "Type this and press Enter:", "code": "yes" },
+          { "text": "Send the PM the last 3 lines." }
+        ]
+      }
+    ],
+    "alsoOpen": [
+      {
+        "title": "Feedback on the borrowing rules",
+        "why": "Sent 10 January. Reminders wait for it. Ask the PM to resend."
+      }
+    ],
+    "later": [
+      { "title": "A web address", "why": "For sign-in emails, at the very end." },
+      { "title": "The card that opens the app to everyone", "why": "Once every check is done." }
+    ]
+  },
+  "medium": {
+    "stage": "Neighbours borrow a first tool",
+    "summary": "Signing up works. Borrowing waits for your texts.",
+    "alongside": "",
+    "parts": [
+      {
+        "name": "Signing up",
+        "state": "done",
+        "done": "Neighbours sign up by email and sign in with a link.",
+        "next": "Your approved words in the welcome email.",
+        "tasks": ["DP-010", "DP-011"]
+      },
+      {
+        "name": "The welcome texts",
+        "state": "you",
+        "done": "Drafted; with you on the cards.",
+        "next": "Your approval.",
+        "tasks": ["DP-012"]
+      },
+      {
+        "name": "Borrowing and returning",
+        "state": "next",
+        "next": "Ask for a tool, pick a day, get a reminder before it is due back.",
+        "tasks": ["DP-013", "DP-014"]
+      }
+    ]
+  },
+  "bigPicture": {
+    "headline": "An app for lending tools between neighbours.",
+    "what": "People list the tools they own and borrow what they need from people nearby.",
+    "why": "Fewer tools bought for one job; neighbours meet.",
+    "routeNote": "The stages of the plan you approved.",
+    "who": [
+      { "name": "Lenders", "what": "List a tool in a minute; see who has it." },
+      { "name": "Borrowers", "what": "Find a tool nearby and book it." },
+      { "name": "You", "what": "Decide who can join and watch the cost." }
+    ],
+    "stages": [
+      {
+        "name": "A first version to try",
+        "state": "done",
+        "done": "You tried listing a tool on the test site.",
+        "tasks": ["DP-001", "DP-002"]
+      },
+      {
+        "name": "Neighbours borrow a first tool",
+        "state": "now",
+        "done": "Signing up works.",
+        "next": "Your texts, then borrowing.",
+        "includesParts": true,
+        "tasks": ["DP-015"]
+      },
+      {
+        "name": "Open to the whole town",
+        "state": "later",
+        "next": "Anyone in town joins; you see sign-ups and cost on one page.",
+        "tasks": []
+      }
+    ]
+  },
+  "changes": [
+    { "date": "15 Jan", "title": "Sign-in by email link", "text": "Works on the test site." },
+    { "date": "12 Jan", "title": "This stage began", "text": "Welcome-texts cards sent to you." }
+  ],
+  "cards": [
+    { "name": "The welcome texts", "state": "Waiting on you", "link": "https://example.com/cards/welcome-texts" },
+    { "name": "The plan (8 Jan)", "state": "Answered", "link": "https://example.com/cards/plan" }
+  ],
+  "notCounted": {
+    "why": "This dashboard itself: not part of any stage.",
+    "tasks": ["DP-016"]
+  }
+}

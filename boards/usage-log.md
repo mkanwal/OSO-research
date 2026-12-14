@@ -1,0 +1,6 @@
+# OSO experiment: usage log
+
+The PM adds one line per role run, newest last. It records what finished work took, and the estimate given beforehand where there was one, with the past line it was based on. Estimates come only from these lines and runs' measured times; with no comparable line, no estimate is given (FIRM rule 2).
+
+| Date | Role | Task | Tokens | Tool calls | Duration | Estimate | Rounds with the client |
+|---|---|---|---|---|---|---|---|
