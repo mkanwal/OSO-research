@@ -7,13 +7,12 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 
 ## Now
 
-- Overview and benchmark survey sent to the client; waiting on the fork `mkanwal/experiment` and his reading.
+- Overview and benchmark survey sent to the client; waiting on his reading.
 
 ## Waiting on the client
 
 | Task | Status | Unblocks | ID |
 |---|---|---|---|
-| Fork the repo to `mkanwal/experiment` | Blocked: waiting on the client | Pushing and backing up | EXP-007 |
 
 ## Open tasks
 

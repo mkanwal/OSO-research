@@ -35,14 +35,14 @@ The PM keeps this table current (rule 5). Full role descriptions: `.claude/firm/
 Additions and tightenings of firm rules for this project. A loosening is listed only with the date the client approved it.
 
 - **Everything of ours lives in `orchestration-bench/`** (client's OK in chat, 2026-12-14). The repo root and every other folder are the colleague's experiment work: read them, cite them from the repo root (for example `docs/findings.md`), never change them. Paths in this file and in our records are relative to this folder. Start sessions in this folder so this file and the firm's skills load.
-- **Work in the client's fork, merge by pull request** (client's OK in chat, 2026-12-14). The working repo is the fork `mkanwal/experiment`; anything worth merging goes to `open-science-org/experiment` as a pull request from the fork, holding only `orchestration-bench/` changes. Keep the fork in sync with upstream `master`.
-- **Until the fork is attached, no pushes or backups** (loosens FIRM "Keeping work safe" items 2 and 6; client's OK in chat, 2026-12-14). Pushes to `open-science-org` are refused. Risk accepted: work not on GitHub is lost if the cloud session ends. Once the fork is attached, push and back up as usual.
+- **Work in the client's fork, merge by pull request** (client's OK in chat, 2026-12-14). The working repo is the fork `mkanwal/oso-research`; anything worth merging goes to `open-science-org/experiment` as a pull request from the fork, holding only `orchestration-bench/` changes. Keep the fork in sync with upstream `master`.
+- **Push only to the fork.** Pushes to `open-science-org` are refused from cloud sessions; push the working branch and backups to `mkanwal/oso-research` as FIRM "Keeping work safe" says. (The no-push loosening of 2026-12-14 ended the same day, once the fork was attached.)
 
 ## 4. Where things live
 
 | What | Where |
 |---|---|
-| Code and records (master) | GitHub fork `mkanwal/experiment`, folder `orchestration-bench/`; upstream `open-science-org/experiment` takes pull requests. The working branch is set per session |
+| Code and records (master) | GitHub fork `mkanwal/oso-research`, folder `orchestration-bench/`; upstream `open-science-org/experiment` takes pull requests. The working branch is set per session |
 | Goals and priorities | `specs/goals.md` |
 | Decision log and card index | `specs/decision-log.md` |
 | Tech plan | `specs/tech-plan.md` |
