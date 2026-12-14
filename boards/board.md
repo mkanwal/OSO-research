@@ -13,7 +13,6 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 
 | Task | Status | Unblocks | ID |
 |---|---|---|---|
-| Give Claude push access to `open-science-org` (install the Claude GitHub App) | Blocked: waiting on the client | Pushing and backing up all work | EXP-002 |
 
 ## Open tasks
 

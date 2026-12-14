@@ -34,7 +34,7 @@ The PM keeps this table current (rule 5). Full role descriptions: `.claude/firm/
 
 Additions and tightenings of firm rules for this project. A loosening is listed only with the date the client approved it.
 
-- (none yet)
+- **No pushes or backup branches for now** (loosens FIRM "Keeping work safe" items 2 and 6; client's OK in chat, 2026-12-14). Pushes to `open-science-org` are refused, and the client asked not to worry about GitHub: work stays committed on the local working branch, and anything worth merging goes in later as a pull request. Risk accepted: work not on GitHub is lost if the cloud session ends.
 
 ## 4. Where things live
 
@@ -68,4 +68,3 @@ One line each. The source and full wording are in `specs/decision-log.md`.
 ## 7. Open with the client
 
 - Budget, bar for a result, stop rule: deferred (goals-1).
-- Push access: the Claude GitHub App is not installed on `open-science-org`, so every push from a session is refused (403).

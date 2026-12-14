@@ -8,3 +8,4 @@ The PM appends one line per change, newest last. Finished task rows move here fr
 - 2026-12-14: pushes to `open-science-org/experiment` refused (403, no Claude GitHub App access); work is local until fixed.
 - 2026-12-14: goals-1 answered: benchmark for coding-agent orchestration is the aim; overview first; separate thread from the colleague's work. Answer to the goals cards (EXP-001) done.
 - 2026-12-14: Storyteller (overview) and Problem Expert (goals, benchmark survey) launched.
+- 2026-12-14: client: no GitHub for now, pull request later. Push-access task (EXP-002) closed; rule loosening recorded in CLAUDE.md §3.
