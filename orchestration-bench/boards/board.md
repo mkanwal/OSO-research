@@ -7,12 +7,13 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 
 ## Now
 
-- Overview and benchmark survey sent to the client; waiting on his reading.
+- Benchmark choices cards (`goals-2`) sent; waiting on the client's answers.
 
 ## Waiting on the client
 
 | Task | Status | Unblocks | ID |
 |---|---|---|---|
+| Answer the benchmark choices cards (`goals-2`) | Blocked: waiting on the client | Plan for the first benchmark comparison | EXP-008 |
 
 ## Open tasks
 

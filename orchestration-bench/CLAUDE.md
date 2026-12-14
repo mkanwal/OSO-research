@@ -69,4 +69,5 @@ One line each. The source and full wording are in `specs/decision-log.md`.
 
 ## 7. Open with the client
 
+- Benchmark choices cards `goals-2` (sent 2026-12-14).
 - Budget, bar for a result, stop rule: deferred (goals-1).

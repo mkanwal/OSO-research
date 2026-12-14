@@ -1,0 +1,193 @@
+[
+  {
+    "id": "mechanisms",
+    "topic": "Which mechanisms first",
+    "multi": true,
+    "q": "Which ways of organising coding agents should the first comparison include?",
+    "why": "Each extra mechanism costs runs and plumbing; a small first set gets a fair result sooner.",
+    "points": [
+      "No existing benchmark compares orchestration mechanisms at equal token budgets.",
+      "A large study found multi-agent setups helped tasks that split but hurt sequential tasks by 39 to 70%, so a single agent is the result every other mechanism must beat.",
+      "A manager with parallel workers (CAID) beat single agents by 14.7 points on Commit0, but did not report tokens.",
+      "In one study, the coordination layout alone moved scores by over 30 points on the same tasks and models."
+    ],
+    "options": [
+      {
+        "id": "single",
+        "label": "A single agent (baseline)",
+        "rec": true,
+        "tr": "Must-have: without it no multi-agent result means anything; cheapest to build."
+      },
+      {
+        "id": "manager-workers",
+        "label": "A manager with parallel workers",
+        "tr": "The strongest known multi-agent result on Commit0, so the bar OSO has to clear; needs work merging.",
+        "detail": "As in CAID: the manager plans subtasks by dependency, workers run in separate git worktrees, work is merged by tests."
+      },
+      {
+        "id": "oso-pool",
+        "label": "OSO: shared pool with credit flowing back",
+        "tr": "The mechanism the benchmark was started for; its own rule has shown no clear gain over plain sharing yet."
+      },
+      {
+        "id": "review-pair",
+        "label": "A review or debate pair",
+        "tr": "Cheap to add and common in practice, but review can eat most of the tokens (about 59% in ChatDev runs)."
+      }
+    ]
+  },
+  {
+    "id": "productivity",
+    "topic": "What counts as productive",
+    "q": "What should count as getting work done?",
+    "why": "This is the number every mechanism is ranked on; it has to be fixed before any run.",
+    "points": [
+      "Commit0 scores the share of a library's unit tests that pass, so partial work still counts.",
+      "SWE-bench-style sets score each task pass or fail on hidden tests."
+    ],
+    "options": [
+      {
+        "id": "tests-passed",
+        "label": "Share of tests passed (partial credit)",
+        "rec": true,
+        "tr": "Shows how much each mechanism got done for its tokens; native to Commit0."
+      },
+      {
+        "id": "fully-solved",
+        "label": "Tasks fully solved",
+        "tr": "Simplest to explain, but coarse: a mechanism that gets 90% of a library done scores zero."
+      },
+      {
+        "id": "tests-plus-quality",
+        "label": "Tests passed plus a code quality check",
+        "tr": "Closer to real usefulness, but quality checks are often judged by a model, which adds noise and cost."
+      }
+    ]
+  },
+  {
+    "id": "efficiency",
+    "topic": "Efficiency measure",
+    "q": "Should efficiency be measured per token, per dollar, or both?",
+    "why": "Your aim says per token; dollars differ when mechanisms re-read context or mix models, and time matters for parallel work.",
+    "points": [
+      "Calls and re-reading context, not per-token price, drive cost: in ChatDev runs most tokens were input tokens.",
+      "SWE-Effi scores resolve rate across token or dollar budgets; SWE-rebench publishes tokens and cost per task, so we can compare with outside results.",
+      "One study reported wall-clock time doubling with the coordination layout alone."
+    ],
+    "options": [
+      {
+        "id": "both",
+        "label": "Both: tokens as the main measure, dollars beside it",
+        "rec": true,
+        "tr": "Keeps your 'per token' aim and catches mechanisms that look cheap in tokens but not in money; little extra work.",
+        "detail": "Tokens split by input, output and cached, per agent and per role; dollars at list prices. Wall-clock time recorded too, not ranked on."
+      },
+      {
+        "id": "tokens",
+        "label": "Tokens only",
+        "tr": "Simplest and model-price-free, but hides that cached and output tokens cost very differently."
+      },
+      {
+        "id": "dollars",
+        "label": "Dollars only",
+        "tr": "What a buyer cares about, but prices change and differ by provider, so results age."
+      },
+      {
+        "id": "with-time",
+        "label": "Tokens, dollars and wall-clock time, all ranked",
+        "tr": "Credits parallel mechanisms for finishing sooner, but three rankings are harder to read as one result."
+      }
+    ]
+  },
+  {
+    "id": "benchmark",
+    "topic": "Which benchmark first",
+    "q": "Which benchmark should the first comparison run on?",
+    "why": "It fixes the target for the harness; the survey recommends Commit0, with its smaller split for development.",
+    "points": [
+      "Commit0: build a whole Python library against its unit tests; 54 libraries, lite split of 16; tasks split naturally among agents.",
+      "SWE-bench Pro public: 731 real multi-file fixes; tests whether a mechanism's overhead hurts ordinary sequential work.",
+      "SWE-rebench: fresh monthly tasks, so low contamination, with published tokens and cost per task."
+    ],
+    "options": [
+      {
+        "id": "commit0",
+        "label": "Commit0: lite (16) to develop, full (54) for results",
+        "rec": true,
+        "tr": "The best fit for comparing ways of splitting work, with partial credit; contamination risk is medium.",
+        "detail": "Run in containers through the Terminal-Bench 2.0 harness (Harbor), which records tokens and cost; Aider polyglot as a minutes-long plumbing check."
+      },
+      {
+        "id": "swe-pro",
+        "label": "SWE-bench Pro public set",
+        "tr": "Realistic fixes and lower contamination by design, but little room for agents to split the work."
+      },
+      {
+        "id": "swe-rebench",
+        "label": "SWE-rebench latest monthly set",
+        "tr": "Freshest tasks and outside cost figures to compare with, but also mostly sequential work."
+      },
+      {
+        "id": "commit0-and-second",
+        "label": "Commit0 and a sequential set from the start",
+        "tr": "Shows both where mechanisms help and where they hurt, but doubles the plumbing before any result."
+      }
+    ]
+  },
+  {
+    "id": "worker-models",
+    "topic": "Worker models",
+    "q": "Which models should the agents run on?",
+    "why": "The model can move results as much as the mechanism; holding it fixed is what makes the comparison about organisation.",
+    "points": [
+      "One vendor found the same model on the same tasks cost 4 times as much under a different harness, so everything but the mechanism must stay fixed.",
+      "A study found multi-agent gains vanished once a single agent already scored above about 45%, so a very strong model may leave little for orchestration to add."
+    ],
+    "options": [
+      {
+        "id": "one-cheap",
+        "label": "One cheap model, the same for every mechanism",
+        "rec": true,
+        "tr": "Fair and affordable, leaves room for orchestration to matter; says less about frontier models."
+      },
+      {
+        "id": "two-tiers",
+        "label": "One cheap and one strong model, each run across all mechanisms",
+        "tr": "Shows whether a mechanism's gain survives a stronger model, but doubles the runs."
+      },
+      {
+        "id": "mixed",
+        "label": "Let mechanisms mix models (e.g. strong manager, cheap workers)",
+        "tr": "Closer to how teams build systems, but then model choice and mechanism are tangled; dollars become the fair measure."
+      }
+    ]
+  },
+  {
+    "id": "first-milestone",
+    "topic": "First milestone",
+    "q": "What should the first result be?",
+    "why": "It sets what the team builds first and when you first see numbers; budget, bar and stop rule stay deferred.",
+    "points": [
+      "Close results need several runs per setup: a cost-aware leaderboard (HAL) found most steps on its cost frontiers not statistically distinguishable with the tasks available."
+    ],
+    "options": [
+      {
+        "id": "pilot",
+        "label": "A pilot: single agent vs one other mechanism on Commit0 lite",
+        "rec": true,
+        "tr": "Proves the harness, accounting and budgets end to end on a small set; the result is indicative, not final.",
+        "detail": "Same model, same hard token budget per library, a few runs each, measure fixed before running. Spend asked for separately before it starts."
+      },
+      {
+        "id": "harness-only",
+        "label": "The harness alone, checked on a smoke test",
+        "tr": "Cheapest and lowest risk, but no comparison to look at yet."
+      },
+      {
+        "id": "full-first",
+        "label": "Every chosen mechanism on full Commit0",
+        "tr": "A real answer in one go, but slowest and costliest, and harness faults surface late."
+      }
+    ]
+  }
+]

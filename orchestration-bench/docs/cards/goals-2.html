@@ -1,0 +1,721 @@
+<title>Benchmark choices</title>
+<meta name="claude:search" content="A set of decision cards to answer on a phone: each card asks one question with a few options, one marked as recommended, plus room for notes and voice. Like a short survey or questionnaire.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one card at a time, like a hand of index cards; a story-style progress strip on top, a thumb-reach action bar below. */
+:root{
+  --bg:#E9EEF2; --card:#FFFFFF; --ink:#16212B; --soft:#5A6875; --line:#D3DCE3;
+  --accent:#0E7480; --accent-ink:#FFFFFF; --accent-wash:#E0F0F1;
+  --pick:#B7791F; --pick-wash:#FBF1DE; --warn:#A23B3B;
+  --chip:#F1F5F8;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:18px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E141A; --card:#17212A; --ink:#E6EDF2; --soft:#98A7B4; --line:#2A3743;
+  --accent:#4CC3CC; --accent-ink:#06282C; --accent-wash:#123238;
+  --pick:#F0C062; --pick-wash:#3A2F17; --warn:#F08A8A; --chip:#1F2B36; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E141A; --card:#17212A; --ink:#E6EDF2; --soft:#98A7B4; --line:#2A3743;
+  --accent:#4CC3CC; --accent-ink:#06282C; --accent-wash:#123238;
+  --pick:#F0C062; --pick-wash:#3A2F17; --warn:#F08A8A; --chip:#1F2B36; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.app{min-height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px 10px;display:grid;gap:8px}
+.strip{display:flex;gap:4px}
+.strip button{flex:1;height:5px;border:0;border-radius:3px;background:var(--line);padding:0;cursor:pointer}
+.strip button.done{background:var(--accent)}
+.strip button.here{background:var(--ink)}
+.strip button.flag{background:var(--pick)}
+.meta{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--soft)}
+.save{display:inline-flex;align-items:center;gap:6px}
+.save i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
+.save.busy i{background:var(--pick)}
+.save.local i{background:var(--soft)}
+.save.err{color:var(--warn)} .save.err i{background:var(--warn)}
+main{flex:1;padding-block:4px 120px}
+.card{background:var(--card);border-radius:var(--r);padding:22px 20px 20px;box-shadow:0 1px 0 var(--line),0 12px 32px -20px rgba(10,30,40,.35);display:grid;gap:18px}
+.card.in{animation:in .32s cubic-bezier(.2,.8,.2,1)}
+.card.back{animation:back .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes back{from{transform:translateX(-28px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.card.in,.card.back{animation:none}}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:30px;line-height:1.1}
+h2{font-size:23px;line-height:1.18}
+.why{color:var(--soft);margin:0;font-size:15px}
+.lede{font-size:17px;margin:0}
+
+/* Content: plain lists by default; pictures only when they explain something */
+.points{margin:0;padding:0 0 0 0;list-style:none;display:grid;gap:8px}
+.points li{position:relative;padding-left:18px;font-size:15px}
+.points li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.fig{margin:0;display:grid;gap:6px}
+.fig img{width:100%;border-radius:12px;display:block;background:var(--chip)}
+.fig figcaption{font-size:13px;color:var(--soft)}
+.vis{min-width:0;overflow-x:auto}
+.updated{font-size:13px;background:var(--pick-wash);color:var(--ink);border-radius:10px;padding:8px 11px}
+.updated b{color:var(--pick)}
+/* Options */
+.opts{display:grid;gap:10px}
+.opt{border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line);transition:box-shadow .15s,background .15s}
+.opt.on{box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-wash)}
+.pickbtn{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:24px 1fr;gap:12px;padding:14px 14px 12px;cursor:pointer;border-radius:14px}
+.pickbtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.dot{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line);margin-top:1px;display:grid;place-items:center;background:var(--card)}
+.multi .dot{border-radius:7px}
+.opt.on .dot{background:var(--accent);box-shadow:none}
+.opt.on .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent-ink)}
+.multi .opt.on .dot::after{width:10px;height:6px;border-radius:0;background:none;border:2.5px solid var(--accent-ink);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.ol{font-weight:600;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.badge{font-size:11px;font-weight:600;letter-spacing:.04em;background:var(--pick-wash);color:var(--pick);border-radius:999px;padding:2px 8px}
+.tr{color:var(--soft);font-size:14px;margin-top:2px}
+.morebtn{all:unset;cursor:pointer;font-size:13px;color:var(--accent);font-weight:500;margin:0 14px 12px 50px;display:inline-flex;gap:4px;align-items:center}
+.morebtn:focus-visible{outline:2px solid var(--accent);border-radius:4px}
+.detail{margin:-4px 14px 14px 50px;font-size:14px;color:var(--ink)}
+.opt.else{box-shadow:inset 0 0 0 1.5px var(--line);background:transparent}
+.opt.else .pickbtn{grid-template-columns:24px 1fr}
+.opt.else .dot{box-shadow:inset 0 0 0 2px var(--line)}
+.opt.else textarea{margin:0 14px 14px 50px;width:calc(100% - 64px)}
+
+/* Thoughts */
+.say{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:16px}
+.say label{font-weight:600;font-size:14px}
+textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--chip);border:0;border-radius:12px;padding:12px 14px;resize:none;min-height:52px;line-height:1.45}
+textarea:focus{outline:2px solid var(--accent)}
+.partial{font-size:13px;color:var(--soft);font-style:italic;min-height:0}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.pill{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;background:var(--chip);font-size:14px;font-weight:500}
+.pill:focus-visible{outline:2px solid var(--accent)}
+.pill svg{width:17px;height:17px}
+.pill.live{background:var(--accent);color:var(--accent-ink)}
+.pill.flagged{background:var(--pick-wash);color:var(--pick)}
+.hint{font-size:12.5px;color:var(--soft)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumbs figure{margin:0;position:relative}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:10px;display:block}
+.thumbs button{all:unset;cursor:pointer;position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--card);display:grid;place-items:center;font-size:13px}
+
+/* Intro & review */
+.toc{display:grid;gap:2px;margin:0;padding:0;list-style:none;counter-reset:n}
+.toc li{display:grid;grid-template-columns:28px 1fr;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.toc li:last-child{border-bottom:0}
+.toc li::before{counter-increment:n;content:counter(n);font-family:var(--display);font-weight:700;color:var(--accent)}
+.rev{display:grid;gap:0}
+.rev button{all:unset;cursor:pointer;display:grid;gap:3px;padding:12px 0;border-bottom:1px solid var(--line)}
+.rev button:focus-visible{outline:2px solid var(--accent)}
+.rev .q{font-size:13px;color:var(--soft)}
+.rev .a{font-weight:600}
+.rev .a.none{color:var(--warn);font-weight:500}
+.rev .n{font-size:13.5px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.done-mark{width:64px;height:64px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+
+/* Bar */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(to top,var(--bg) 70%,transparent);
+  padding:18px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar .in{max-width:560px;margin:0 auto;display:flex;gap:10px}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:15px 18px;border-radius:14px;font-weight:600;font-size:16px}
+.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn.ghost{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.main{flex:1;background:var(--ink);color:var(--card)}
+.btn.go{flex:1;background:var(--accent);color:var(--accent-ink)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.copybox{width:100%;box-sizing:border-box;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+
+<div class="app">
+  <div class="top">
+    <div class="strip" id="strip" aria-label="Cards"></div>
+    <div class="meta"><span id="where"></span><span class="save" id="save"><i></i><span>Ready</span></span></div>
+  </div>
+  <main id="stage" aria-live="polite"></main>
+</div>
+<div class="bar"><div class="in" id="bar"></div></div>
+<input type="file" id="photo" accept="image/*" multiple hidden>
+
+<script id="deck" type="application/json">
+{
+  "id": "goals-2",
+  "title": "Benchmark choices",
+  "from": "Your PM",
+  "date": "14 Dec 2026",
+  "intro": "Six questions that decide what the first benchmark comparison looks like: which ways of organising agents, what counts as work done, how efficiency is measured, which benchmark, which models, and the first result.",
+  "cards": [
+    {
+      "id": "mechanisms",
+      "topic": "Which mechanisms first",
+      "multi": true,
+      "q": "Which ways of organising coding agents should the first comparison include?",
+      "why": "Each extra mechanism costs runs and plumbing; a small first set gets a fair result sooner.",
+      "points": [
+        "No existing benchmark compares orchestration mechanisms at equal token budgets.",
+        "A large study found multi-agent setups helped tasks that split but hurt sequential tasks by 39 to 70%, so a single agent is the result every other mechanism must beat.",
+        "A manager with parallel workers (CAID) beat single agents by 14.7 points on Commit0, but did not report tokens.",
+        "In one study, the coordination layout alone moved scores by over 30 points on the same tasks and models."
+      ],
+      "options": [
+        {
+          "id": "single",
+          "label": "A single agent (baseline)",
+          "rec": true,
+          "tr": "Must-have: without it no multi-agent result means anything; cheapest to build."
+        },
+        {
+          "id": "manager-workers",
+          "label": "A manager with parallel workers",
+          "tr": "The strongest known multi-agent result on Commit0, so the bar OSO has to clear; needs work merging.",
+          "detail": "As in CAID: the manager plans subtasks by dependency, workers run in separate git worktrees, work is merged by tests."
+        },
+        {
+          "id": "oso-pool",
+          "label": "OSO: shared pool with credit flowing back",
+          "tr": "The mechanism the benchmark was started for; its own rule has shown no clear gain over plain sharing yet."
+        },
+        {
+          "id": "review-pair",
+          "label": "A review or debate pair",
+          "tr": "Cheap to add and common in practice, but review can eat most of the tokens (about 59% in ChatDev runs)."
+        }
+      ]
+    },
+    {
+      "id": "productivity",
+      "topic": "What counts as productive",
+      "q": "What should count as getting work done?",
+      "why": "This is the number every mechanism is ranked on; it has to be fixed before any run.",
+      "points": [
+        "Commit0 scores the share of a library's unit tests that pass, so partial work still counts.",
+        "SWE-bench-style sets score each task pass or fail on hidden tests."
+      ],
+      "options": [
+        {
+          "id": "tests-passed",
+          "label": "Share of tests passed (partial credit)",
+          "rec": true,
+          "tr": "Shows how much each mechanism got done for its tokens; native to Commit0."
+        },
+        {
+          "id": "fully-solved",
+          "label": "Tasks fully solved",
+          "tr": "Simplest to explain, but coarse: a mechanism that gets 90% of a library done scores zero."
+        },
+        {
+          "id": "tests-plus-quality",
+          "label": "Tests passed plus a code quality check",
+          "tr": "Closer to real usefulness, but quality checks are often judged by a model, which adds noise and cost."
+        }
+      ]
+    },
+    {
+      "id": "efficiency",
+      "topic": "Efficiency measure",
+      "q": "Should efficiency be measured per token, per dollar, or both?",
+      "why": "Your aim says per token; dollars differ when mechanisms re-read context or mix models, and time matters for parallel work.",
+      "points": [
+        "Calls and re-reading context, not per-token price, drive cost: in ChatDev runs most tokens were input tokens.",
+        "SWE-Effi scores resolve rate across token or dollar budgets; SWE-rebench publishes tokens and cost per task, so we can compare with outside results.",
+        "One study reported wall-clock time doubling with the coordination layout alone."
+      ],
+      "options": [
+        {
+          "id": "both",
+          "label": "Both: tokens as the main measure, dollars beside it",
+          "rec": true,
+          "tr": "Keeps your 'per token' aim and catches mechanisms that look cheap in tokens but not in money; little extra work.",
+          "detail": "Tokens split by input, output and cached, per agent and per role; dollars at list prices. Wall-clock time recorded too, not ranked on."
+        },
+        {
+          "id": "tokens",
+          "label": "Tokens only",
+          "tr": "Simplest and model-price-free, but hides that cached and output tokens cost very differently."
+        },
+        {
+          "id": "dollars",
+          "label": "Dollars only",
+          "tr": "What a buyer cares about, but prices change and differ by provider, so results age."
+        },
+        {
+          "id": "with-time",
+          "label": "Tokens, dollars and wall-clock time, all ranked",
+          "tr": "Credits parallel mechanisms for finishing sooner, but three rankings are harder to read as one result."
+        }
+      ]
+    },
+    {
+      "id": "benchmark",
+      "topic": "Which benchmark first",
+      "q": "Which benchmark should the first comparison run on?",
+      "why": "It fixes the target for the harness; the survey recommends Commit0, with its smaller split for development.",
+      "points": [
+        "Commit0: build a whole Python library against its unit tests; 54 libraries, lite split of 16; tasks split naturally among agents.",
+        "SWE-bench Pro public: 731 real multi-file fixes; tests whether a mechanism's overhead hurts ordinary sequential work.",
+        "SWE-rebench: fresh monthly tasks, so low contamination, with published tokens and cost per task."
+      ],
+      "options": [
+        {
+          "id": "commit0",
+          "label": "Commit0: lite (16) to develop, full (54) for results",
+          "rec": true,
+          "tr": "The best fit for comparing ways of splitting work, with partial credit; contamination risk is medium.",
+          "detail": "Run in containers through the Terminal-Bench 2.0 harness (Harbor), which records tokens and cost; Aider polyglot as a minutes-long plumbing check."
+        },
+        {
+          "id": "swe-pro",
+          "label": "SWE-bench Pro public set",
+          "tr": "Realistic fixes and lower contamination by design, but little room for agents to split the work."
+        },
+        {
+          "id": "swe-rebench",
+          "label": "SWE-rebench latest monthly set",
+          "tr": "Freshest tasks and outside cost figures to compare with, but also mostly sequential work."
+        },
+        {
+          "id": "commit0-and-second",
+          "label": "Commit0 and a sequential set from the start",
+          "tr": "Shows both where mechanisms help and where they hurt, but doubles the plumbing before any result."
+        }
+      ]
+    },
+    {
+      "id": "worker-models",
+      "topic": "Worker models",
+      "q": "Which models should the agents run on?",
+      "why": "The model can move results as much as the mechanism; holding it fixed is what makes the comparison about organisation.",
+      "points": [
+        "One vendor found the same model on the same tasks cost 4 times as much under a different harness, so everything but the mechanism must stay fixed.",
+        "A study found multi-agent gains vanished once a single agent already scored above about 45%, so a very strong model may leave little for orchestration to add."
+      ],
+      "options": [
+        {
+          "id": "one-cheap",
+          "label": "One cheap model, the same for every mechanism",
+          "rec": true,
+          "tr": "Fair and affordable, leaves room for orchestration to matter; says less about frontier models."
+        },
+        {
+          "id": "two-tiers",
+          "label": "One cheap and one strong model, each run across all mechanisms",
+          "tr": "Shows whether a mechanism's gain survives a stronger model, but doubles the runs."
+        },
+        {
+          "id": "mixed",
+          "label": "Let mechanisms mix models (e.g. strong manager, cheap workers)",
+          "tr": "Closer to how teams build systems, but then model choice and mechanism are tangled; dollars become the fair measure."
+        }
+      ]
+    },
+    {
+      "id": "first-milestone",
+      "topic": "First milestone",
+      "q": "What should the first result be?",
+      "why": "It sets what the team builds first and when you first see numbers; budget, bar and stop rule stay deferred.",
+      "points": [
+        "Close results need several runs per setup: a cost-aware leaderboard (HAL) found most steps on its cost frontiers not statistically distinguishable with the tasks available."
+      ],
+      "options": [
+        {
+          "id": "pilot",
+          "label": "A pilot: single agent vs one other mechanism on Commit0 lite",
+          "rec": true,
+          "tr": "Proves the harness, accounting and budgets end to end on a small set; the result is indicative, not final.",
+          "detail": "Same model, same hard token budget per library, a few runs each, measure fixed before running. Spend asked for separately before it starts."
+        },
+        {
+          "id": "harness-only",
+          "label": "The harness alone, checked on a smoke test",
+          "tr": "Cheapest and lowest risk, but no comparison to look at yet."
+        },
+        {
+          "id": "full-first",
+          "label": "Every chosen mechanism on full Commit0",
+          "tr": "A real answer in one go, but slowest and costliest, and harness faults surface late."
+        }
+      ]
+    }
+  ]
+}
+</script>
+
+<script>
+(function(){
+  const DECK = JSON.parse(document.getElementById('deck').textContent);
+  const KEY = 'deck:' + DECK.id;
+  const N = DECK.cards.length;
+  const blank = () => ({answers:{}, overall:'', status:'draft', updatedAt:0, submittedAt:0});
+  let S = blank();
+  try { const l = JSON.parse(localStorage.getItem(KEY) || 'null'); if (l && l.answers) S = Object.assign(blank(), l); } catch(e){}
+  let view = 'intro';   // 'intro' | number | 'review' | 'done'
+  let db = null, docRef = null, assets = null, dict = null;
+  let dictTarget = null;
+
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ans = id => (S.answers[id] = S.answers[id] || {choice:[], other:'', note:'', photos:[], discuss:false});
+  const answered = c => { const a = S.answers[c.id]; return !!a && (a.choice.length > 0 || a.discuss || (a.note||'').trim() !== ''); };
+
+  const ICON = {
+    mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+    cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    talk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+    tap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
+    check:'<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  };
+
+  /* ---------- saving ---------- */
+  let saveTimer = null, saving = false, dirty = false;
+  function setSave(state, text){ const el = $('#save'); el.className = 'save ' + state; el.lastElementChild.textContent = text; }
+  function touch(){
+    S.updatedAt = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+    dirty = true;
+    if (!docRef){ setSave('local', 'Saved on this device'); return; }
+    setSave('busy', 'Saving…');
+    clearTimeout(saveTimer); saveTimer = setTimeout(flush, 700);
+  }
+  /* Merge-safe saving: only the cards changed in this view since the last
+     successful write are sent, merged into the stored sheet, so another open
+     copy of the page can never wipe answers it did not touch. */
+  let synced = {answers:{}};   // what the server is known to hold
+  let docExists = false;
+  const js = x => JSON.stringify(x == null ? null : x);
+  function changes(){
+    const out = {}, ch = {};
+    for (const id of Object.keys(S.answers)){
+      const a = S.answers[id], b = synced.answers[id];
+      const empty = !a.choice.length && !a.other && !a.note && !(a.photos||[]).length && !a.discuss;
+      if (js(a) !== js(b) && !(empty && !b)) ch[id] = JSON.parse(js(a));
+    }
+    if (Object.keys(ch).length) out.answers = ch;
+    for (const k of ['overall','overallPhotos','status','submittedAt'])
+      if (js(S[k]) !== js(synced[k]) && S[k] !== undefined) out[k] = JSON.parse(js(S[k]));
+    return out;
+  }
+  function absorb(remote){
+    synced = JSON.parse(js(Object.assign({answers:{}}, remote)));
+    synced.answers = synced.answers || {};
+  }
+  async function flush(){
+    if (!docRef || saving || !dirty) return;
+    saving = true; dirty = false;
+    const ch = changes();
+    try {
+      if (Object.keys(ch).length){
+        ch.updatedAt = S.updatedAt;
+        if (!docExists){ await docRef.set(JSON.parse(js(S))); docExists = true; absorb(S); }
+        else {
+          await docRef.update(ch);
+          if (ch.answers) for (const id of Object.keys(ch.answers)) synced.answers[id] = ch.answers[id];
+          for (const k of Object.keys(ch)) if (k !== 'answers') synced[k] = ch[k];
+        }
+      }
+      setSave('', 'Saved');
+    }
+    catch(e){
+      dirty = true;
+      if (e && (e.code === 'unavailable' || e.code === 'invalid_argument')){
+        if (e.code === 'invalid_argument') docExists = false;
+        setTimeout(flush, 1200 + Math.random()*800);
+      }
+      else setSave('err', 'Not saved — check your connection');
+    }
+    saving = false;
+    if (dirty) { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 400); }
+  }
+
+  /* ---------- rendering ---------- */
+  function strip(){
+    const s = $('#strip'); s.innerHTML = '';
+    DECK.cards.forEach((c,i) => {
+      const b = document.createElement('button');
+      const a = S.answers[c.id];
+      b.className = (view === i ? 'here' : (a && a.discuss ? 'flag' : (answered(c) ? 'done' : '')));
+      b.setAttribute('aria-label', 'Card ' + (i+1) + ': ' + c.q);
+      b.onclick = () => go(i);
+      s.appendChild(b);
+    });
+    $('#where').textContent = typeof view === 'number' ? (view+1) + ' of ' + N : (view === 'intro' ? DECK.from + ' · ' + DECK.date : (view === 'review' ? 'Review' : 'Sent'));
+  }
+
+  function thoughts(id, value, photos, label, discuss){
+    return `<div class="say">
+      <label for="note-${id}">${label}</label>
+      <textarea id="note-${id}" data-note="${id}" rows="2" placeholder="Doubts, tweaks, a different idea, anything at all…">${esc(value)}</textarea>
+      <div class="partial" data-partial="${id}"></div>
+      <div class="tools">
+        <button class="pill" data-mic="${id}" ${dict ? '' : 'hidden'}>${ICON.mic}<span>Speak</span></button>
+        <button class="pill" data-cam="${id}" ${assets ? '' : 'hidden'}>${ICON.cam}<span>Photo or sketch</span></button>
+        ${discuss !== undefined ? `<button class="pill ${discuss ? 'flagged' : ''}" data-discuss="${id}" aria-pressed="${discuss}">${ICON.talk}<span>${discuss ? 'We’ll talk it through' : 'Talk it through first'}</span></button>` : ''}
+      </div>
+      ${dict ? '' : '<div class="hint">Tip: your keyboard’s mic works here for dictation.</div>'}
+      <div class="thumbs">${(photos||[]).map((p,k) => `<figure><img src="${esc(p.url)}" alt="Your photo ${k+1}"><button data-rmphoto="${id}" data-k="${k}" aria-label="Remove photo ${k+1}">×</button></figure>`).join('')}</div>
+    </div>`;
+  }
+
+  function renderCard(i, dir){
+    const c = DECK.cards[i], a = ans(c.id);
+    const multi = !!c.multi;
+    const opts = c.options.map(o => {
+      const on = a.choice.includes(o.id);
+      return `<div class="opt ${on ? 'on' : ''}">
+        <button class="pickbtn" role="${multi ? 'checkbox' : 'radio'}" aria-checked="${on}" data-pick="${o.id}">
+          <span class="dot"></span>
+          <span><span class="ol">${esc(o.label)}${o.rec ? '<span class="badge">Our pick</span>' : ''}</span><span class="tr">${esc(o.tr)}</span></span>
+        </button>
+        ${o.detail ? `<button class="morebtn" data-more="${o.id}" aria-expanded="false">More detail</button><div class="detail" id="d-${o.id}" hidden>${esc(o.detail)}</div>` : ''}
+      </div>`;
+    }).join('');
+    const elseOn = a.choice.includes('_other');
+    $('#stage').innerHTML = `<article class="card ${dir}">
+      <div class="eyebrow">${esc(c.topic)}</div>
+      <h2>${esc(c.q)}</h2>
+      ${c.updated ? `<div class="updated"><b>Updated:</b> ${esc(c.updated)}</div>` : ''}
+      <p class="why">${esc(c.why)}</p>
+      ${c.points && c.points.length ? `<ul class="points">${c.points.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${c.image ? `<figure class="fig"><img src="${esc(c.image.src)}" alt="${esc(c.image.alt || '')}">${c.image.caption ? `<figcaption>${esc(c.image.caption)}</figcaption>` : ''}</figure>` : ''}
+      ${c.visual ? `<div class="vis">${c.visual}</div>` : ''}
+      <div class="opts ${multi ? 'multi' : ''}" role="${multi ? 'group' : 'radiogroup'}" aria-label="${esc(c.q)}">
+        ${opts}
+        <div class="opt else ${elseOn ? 'on' : ''}">
+          <button class="pickbtn" role="${multi ? 'checkbox' : 'radio'}" aria-checked="${elseOn}" data-pick="_other">
+            <span class="dot"></span><span><span class="ol">Something else</span><span class="tr">Your own way of handling it.</span></span>
+          </button>
+          <textarea data-other="${c.id}" rows="2" placeholder="Describe what you'd do instead…" ${elseOn ? '' : 'hidden'}>${esc(a.other)}</textarea>
+        </div>
+      </div>
+      ${thoughts(c.id, a.note, a.photos, 'Your thoughts', a.discuss)}
+    </article>`;
+    bar([
+      {cls:'ghost', text:'Back', fn:() => go(i === 0 ? 'intro' : i-1)},
+      {cls:'main', text: i === N-1 ? 'Review answers' : 'Next', fn:() => go(i === N-1 ? 'review' : i+1)}
+    ]);
+  }
+
+  function renderIntro(){
+    $('#stage').innerHTML = `<article class="card in">
+      <div class="eyebrow">${N} decisions</div>
+      <h1>${esc(DECK.title)}</h1>
+      <p class="lede">${esc(DECK.intro)}</p>
+      <p class="why">Tap a choice on each card; our pick is marked. Every card also takes notes, voice and photos, or a flag to talk it through first.</p>
+      <ol class="toc">${DECK.cards.map(c => `<li><span>${esc(c.q)}</span></li>`).join('')}</ol>
+    </article>`;
+    const started = DECK.cards.some(answered);
+    bar([{cls:'main', text: started ? 'Continue' : 'Start', fn:() => go(firstOpen())}]);
+  }
+
+  function summary(c){
+    const a = S.answers[c.id] || {choice:[]};
+    const labels = a.choice.map(id => id === '_other' ? ('Something else' + (a.other ? ': ' + a.other : '')) : (c.options.find(o => o.id === id) || {}).label).filter(Boolean);
+    return {a, text: labels.join(' · ')};
+  }
+
+  function renderReview(){
+    const open = DECK.cards.filter(c => !answered(c)).length;
+    $('#stage').innerHTML = `<article class="card in">
+      <div class="eyebrow">Review</div>
+      <h2>${open ? open + ' still open. Send anyway, or tap one to finish it.' : 'All set. Check, then send.'}</h2>
+      <div class="rev">${DECK.cards.map((c,i) => { const {a, text} = summary(c);
+        const extra = [a.discuss ? 'Talk it through first' : '', (a.photos||[]).length ? a.photos.length + ' photo' + (a.photos.length > 1 ? 's' : '') : ''].filter(Boolean).join(' · ');
+        return `<button data-jump="${i}"><span class="q">${i+1}. ${esc(c.q)}</span><span class="a ${text || a.discuss ? '' : 'none'}">${esc(text || (a.discuss ? 'To discuss' : 'Not answered yet'))}</span>${a.note ? `<span class="n">“${esc(a.note)}”</span>` : ''}${extra ? `<span class="n">${esc(extra)}</span>` : ''}</button>`; }).join('')}</div>
+      ${thoughts('_overall', S.overall, S.overallPhotos, 'Anything else, about all of it?')}
+    </article>`;
+    bar([
+      {cls:'ghost', text:'Back', fn:() => go(N-1)},
+      {cls:'go', text: S.status === 'submitted' ? 'Send update' : 'Send to the PM', fn: submit}
+    ]);
+  }
+
+  function renderDone(){
+    $('#stage').innerHTML = `<article class="card in" style="justify-items:start">
+      <div class="done-mark">${ICON.check}</div>
+      <h2>Sent. Thank you.</h2>
+      <p class="lede">Your PM has your answers. Tell them “done” in chat.</p>
+      <p class="why">If your PM says it can’t read the answers from its session, tap Copy answers and paste them into the chat.</p>
+      <div id="copied" class="hint" role="status"></div>
+      <p class="why">You can still change anything here. Changes save as you make them; tap Send update when you're done.</p>
+    </article>`;
+    bar([{cls:'ghost', text:'Change something', fn:() => go('review')}, {cls:'main', text:'Copy answers', fn: copyAnswers}]);
+  }
+
+  function bar(btns){
+    const b = $('#bar'); b.innerHTML = '';
+    btns.forEach(x => { const e = document.createElement('button'); e.className = 'btn ' + x.cls; e.textContent = x.text; e.onclick = x.fn; b.appendChild(e); });
+  }
+
+  function firstOpen(){ const i = DECK.cards.findIndex(c => !answered(c)); return i < 0 ? 'review' : i; }
+
+  function order(v){ return v === 'intro' ? -1 : v === 'review' ? N : v === 'done' ? N+1 : v; }
+  function go(v){
+    if (dict && dict.active()) dict.stop().catch(()=>{});
+    const dir = order(v) >= order(view) ? 'in' : 'back';
+    view = v; render(dir);
+    window.scrollTo({top:0, behavior:'instant' in window ? 'instant' : 'auto'});
+  }
+  function render(dir){
+    if (typeof view === 'number') renderCard(view, dir || 'in');
+    else if (view === 'review') renderReview();
+    else if (view === 'done') renderDone();
+    else renderIntro();
+    strip(); grow();
+  }
+  function grow(){ document.querySelectorAll('textarea').forEach(t => { t.style.height = 'auto'; t.style.height = Math.max(52, t.scrollHeight) + 'px'; }); }
+
+  /* Answers as plain text, for pasting into chat when the PM's session cannot read the page store. */
+  function answersText(){
+    const L = ['Answers to cards ' + DECK.id + ':'];
+    DECK.cards.forEach((c,i) => {
+      const {a, text} = summary(c);
+      L.push((i+1) + '. ' + c.q, '   Choice: ' + (text || 'not answered'));
+      if (a.discuss) L.push('   Talk it through first');
+      if (a.note) L.push('   Note: ' + a.note);
+      (a.photos||[]).forEach(p => L.push('   Photo: ' + p.url));
+    });
+    if (S.overall) L.push('Overall: ' + S.overall);
+    (S.overallPhotos||[]).forEach(p => L.push('Overall photo: ' + p.url));
+    return L.join('\n');
+  }
+  /* Always shows the text, so a blocked or slow clipboard never leaves the client without it. */
+  async function copyAnswers(){
+    const text = answersText(), msg = $('#copied'); if (!msg) return;
+    msg.innerHTML = '<span></span><textarea class="copybox" rows="8" readonly></textarea>';
+    const note = msg.firstElementChild, ta = msg.querySelector('textarea');
+    ta.value = text; grow(); ta.select();
+    note.textContent = 'Copying…';
+    try { await navigator.clipboard.writeText(text); note.textContent = 'Copied. Paste it into the chat with your PM.'; }
+    catch(e){ note.textContent = 'Select all of this, copy it and paste it into the chat:'; }
+  }
+
+  function submit(){
+    S.status = 'submitted'; S.submittedAt = Date.now(); touch(); flush(); go('done');
+  }
+
+  /* ---------- interactions ---------- */
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.pick){
+      const c = DECK.cards[view], a = ans(c.id), id = t.dataset.pick;
+      if (c.multi){ a.choice = a.choice.includes(id) ? a.choice.filter(x => x !== id) : a.choice.concat(id); }
+      else { a.choice = a.choice.includes(id) ? [] : [id]; }
+      touch(); const y = window.scrollY; renderCard(view, ''); strip(); grow(); window.scrollTo(0, y);
+      if (id === '_other' && a.choice.includes('_other')){ const ta = document.querySelector('[data-other]'); ta && ta.focus(); }
+    } else if (t.dataset.more){
+      const d = document.getElementById('d-' + t.dataset.more); d.hidden = !d.hidden;
+      t.setAttribute('aria-expanded', String(!d.hidden)); t.textContent = d.hidden ? 'More detail' : 'Less detail';
+    } else if (t.dataset.discuss){
+      const a = ans(t.dataset.discuss); a.discuss = !a.discuss; touch();
+      t.classList.toggle('flagged', a.discuss); t.setAttribute('aria-pressed', String(a.discuss));
+      t.lastElementChild.textContent = a.discuss ? 'We’ll talk it through' : 'Talk it through first'; strip();
+    } else if (t.dataset.mic){
+      toggleMic(t);
+    } else if (t.dataset.cam){
+      pendingPhoto = t.dataset.cam; $('#photo').click();
+    } else if (t.dataset.rmphoto){
+      const list = t.dataset.rmphoto === '_overall' ? S.overallPhotos : ans(t.dataset.rmphoto).photos;
+      list.splice(Number(t.dataset.k), 1); touch(); render('');
+    } else if (t.dataset.jump){
+      go(Number(t.dataset.jump));
+    }
+  });
+
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.note){ if (t.dataset.note === '_overall') S.overall = t.value; else ans(t.dataset.note).note = t.value; }
+    else if (t.dataset.other){ ans(t.dataset.other).other = t.value; }
+    else return;
+    t.style.height = 'auto'; t.style.height = Math.max(52, t.scrollHeight) + 'px';
+    touch();
+  });
+
+  /* swipe between cards */
+  let sx = 0, sy = 0, sOk = false;
+  document.addEventListener('touchstart', e => { const t = e.target; sOk = !(t.closest('textarea') || t.closest('.vis')); sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+  document.addEventListener('touchend', e => {
+    if (!sOk || typeof view !== 'number') return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6){
+      if (dx < 0) go(view === N-1 ? 'review' : view+1); else go(view === 0 ? 'intro' : view-1);
+    }
+  }, {passive:true});
+
+  /* photos */
+  let pendingPhoto = null;
+  $('#photo').addEventListener('change', async e => {
+    const files = Array.from(e.target.files || []); e.target.value = '';
+    if (!assets || !pendingPhoto) return;
+    const target = pendingPhoto;
+    for (const f of files){
+      setSave('busy', 'Uploading photo…');
+      try {
+        const r = await assets.upload(f);
+        const item = {id: r.id, url: r.url};
+        if (target === '_overall'){ S.overallPhotos = S.overallPhotos || []; S.overallPhotos.push(item); }
+        else ans(target).photos.push(item);
+        touch(); render('');
+      } catch(err){ setSave('local', 'Photo didn’t upload: ' + ((err && err.message) || 'try again')); }
+    }
+  });
+
+  /* dictation */
+  function toggleMic(btn){
+    if (!dict) return;
+    if (dict.active()){ dict.stop().catch(()=>{}); return; }
+    dictTarget = btn.dataset.mic;
+    dict.start().catch(err => {
+      const code = err && err.code;
+      if (code === 'not_granted' || code === 'unavailable'){ dict = null; render(''); }
+    });
+  }
+  function noteField(id){ return document.querySelector(`[data-note="${CSS.escape(id)}"]`); }
+  function wireDictation(){
+    dict.onState(({state}) => {
+      document.querySelectorAll('[data-mic]').forEach(b => {
+        const live = state !== 'idle' && b.dataset.mic === dictTarget;
+        b.classList.toggle('live', live); b.lastElementChild.textContent = live ? 'Listening… tap to stop' : 'Speak';
+      });
+      if (state === 'idle') document.querySelectorAll('[data-partial]').forEach(p => p.textContent = '');
+    });
+    dict.onPartial(({text}) => { const p = document.querySelector(`[data-partial="${CSS.escape(dictTarget || '')}"]`); if (p) p.textContent = text; });
+    dict.onFinal(({text}) => {
+      const f = noteField(dictTarget || ''); if (!f) return;
+      f.value = f.value ? f.value + text : text.replace(/^\s+/, '');
+      f.dispatchEvent(new Event('input', {bubbles:true}));
+    });
+  }
+
+  /* ---------- boot ---------- */
+  render('in');
+  setSave('local', 'Saved on this device');
+  if (window.claude && window.claude.use){
+    window.claude.use('db').then(async d => {
+      if (!d) return;
+      db = d; const ref = db.doc('responses/' + DECK.id);
+      try {
+        const snap = await ref.get();
+        if (snap.exists){
+          docExists = true;
+          /* Snapshots and their data() are frozen: work on a deep copy, or every tap is silently ignored. */
+          const remote = Object.assign(blank(), JSON.parse(js(snap.data() || {}))); remote.answers = remote.answers || {};
+          absorb(remote);
+          /* Keep every stored answer; local answers win only for cards this device changed later. */
+          const local = S; S = remote;
+          if ((local.updatedAt||0) > (remote.updatedAt||0))
+            for (const id of Object.keys(local.answers||{})){ const a = local.answers[id]; if (a && (a.choice.length || a.note || a.other || a.discuss)) S.answers[id] = a; }
+        }
+        docRef = ref;
+        if (Object.keys(changes()).length || !snap.exists && S.updatedAt) { dirty = true; flush(); } else setSave('', 'Saved');
+        if (S.status === 'submitted' && view === 'intro') view = 'done';
+        render('');
+      } catch(e){ setSave('local', 'Saved on this device only'); }
+    }).catch(()=>{});
+    window.claude.use('assets').then(a => { if (a){ assets = a; render(''); } }).catch(()=>{});
+    window.claude.use('dictation').then(d => { if (d){ dict = d; wireDictation(); render(''); } }).catch(()=>{});
+  }
+})();
+</script>

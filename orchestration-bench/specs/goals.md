@@ -2,7 +2,7 @@
 
 **Owner:** Problem Expert. The "what and why" of the project. Confirmed items name the decision they come from; everything else is a proposed default until the client confirms it.
 
-**State of this file (2026-12-14):** rewritten after the client's answers on card set `goals-1` (`docs/cards/goals-1.cards.json`, answered 2026-12-14). The first draft (commit 749f0a2) assumed the goal was the colleague's flow-back experiment; that is superseded (see "Superseded" at the end).
+**State of this file (2026-12-14):** open questions moved to card set `goals-2`; where the thread lives resolved. Earlier the same day: rewritten after the client's answers on card set `goals-1` (`docs/cards/goals-1.cards.json`, answered 2026-12-14). The first draft (commit 749f0a2) assumed the goal was the colleague's flow-back experiment; that is superseded (see "Superseded" at the end).
 
 ## 1. Goal
 
@@ -50,12 +50,15 @@
 
 ## 6. Open questions for the client
 
-1. Which orchestration mechanisms besides OSO should the benchmark cover first (single agent, manager and workers, market or auction, debate, others)?
-2. What does "productivity" mean operationally: tasks resolved, tests passed, code quality, wall-clock time, or a mix? And should efficiency be per token, per dollar, or both?
-3. Where does the client's thread live in the repo (a folder, a branch, a new repo), given it is separate from the colleague's work?
-4. Budget: deferred for now; when runs start, what spend may they use without asking?
-5. Is there a deadline or an audience (a paper, a public leaderboard, internal decisions) the benchmark is for?
-6. Which agents or models may serve as the workers (one cheap model for all mechanisms, or several)?
+Asked on card set `goals-2` (`docs/cards/goals-2.cards.json`, drafted 2026-12-14); each points to its card id.
+
+1. Which orchestration mechanisms besides OSO should the benchmark cover first (single agent, manager and workers, market or auction, debate, others)? **Card `mechanisms`** (single-agent baseline recommended as a must-have).
+2. What does "productivity" mean operationally: tasks resolved, tests passed, code quality, wall-clock time, or a mix? **Card `productivity`.** And should efficiency be per token, per dollar, or both? **Card `efficiency`.**
+3. ~~Where does the client's thread live in the repo (a folder, a branch, a new repo), given it is separate from the colleague's work?~~ **Resolved:** in the folder `orchestration-bench/` of the client's fork `mkanwal/oso-research`, merged upstream by pull request (chat 2026-12-14; recorded in `CLAUDE.md` section 3).
+4. Budget: deferred for now; when runs start, what spend may they use without asking? Not re-asked on goals-2; card `first-milestone` notes that spend for a pilot is asked for separately before it starts.
+5. Is there a deadline or an audience (a paper, a public leaderboard, internal decisions) the benchmark is for? **Card `first-milestone`** asks what the first result should be; deadline and audience stay open until that is answered.
+6. Which agents or models may serve as the workers (one cheap model for all mechanisms, or several)? **Card `worker-models`.**
+7. Which benchmark to start on (from `docs/benchmark-survey.md`)? **Card `benchmark`** (Commit0 recommended: lite to develop, full for results). This replaces short-term goal 3 above once answered.
 
 ## 7. Sources
 
@@ -64,6 +67,8 @@
 - **Separate thread, not building on the colleague's work:** goals-1 card `run-before-43`, 2026-12-14.
 - **Budget, bar, stop rule deferred:** goals-1 cards `budget`, `bar`, `stop-rule` ("N/A for now"), 2026-12-14.
 - **Benchmark candidates and what to build on top:** `docs/benchmark-survey.md`.
+- **Thread lives in `orchestration-bench/` of the fork:** client, chat 2026-12-14.
+- **Open questions 1, 2, 4–7:** asked on card set `goals-2` (`docs/cards/goals-2.cards.json`), 2026-12-14.
 
 ## Superseded
 

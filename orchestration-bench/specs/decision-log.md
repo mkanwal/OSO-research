@@ -19,6 +19,8 @@ Newest last. Each entry gives its date and source (a deck id or "chat").
 
 - Budget, the bar for a result and the stop rule: deferred by the client (goals-1).
 
+- Benchmark choices: mechanisms, productivity, efficiency, benchmark, worker models, first result (deck `goals-2`).
+
 ## 3. Superseded
 
 | Earlier | Replaced by |
@@ -31,3 +33,4 @@ Every set of cards sent to the client.
 | Deck | Sent | State | Link | Decisions |
 |---|---|---|---|---|
 | goals-1 | 2026-12-14 | Answered 2026-12-14 | https://claude.ai/artifact/QfSorwxwVyKPtCiFq1Nxum | Purpose, next focus, run before #43, budget, bar, stop rule |
+| goals-2 | 2026-12-14 | Sent | https://claude.ai/artifact/QAhVa5ALRdganBtdTQu7mn | Mechanisms, productivity, efficiency, benchmark, worker models, first result |
