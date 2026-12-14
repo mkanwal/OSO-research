@@ -1,0 +1,183 @@
+[
+  {
+    "id": "purpose",
+    "topic": "What it is for",
+    "q": "Who is the experiment's answer mainly for?",
+    "why": "It sets how strict the tests must be, how results are written, and what gets done first.",
+    "points": [
+      "Clearest result so far: sharing ideas at once beats working alone (5 runs per setup, measure fixed in advance).",
+      "OSO's own rule, credit flowing back, has shown no clear gain over plain sharing in any AI test yet.",
+      "The simulations use guessed settings: they show how the rules play out, not that they work in real fields."
+    ],
+    "options": [
+      {
+        "id": "design",
+        "label": "OSO's own design",
+        "rec": true,
+        "tr": "Answers what OSO needs to decide (is flow-back worth it, what share to pass back); a public write-up comes after.",
+        "detail": "OSO's design doc leaves the default share an idea keeps (α) open, and the flow-back rules (OIP-14) are drafts. Everything is already public (live page, results), so outsiders can still follow along."
+      },
+      {
+        "id": "paper",
+        "label": "A paper others can check",
+        "tr": "The most credible result, but the slowest: more runs, more subjects and a careful write-up first."
+      },
+      {
+        "id": "pitch",
+        "label": "The OSO pitch",
+        "tr": "Fastest to show funders and contributors, but risks results being read as stronger than they are."
+      }
+    ]
+  },
+  {
+    "id": "next-focus",
+    "topic": "Next few weeks",
+    "q": "What should the team put first for the next few weeks?",
+    "why": "The team can do one of these well at a time; the Mac and the Claude subscription carry every run.",
+    "points": [
+      "The simulation says credit flowing back should help in one case: labs of different strength, with money following what each lab earns.",
+      "The coding test of exactly that case (5 runs per setup, measure fixed in advance) was started twice: once spoiled by a bug, once stopped because 12 runs at once overloaded the Mac.",
+      "The same test on the new number theory proofs has not been run.",
+      "The handoff notes are 10 days behind, and the front page and findings page miss the latest coding results."
+    ],
+    "options": [
+      {
+        "id": "coding-test",
+        "label": "Finish the coding test of that case",
+        "rec": true,
+        "tr": "The first fair test aimed where OSO's own rule should win; already designed, rerun one repeat at a time.",
+        "detail": "SQL database set, medium size (40 targets), 2 strong and 6 weak AI labs, traditional vs sharing only vs OSO, 5 runs each. Runs on the Claude subscription, so no extra cash, but slow: one repeat at a time."
+      },
+      {
+        "id": "lean-test",
+        "label": "Run the same case on number theory proofs",
+        "tr": "Gives the proof track its own answer, but the set has never had a model run, so expect teething faults."
+      },
+      {
+        "id": "felt",
+        "label": "First make labs notice the reward",
+        "tr": "Fixes the reason past tests said little about flow-back, but delays any comparison (GitHub issue #43)."
+      },
+      {
+        "id": "write-up",
+        "label": "Write up what is known now",
+        "tr": "Records and front page catch up, no new runs; the main open question stays open."
+      }
+    ]
+  },
+  {
+    "id": "run-before-43",
+    "topic": "Labs ignore rewards",
+    "q": "May the team run the next comparisons now, even though AI labs ignore the reward rule?",
+    "why": "In about 2,500 turns a setup no lab mentioned rewards, so in those runs OSO behaved like plain sharing. The last handoff note left this for you.",
+    "points": [
+      "When money follows earnings, credit flowing back changes how much money each lab gets, whether or not the lab reads the rule.",
+      "Making labs notice it (showing each lab its earnings every turn, paying for new results) is open as GitHub issue #43."
+    ],
+    "options": [
+      {
+        "id": "run-now",
+        "label": "Run now, with money following earnings",
+        "rec": true,
+        "tr": "Tests flow-back through the money without waiting; a result says nothing about whether labs read the rule."
+      },
+      {
+        "id": "fix-first",
+        "label": "Make labs notice it first",
+        "tr": "A test where labs act on the rule, but no comparison until a fix is found and checked."
+      },
+      {
+        "id": "both",
+        "label": "Run now, and test a fix on the side",
+        "tr": "Both answers, but the small side test competes for the same Mac and subscription."
+      }
+    ]
+  },
+  {
+    "id": "budget",
+    "topic": "Money for AI runs",
+    "q": "What money may AI-model runs use without asking you first?",
+    "why": "Paid runs have waited on a yes before each one. A standing rule lets runs go ahead.",
+    "points": [
+      "Recent comparisons ran on the Claude subscription: no extra cash, but usage limits and the Mac slow them.",
+      "Runs paid by the token (OpenRouter) cost real money: $423 of $450 had been used by late November.",
+      "Each lab's budget is set by a calibration run (now $0.75 a lab, $6 a setup in the coding test).",
+      "An earlier session's rule: any spend over $5 needs your OK."
+    ],
+    "options": [
+      {
+        "id": "subs-5",
+        "label": "Subscriptions freely; cash over $5 asks first",
+        "rec": true,
+        "tr": "Keeps the earlier rule and costs nothing extra; runs stay limited by the subscription and the Mac."
+      },
+      {
+        "id": "monthly-cap",
+        "label": "A monthly cash cap the team spends freely",
+        "tr": "Fewer interruptions and faster runs; you set the cap in your note (for example $50 or $100)."
+      },
+      {
+        "id": "per-test",
+        "label": "Approve each comparison's cost once its design is fixed",
+        "tr": "One yes per comparison, sized to it; each still waits on you."
+      }
+    ]
+  },
+  {
+    "id": "bar",
+    "topic": "Bar for a claim",
+    "q": "What must a result meet before we call it OSO's result?",
+    "why": "Several past results changed after a fault was found, and runs differ a lot from one to the next.",
+    "points": [
+      "Today a 'finding' means the measure was fixed before the run; everything else is a 'lead'.",
+      "Most comparisons have 1 to 5 runs per setup; ranges are often wide."
+    ],
+    "options": [
+      {
+        "id": "two-subjects",
+        "label": "Today's bar, and it must hold in two subjects",
+        "rec": true,
+        "tr": "Measure fixed in advance, 5 runs per setup, in both coding and proofs; slower, much harder to fool.",
+        "detail": "The 95% range of the difference must be clear of zero. A finding in one subject is reported as such, but called OSO's result only once the second subject agrees."
+      },
+      {
+        "id": "today",
+        "label": "Today's bar: one subject is enough",
+        "tr": "Measure fixed in advance, 5 runs per setup; faster, but one set or one model may mislead."
+      },
+      {
+        "id": "outside",
+        "label": "Stricter: also rerun by someone outside the team",
+        "tr": "The strongest claim; depends on volunteers (GitHub issue #41), so timing is not ours."
+      }
+    ]
+  },
+  {
+    "id": "stop-rule",
+    "topic": "If OSO's rule fails",
+    "q": "If credit flowing back keeps showing no gain over plain sharing, when do we stop looking?",
+    "why": "It is OSO's central claim. Searching forever for a setting where it wins would bias the result.",
+    "points": [
+      "No AI test so far shows flow-back adding targets proved on top of sharing.",
+      "The simulation names one case where it should help; the coding and number theory tests of that case are planned."
+    ],
+    "options": [
+      {
+        "id": "after-planned",
+        "label": "After the planned coding and proof tests",
+        "rec": true,
+        "tr": "If neither shows a gain, report 'not found' plainly and feed that into OSO's design."
+      },
+      {
+        "id": "keep-looking",
+        "label": "Keep trying new conditions",
+        "tr": "Other models, harder problems, other funding rules; may find a case, but risks endless searching."
+      },
+      {
+        "id": "now",
+        "label": "Treat it as not shown now",
+        "tr": "Saves effort; skips the one case the simulation says should favour OSO."
+      }
+    ]
+  }
+]
