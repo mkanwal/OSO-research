@@ -7,13 +7,12 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 
 ## Now
 
-- goals-2 answered. PM playing back what the benchmark measures; waiting on the client.
+- Literature review: three strands researched in parallel, then one synthesis page.
 
 ## Waiting on the client
 
 | Task | Status | Unblocks | ID |
 |---|---|---|---|
-| Agree what the benchmark measures (playback in chat) | Blocked: waiting on the client | Literature review, benchmark design | EXP-009 |
 
 ## Open tasks
 
@@ -22,4 +21,5 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 | OSO overview: design and where results stand | Storyteller | Done | | Claims checked by the Lead; page sent to the client | EXP-003 |
 | Check the overview's claims | Implementation Lead | Done | OSO overview draft | Every number traced to its source | EXP-004 |
 | Survey of existing coding benchmarks | Problem Expert | Done | | Survey page sent to the client | EXP-005 |
+| Literature review: difficulty ladders, multi-agent work-splitting, product-build benchmarks | Problem Expert | In progress | | Page sent to the client for discussion | EXP-010 |
 | Goals updated from goals-1 | Problem Expert | Done | | `specs/goals.md` matches the answers | EXP-006 |

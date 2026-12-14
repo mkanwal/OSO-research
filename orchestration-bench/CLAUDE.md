@@ -69,6 +69,7 @@ One line each. The source and full wording are in `specs/decision-log.md`.
 - Measures, under a fixed token budget: hardest task achieved on a difficulty ladder, and efficiency at fixed difficulty; tokens, dollars and wall-clock all ranked; judged from a startup customer's view and for research truth (goals-2).
 - Domains: coding and math (proofs that need intermediate lemmas); both verifiable (chat 2026-12-14).
 - Mechanisms may mix models (goals-2). First milestone: the harness alone, on a smoke test (goals-2).
+- The colleague's work may be read for reference, but our design is rethought from first principles (chat 2026-12-14).
 - The client's thread is separate from the colleague's experiment work in this repo; we don't build on it directly (goals-1).
 
 ## 7. Open with the client
