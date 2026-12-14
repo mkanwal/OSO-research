@@ -4,3 +4,4 @@ The PM adds one line per role run, newest last. It records what finished work to
 
 | Date | Role | Task | Tokens | Tool calls | Duration | Estimate | Rounds with the client |
 |---|---|---|---|---|---|---|---|
+| 2026-12-14 | Problem Expert | First goals draft and goals-1 card questions | 178,230 | 34 | 4 min | none (no record) | 0 (cards sent) |

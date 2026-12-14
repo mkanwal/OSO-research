@@ -66,4 +66,5 @@ One line each. The source and full wording are in `specs/decision-log.md`.
 
 ## 7. Open with the client
 
-- (none yet)
+- Goals cards `goals-1` (sent 2026-12-14).
+- Push access: the Claude GitHub App is not installed on `open-science-org`, so every push from a session is refused (403).
