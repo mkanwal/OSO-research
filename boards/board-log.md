@@ -6,3 +6,5 @@ The PM appends one line per change, newest last. Finished task rows move here fr
 - 2026-12-14: Problem Expert drafted `specs/goals.md` (all Proposed) and six goals questions.
 - 2026-12-14: goals cards `goals-1` sent to the client (https://claude.ai/artifact/QfSorwxwVyKPtCiFq1Nxum). No picture.
 - 2026-12-14: pushes to `open-science-org/experiment` refused (403, no Claude GitHub App access); work is local until fixed.
+- 2026-12-14: goals-1 answered: benchmark for coding-agent orchestration is the aim; overview first; separate thread from the colleague's work. Answer to the goals cards (EXP-001) done.
+- 2026-12-14: Storyteller (overview) and Problem Expert (goals, benchmark survey) launched.
