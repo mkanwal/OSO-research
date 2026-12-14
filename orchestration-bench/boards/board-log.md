@@ -9,3 +9,5 @@ The PM appends one line per change, newest last. Finished task rows move here fr
 - 2026-12-14: goals-1 answered: benchmark for coding-agent orchestration is the aim; overview first; separate thread from the colleague's work. Answer to the goals cards (EXP-001) done.
 - 2026-12-14: Storyteller (overview) and Problem Expert (goals, benchmark survey) launched.
 - 2026-12-14: client: no GitHub for now, pull request later. Push-access task (EXP-002) closed; rule loosening recorded in CLAUDE.md §3.
+- 2026-12-14: overview claims checked by the Lead (19 checked, 8 fixed, 1 unverifiable).
+- 2026-12-14: firm setup and our records moved into `orchestration-bench/`; waiting on the client to fork to `mkanwal/experiment`.

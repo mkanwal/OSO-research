@@ -13,6 +13,7 @@ Newest last. Each entry gives its date and source (a deck id or "chat").
 - 2026-12-14: the client's work is a separate thread from the main work in this repo; most notes are a colleague's, and we don't build directly on his work (goals-1, run-before-43).
 - 2026-12-14: budget, the bar for a result and the stop rule: N/A for now (goals-1).
 - 2026-12-14: don't worry about GitHub for now; work stays local, and anything worth merging is submitted later as a pull request. Loosens FIRM "Keeping work safe" items 2 and 6 (chat).
+- 2026-12-14: work from a fork `mkanwal/experiment`, merge upstream by pull request; all our work moves into `orchestration-bench/` so it stays apart from the colleague's work and the firm's files don't load into his sessions (chat).
 
 ## 2. Open with the client
 

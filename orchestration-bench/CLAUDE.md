@@ -34,13 +34,15 @@ The PM keeps this table current (rule 5). Full role descriptions: `.claude/firm/
 
 Additions and tightenings of firm rules for this project. A loosening is listed only with the date the client approved it.
 
-- **No pushes or backup branches for now** (loosens FIRM "Keeping work safe" items 2 and 6; client's OK in chat, 2026-12-14). Pushes to `open-science-org` are refused, and the client asked not to worry about GitHub: work stays committed on the local working branch, and anything worth merging goes in later as a pull request. Risk accepted: work not on GitHub is lost if the cloud session ends.
+- **Everything of ours lives in `orchestration-bench/`** (client's OK in chat, 2026-12-14). The repo root and every other folder are the colleague's experiment work: read them, cite them from the repo root (for example `docs/findings.md`), never change them. Paths in this file and in our records are relative to this folder. Start sessions in this folder so this file and the firm's skills load.
+- **Work in the client's fork, merge by pull request** (client's OK in chat, 2026-12-14). The working repo is the fork `mkanwal/experiment`; anything worth merging goes to `open-science-org/experiment` as a pull request from the fork, holding only `orchestration-bench/` changes. Keep the fork in sync with upstream `master`.
+- **Until the fork is attached, no pushes or backups** (loosens FIRM "Keeping work safe" items 2 and 6; client's OK in chat, 2026-12-14). Pushes to `open-science-org` are refused. Risk accepted: work not on GitHub is lost if the cloud session ends. Once the fork is attached, push and back up as usual.
 
 ## 4. Where things live
 
 | What | Where |
 |---|---|
-| Code and records (master) | GitHub `open-science-org/experiment`; the working branch is set per session |
+| Code and records (master) | GitHub fork `mkanwal/experiment`, folder `orchestration-bench/`; upstream `open-science-org/experiment` takes pull requests. The working branch is set per session |
 | Goals and priorities | `specs/goals.md` |
 | Decision log and card index | `specs/decision-log.md` |
 | Tech plan | `specs/tech-plan.md` |
@@ -50,11 +52,11 @@ Additions and tightenings of firm rules for this project. A loosening is listed 
 | Process record / usage log | `specs/process.md` / `boards/usage-log.md` |
 | Task board / board log | `boards/board.md` / `boards/board-log.md` |
 | Decision card pages | `docs/cards/` (answers in each page's store, collection `responses`) |
-| People's docs | `docs/index.md` |
+| People's docs | `docs/index.md` (OSO overview `docs/oso-overview.md`, benchmark survey `docs/benchmark-survey.md`) |
 
 ## 5. Commands and checks
 
-- **Back up after each commit:** `bash scripts/backup-branch.sh <task-slug>`. Merged backups are deleted by the "Tidy backup branches" workflow.
+- **Back up after each commit:** `bash scripts/backup-branch.sh <task-slug>`. The "Tidy backup branches" workflow is parked in `.github/workflows/` inside this folder, so it does not run (GitHub only runs workflows from the repo root): merged backups stay until deleted by hand on GitHub.
 - **Restore services after a restart:** (none yet)
 - **Checks before handing back code:** (the Lead fills this in once there is code)
 
