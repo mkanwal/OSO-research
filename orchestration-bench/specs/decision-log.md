@@ -14,12 +14,18 @@ Newest last. Each entry gives its date and source (a deck id or "chat").
 - 2026-12-14: budget, the bar for a result and the stop rule: N/A for now (goals-1).
 - 2026-12-14: don't worry about GitHub for now; work stays local, and anything worth merging is submitted later as a pull request. Loosens FIRM "Keeping work safe" items 2 and 6 (chat).
 - 2026-12-14: work from a fork (`mkanwal/oso-research`, renamed by the client from `mkanwal/OSO`), merge upstream by pull request; all our work moves into `orchestration-bench/` so it stays apart from the colleague's work and the firm's files don't load into his sessions (chat).
+- 2026-12-14: mechanisms: start with very simple, obvious structures for managing several agents: a single agent (baseline) and a manager with parallel workers. Build the interface and coordination layer so flexible designs, OSO-type included, can be added later (goals-2, mechanisms).
+- 2026-12-14: productivity is measured along two dimensions under a fixed token budget: how difficult a task can be achieved (on a ladder of progressively harder tasks), and how efficiently a task of fixed difficulty is achieved (goals-2, productivity).
+- 2026-12-14: efficiency: tokens, dollars and wall-clock time, all ranked. What matters is (a) the user's view, imagining the system packaged as a product sold to startups that build products with agents, and (b) the research view, getting to the truth (goals-2, efficiency).
+- 2026-12-14: worker models: mechanisms may mix models (e.g. strong manager, cheap workers) (goals-2, worker-models).
+- 2026-12-14: first milestone: the harness alone, checked on a smoke test (goals-2, first-milestone).
+- 2026-12-14: benchmark choice not made: the client is not yet convinced the team understands what is being benchmarked, nor that he and the team have discussed enough of the literature to pin down the benchmark design (goals-2, benchmark).
 
 ## 2. Open with the client
 
 - Budget, the bar for a result and the stop rule: deferred by the client (goals-1).
 
-- Benchmark choices: mechanisms, productivity, efficiency, benchmark, worker models, first result (deck `goals-2`).
+- The benchmark's design: first agree what is being benchmarked and review the literature together (goals-2, benchmark).
 
 ## 3. Superseded
 
@@ -33,4 +39,4 @@ Every set of cards sent to the client.
 | Deck | Sent | State | Link | Decisions |
 |---|---|---|---|---|
 | goals-1 | 2026-12-14 | Answered 2026-12-14 | https://claude.ai/artifact/QfSorwxwVyKPtCiFq1Nxum | Purpose, next focus, run before #43, budget, bar, stop rule |
-| goals-2 | 2026-12-14 | Sent | https://claude.ai/artifact/QAhVa5ALRdganBtdTQu7mn | Mechanisms, productivity, efficiency, benchmark, worker models, first result |
+| goals-2 | 2026-12-14 | Answered 2026-12-14 | https://claude.ai/artifact/QAhVa5ALRdganBtdTQu7mn | Mechanisms, productivity, efficiency, benchmark, worker models, first result |
