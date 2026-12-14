@@ -3,3 +3,8 @@
 **Owner:** Documentation Steward. Docs for people (users, the client). Agent instructions live in `CLAUDE.md` and `.claude/firm/`, not here.
 
 - (no guides yet)
+
+## Pages for the client
+
+- OSO and the experiment so far (overview): `docs/oso-overview.md`, page https://claude.ai/artifact/T7voqAbst8eDf4cSe34rfC
+- Coding benchmarks survey: `docs/benchmark-survey.md`, page https://claude.ai/artifact/SoryZnv1cUdRv3MiT9u9gQ

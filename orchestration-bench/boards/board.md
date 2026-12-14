@@ -7,18 +7,19 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 
 ## Now
 
-- Storyteller: OSO overview. Problem Expert: goals update and benchmark survey.
+- Overview and benchmark survey sent to the client; waiting on the fork `mkanwal/experiment` and his reading.
 
 ## Waiting on the client
 
 | Task | Status | Unblocks | ID |
 |---|---|---|---|
+| Fork the repo to `mkanwal/experiment` | Blocked: waiting on the client | Pushing and backing up | EXP-007 |
 
 ## Open tasks
 
 | Task | Owner | Status | Depends on | Done when | ID |
 |---|---|---|---|---|---|
-| OSO overview: design and where results stand | Storyteller | In progress | | Claims checked by the Lead; page sent to the client | EXP-003 |
-| Check the overview's claims | Implementation Lead | Ready | OSO overview draft | Every number traced to its source | EXP-004 |
-| Survey of existing coding benchmarks | Problem Expert | In progress | | Survey page sent to the client | EXP-005 |
-| Goals updated from goals-1 | Problem Expert | In progress | | `specs/goals.md` matches the answers | EXP-006 |
+| OSO overview: design and where results stand | Storyteller | Done | | Claims checked by the Lead; page sent to the client | EXP-003 |
+| Check the overview's claims | Implementation Lead | Done | OSO overview draft | Every number traced to its source | EXP-004 |
+| Survey of existing coding benchmarks | Problem Expert | Done | | Survey page sent to the client | EXP-005 |
+| Goals updated from goals-1 | Problem Expert | Done | | `specs/goals.md` matches the answers | EXP-006 |
