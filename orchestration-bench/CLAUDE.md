@@ -67,6 +67,7 @@ One line each. The source and full wording are in `specs/decision-log.md`.
 - Aim: a benchmark for orchestrating coding agents (productivity, efficiency per token); OSO is one mechanism of several (goals-1).
 - Mechanisms: simple structures first (single agent, manager with parallel workers); build a flexible coordination layer for OSO-type designs later (goals-2).
 - Measures, under a fixed token budget: hardest task achieved on a difficulty ladder, and efficiency at fixed difficulty; tokens, dollars and wall-clock all ranked; judged from a startup customer's view and for research truth (goals-2).
+- Domains: coding and math (proofs that need intermediate lemmas); both verifiable (chat 2026-12-14).
 - Mechanisms may mix models (goals-2). First milestone: the harness alone, on a smoke test (goals-2).
 - The client's thread is separate from the colleague's experiment work in this repo; we don't build on it directly (goals-1).
 

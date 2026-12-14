@@ -20,6 +20,7 @@ Newest last. Each entry gives its date and source (a deck id or "chat").
 - 2026-12-14: worker models: mechanisms may mix models (e.g. strong manager, cheap workers) (goals-2, worker-models).
 - 2026-12-14: first milestone: the harness alone, checked on a smoke test (goals-2, first-milestone).
 - 2026-12-14: benchmark choice not made: the client is not yet convinced the team understands what is being benchmarked, nor that he and the team have discussed enough of the literature to pin down the benchmark design (goals-2, benchmark).
+- 2026-12-14: the benchmark need not be coding only: math too, proving results that need intermediate steps (lemmas for theorems). A benchmark across both math and coding is fine, since both are verifiable (chat).
 
 ## 2. Open with the client
 
