@@ -2,7 +2,7 @@
 
 **Owner:** Problem Expert. The "what and why" of the project. Confirmed items name the decision they come from; everything else is a proposed default until the client confirms it.
 
-**State of this file (2026-12-14):** open questions moved to card set `goals-2`; where the thread lives resolved. Earlier the same day: rewritten after the client's answers on card set `goals-1` (`docs/cards/goals-1.cards.json`, answered 2026-12-14). The first draft (commit 749f0a2) assumed the goal was the colleague's flow-back experiment; that is superseded (see "Superseded" at the end).
+**State of this file (2026-12-14):** open questions replaced by those merged from the literature review (`docs/literature-review.md`), to discuss with the client. Earlier: open questions moved to card set `goals-2`; where the thread lives resolved. Earlier the same day: rewritten after the client's answers on card set `goals-1` (`docs/cards/goals-1.cards.json`, answered 2026-12-14). The first draft (commit 749f0a2) assumed the goal was the colleague's flow-back experiment; that is superseded (see "Superseded" at the end).
 
 ## 1. Goal
 
@@ -16,7 +16,7 @@
 
 1. **Confirmed (goals-1, next-focus).** A high-level overview of the OSO design and where results stand so far, in plain words. (The Storyteller is writing it.)
 2. **Confirmed (goals-1, purpose note: "look into existing coding benchmarks that we can take advantage of").** A survey of existing coding benchmarks and harnesses we could use or adapt to compare orchestration mechanisms on productivity and tokens: `docs/benchmark-survey.md`.
-3. **Proposed.** From the survey, the client picks a primary benchmark and a cheaper development set, so the next step (a first comparison) has a fixed target.
+3. ~~From the survey, the client picks a primary benchmark.~~ **Superseded** (goals-2 `benchmark`, and the literature review 2026-12-14): no benchmark is picked until the client and team agree what is measured; the review points to a generated ladder with real tasks as anchors.
 
 ### Mid term (about one to three months)
 
@@ -33,7 +33,7 @@
 ## 3. Priorities (ranked)
 
 1. **Proposed. A fair comparison before a big one.** Equal budgets, measure fixed in advance, a single-agent baseline in every comparison, several runs per setup.
-2. **Proposed. Reuse before building.** Use an existing benchmark and harness where one fits; build only the orchestration layer and the accounting on top.
+2. **Proposed (revised after the literature review). Reuse where it fits, build the ladder.** Reuse harnesses, checkers and real anchor tasks; the difficulty ladder itself likely has to be generated, since no coding benchmark varies dependency depth on purpose.
 3. **Proposed. Cheap development set first,** the expensive primary benchmark only once the harness works.
 4. **Proposed. Results against OSO reported as plainly as results for it.**
 
@@ -46,19 +46,22 @@
 ## 5. Out of scope / not now
 
 - **Confirmed (goals-1, run-before-43).** Extending the colleague's flow-back experiment (its runs, sets and open issues such as #43).
-- **Proposed.** Writing a new coding benchmark from scratch while an existing one can be adapted.
+- ~~Writing a new coding benchmark from scratch.~~ **Withdrawn** after the literature review: a generated ladder is probably needed (to discuss).
 
 ## 6. Open questions for the client
 
-Asked on card set `goals-2` (`docs/cards/goals-2.cards.json`, drafted 2026-12-14); each points to its card id.
+Merged from the three literature notes' open questions; to be settled with the client in the discussion of `docs/literature-review.md`. The goals-2 questions were answered on 2026-12-14 (see `specs/decision-log.md` §1); its benchmark choice is replaced by these.
 
-1. Which orchestration mechanisms besides OSO should the benchmark cover first (single agent, manager and workers, market or auction, debate, others)? **Card `mechanisms`** (single-agent baseline recommended as a must-have).
-2. What does "productivity" mean operationally: tasks resolved, tests passed, code quality, wall-clock time, or a mix? **Card `productivity`.** And should efficiency be per token, per dollar, or both? **Card `efficiency`.**
-3. ~~Where does the client's thread live in the repo (a folder, a branch, a new repo), given it is separate from the colleague's work?~~ **Resolved:** in the folder `orchestration-bench/` of the client's fork `mkanwal/oso-research`, merged upstream by pull request (chat 2026-12-14; recorded in `CLAUDE.md` section 3).
-4. Budget: deferred for now; when runs start, what spend may they use without asking? Not re-asked on goals-2; card `first-milestone` notes that spend for a pilot is asked for separately before it starts.
-5. Is there a deadline or an audience (a paper, a public leaderboard, internal decisions) the benchmark is for? **Card `first-milestone`** asks what the first result should be; deadline and audience stay open until that is answered.
-6. Which agents or models may serve as the workers (one cheap model for all mechanisms, or several)? **Card `worker-models`.**
-7. Which benchmark to start on (from `docs/benchmark-survey.md`)? **Card `benchmark`** (Commit0 recommended: lite to develop, full for results). This replaces short-term goal 3 above once answered.
+1. **Budget unit.** Hard cap in list-price dollars (dated price table), with tokens by type alongside and checker calls metered, rather than raw tokens? Bears on the goals-2 "fixed token budget" once models are mixed. *(to discuss, literature review 2026-12-14)*
+2. **Budget per rung.** The same budget on every rung of the ladder, or scaled to each rung's reference cost (keeps "how far" separate from "how cheaply")? *(to discuss, literature review 2026-12-14)*
+3. **Credit.** Do verified intermediate results count, or only the final target, including for runs stopped at the cap? *(to discuss, literature review 2026-12-14)*
+4. **Ladder tracks.** Given versus hidden intermediate results as two separate ladders, with coupling (graph width against critical path) as its own knob? *(to discuss, literature review 2026-12-14)*
+5. **The bar.** Does an organisation "help" only if it beats both a full-budget single agent and best-of-k at the same budget (checker-selected for research, self-selected for the product view)? *(to discuss, literature review 2026-12-14)*
+6. **Realism.** A generated ladder anchored on a few real tasks (for example Commit0-lite, FATE-H or AutoformBench): how many anchors, and do product-style tasks (a web app, later change requests) come now or later? *(to discuss, literature review 2026-12-14)*
+7. **Wall-clock.** What single concurrency limit is fair to all organisations, including the single agent? *(to discuss, literature review 2026-12-14)*
+8. **Runs and cost.** How many repeats per setting can we afford (5 as a floor), and which reference systems set the difficulty scale? *(to discuss, literature review 2026-12-14)*
+
+Parked for later unless the client wants them now: keeping a library between tasks; agents with private payoffs (needed before OSO-style credit means anything); model judges anywhere; who writes and audits the Lean statements.
 
 ## 7. Sources
 
@@ -68,7 +71,9 @@ Asked on card set `goals-2` (`docs/cards/goals-2.cards.json`, drafted 2026-12-14
 - **Budget, bar, stop rule deferred:** goals-1 cards `budget`, `bar`, `stop-rule` ("N/A for now"), 2026-12-14.
 - **Benchmark candidates and what to build on top:** `docs/benchmark-survey.md`.
 - **Thread lives in `orchestration-bench/` of the fork:** client, chat 2026-12-14.
-- **Open questions 1, 2, 4–7:** asked on card set `goals-2` (`docs/cards/goals-2.cards.json`), 2026-12-14.
+- **Earlier open questions (replaced by section 6 on 2026-12-14):** asked on card set `goals-2` (`docs/cards/goals-2.cards.json`), 2026-12-14.
+- **Literature notes (2026-12-14):** difficulty ladders `docs/lit/difficulty-ladders.md`; coordination mechanisms and equal-budget comparisons `docs/lit/coordination.md`; product view and fair measurement `docs/lit/product-and-method.md`.
+- **Literature review for the client, and the merged open questions in section 6:** `docs/literature-review.md`, 2026-12-14.
 
 ## Superseded
 

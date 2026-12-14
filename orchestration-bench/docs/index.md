@@ -8,3 +8,4 @@
 
 - OSO and the experiment so far (overview): `docs/oso-overview.md`, page https://claude.ai/artifact/T7voqAbst8eDf4cSe34rfC
 - Coding benchmarks survey: `docs/benchmark-survey.md`, page https://claude.ai/artifact/SoryZnv1cUdRv3MiT9u9gQ
+- Literature review (for discussion): `docs/literature-review.md`, page https://claude.ai/artifact/82gqTJCAtu4GxdQJui3iDh; research notes in `docs/lit/`

@@ -16,3 +16,4 @@ The PM appends one line per change, newest last. Finished task rows move here fr
 - 2026-12-14: Problem Expert drafted goals-2; cards sent (https://claude.ai/artifact/QAhVa5ALRdganBtdTQu7mn). No picture.
 - 2026-12-14: goals-2 answered (EXP-008 done): simple mechanisms first, two measures under a fixed budget, mixed models, harness first; benchmark choice held until understanding and literature are agreed.
 - 2026-12-14: client agreed the understanding (math and coding, graph-shaped tasks); literature review started (EXP-009 done).
+- 2026-12-14: literature review sent (https://claude.ai/artifact/82gqTJCAtu4GxdQJui3iDh); goals.md open questions replaced by its eight; stale survey-based goals marked superseded. No picture.
