@@ -1,0 +1,79 @@
+"""python3 -m orchbench <command>. Run it from orchestration-bench/."""
+import argparse
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="orchbench")
+    commands = parser.add_subparsers(dest="command", required=True)
+    c = commands.add_parser("make-tasks", help="make the tasks of a ladder")
+    c.add_argument("ladder", type=Path)
+    c.add_argument("--count", type=int, required=True, help="tasks per rung")
+    c = commands.add_parser("run", help="run an experiment, or what is left of it")
+    c.add_argument("experiment", type=Path)
+    c.add_argument("--jobs", type=int, default=1)
+    c = commands.add_parser("audit", help="check the logs of an experiment")
+    c.add_argument("folder", type=Path)
+    c = commands.add_parser("score", help="audit, score and write the report")
+    c.add_argument("folder", type=Path)
+    c = commands.add_parser("attack", help="attack our own checkers")
+    c.add_argument("only", nargs="?", choices=["code", "lean", "meter"])
+    c = commands.add_parser("practice", help="test the scoring with simulated agents")
+    c.add_argument("--quick", action="store_true")
+    a = parser.parse_args(argv)
+
+    if a.command == "make-tasks":
+        from orchbench.store import make_ladder
+        print(make_ladder(a.ladder, a.count))
+    elif a.command == "run":
+        from orchbench.run import run_experiment
+        folder = run_experiment(a.experiment, a.jobs)
+        print_counts(folder)
+        print(folder)
+    elif a.command == "audit":
+        from orchbench.audit import audit_experiment
+        problems = audit_experiment(a.folder)
+        print("\n".join(problems) or "audit clean")
+        print_voids(a.folder)
+        return 1 if problems else 0
+    elif a.command == "score":
+        from orchbench import report, score
+        print(report.write(a.folder, score.score_experiment(a.folder)))
+    elif a.command == "attack":
+        from orchbench.attack.run import main as attack
+        return attack(a.only)
+    elif a.command == "practice":
+        from orchbench.practice import main as practice
+        return practice(a.quick)
+    return 0
+
+
+def results(folder: Path) -> list[dict]:
+    return [json.loads(line) for line in (folder / "results.jsonl").read_text().splitlines()]
+
+
+def print_counts(folder: Path) -> None:
+    """Finished runs out of all, per rung. Raw counts only: `score` does the comparing."""
+    done, runs = Counter(), Counter()
+    for r in results(folder):
+        if r["status"] != "void":
+            cell = (r["domain"], r["kind"], r["budget_usd"], r["setup"], r["steps"])
+            runs[cell] += 1
+            done[cell] += r["status"] == "finished"
+    for row in dict.fromkeys(cell[:4] for cell in runs):
+        rungs = sorted(cell[4] for cell in runs if cell[:4] == row)
+        print(f"{row[0]}-{row[1]} ${row[2]} {row[3]}:", "  ".join(f"{s}: {done[*row, s]}/{runs[*row, s]}" for s in rungs))
+    print_voids(folder)
+
+
+def print_voids(folder: Path) -> None:
+    for (setup, steps, why), n in Counter((r["setup"], r["steps"], r["stop"]) for r in results(folder)
+                                          if r["status"] == "void").items():
+        print(f"void: {n} of {setup} at {steps} steps: {why}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

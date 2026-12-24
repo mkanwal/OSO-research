@@ -1,0 +1,9 @@
+{"domain": "toy", "kind": "tight", "seed": 102, "rungs": [
+  {"nodes": 3, "depth": 3, "width": 1, "fan_in": 1, "coupling": 1, "hardness": 2},
+  {"nodes": 4, "depth": 4, "width": 1, "fan_in": 1, "coupling": 1, "hardness": 2},
+  {"nodes": 6, "depth": 6, "width": 1, "fan_in": 1, "coupling": 1, "hardness": 2},
+  {"nodes": 9, "depth": 9, "width": 1, "fan_in": 1, "coupling": 1, "hardness": 2},
+  {"nodes": 13, "depth": 13, "width": 1, "fan_in": 1, "coupling": 1, "hardness": 2},
+  {"nodes": 19, "depth": 19, "width": 1, "fan_in": 1, "coupling": 1, "hardness": 2},
+  {"nodes": 28, "depth": 28, "width": 1, "fan_in": 1, "coupling": 1, "hardness": 2},
+  {"nodes": 40, "depth": 40, "width": 1, "fan_in": 1, "coupling": 1, "hardness": 2}]}

@@ -1,0 +1,5 @@
+{"as_of": "2026-12-24", "source": "INVENTED, for simulated models only",
+ "models": {
+  "sim-strong": {"fresh_in": "4", "cache_write": "5", "cache_read": "0.4", "output": "20"},
+  "sim-cheap": {"fresh_in": "0.8", "cache_write": "1", "cache_read": "0.08", "output": "4"},
+  "sim-flat": {"fresh_in": "0", "cache_write": "0", "cache_read": "0", "output": "20"}}}
