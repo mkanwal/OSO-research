@@ -262,6 +262,14 @@ def test_the_same_request_gets_the_same_reply_whatever_happens_beside_it():
     assert run_virtual(beside()) == ask(quiet, "solve", text)
 
 
+def test_only_the_prompt_tells_what_is_done():
+    """After solving n01 the agent is asked afresh, without it: the simulator has kept nothing."""
+    task = small_task(3)
+    text = first_message(view(task), view(task).goals, {}, "", "solve")
+    sim = client(task, SURE)
+    assert [list(pieces(ask(sim, "solve", text).text)) for _ in range(2)] == [["n01"], ["n01"]]
+
+
 def test_seed_agent_and_cleared_memory_give_new_draws():
     task, shaky = small_task(3), replace(EVEN, out_tokens=100_000, out_spread=0.5)
     text = first_message(view(task), view(task).goals, {}, "", "solve")
