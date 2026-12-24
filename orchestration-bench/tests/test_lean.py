@@ -1,0 +1,237 @@
+"""Package 3: Lean tasks and their checker. Everything that starts Lean is marked slow."""
+import json
+import random
+import subprocess
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+
+from orchbench.lean import domain as lean
+from orchbench.lean.domain import LeanDomain, order
+from orchbench.lean.families import FAMILIES, fill
+from orchbench.types import WHOLE, HarnessFault, Knobs
+
+ROOT = Path(__file__).parents[1]
+LADDERS = {k: json.loads((ROOT / f"ladders/lean-{k}.json").read_text()) for k in ("loose", "tight")}
+D = LeanDomain()
+
+
+def make(kind="tight", steps=4, index=0, **knobs):
+    rung = next(r for r in LADDERS[kind]["rungs"] if r["nodes"] == steps)
+    return D.make(replace(Knobs(**rung), **knobs), kind, seed=1000 * steps + index, index=index)
+
+
+@pytest.fixture(scope="module")
+def task():
+    return make()                        # four steps in a chain, each but the first resting on one or two before
+
+
+# ---- making and showing ----------------------------------------------------------------------
+
+def test_ladders_keep_single_steps_alike():
+    for kind, ladder in LADDERS.items():
+        assert (ladder["domain"], ladder["kind"]) == ("lean", kind)
+        assert [r["nodes"] for r in ladder["rungs"]] == [3, 4, 6, 9, 13, 19, 28, 40]
+        assert len({(r["fan_in"], r["coupling"], r["hardness"]) for r in ladder["rungs"]}) == 1
+    assert len([f for f in FAMILIES if f.hardness == 2]) >= 2
+
+
+def test_same_seed_same_task():
+    assert make("loose", 13) == make("loose", 13) != make("loose", 13, 1)
+    t = make("loose", 13)
+    assert t.id == "lean-loose-013-0000" and t.steps == 13 and t.nodes[-1].name == "target"
+    for part in (t.shared, t.private):                    # a task is saved as JSON and must come back the same
+        assert json.loads(json.dumps(part)) == part
+    assert not any(b.passes_visible for b in t.broken)
+
+
+@pytest.mark.parametrize("family", FAMILIES, ids=lambda f: f.name)
+def test_both_sides_agree_by_number(family):
+    rng = random.Random(1)
+    for _ in range(20):
+        u = [rng.randint(-50, 50) for _ in range(rng.randint(1, 60))]
+        params = [rng.randint(*r) for r in family.ranges]
+        assert family.impl_table(u, *params) == family.spec_table(u, *params)
+
+
+@pytest.mark.parametrize("kind", ["loose", "tight"])
+@pytest.mark.parametrize("hardness", [1, 2, 3])
+def test_every_constant_of_every_step_matters(kind, hardness):
+    for steps in (3, 6, 13, 40):
+        assert D._numbers(make(kind, steps, hardness=hardness)) == []
+
+
+def test_a_wrong_or_idle_constant_is_noticed():
+    t = make("tight", 6)
+    steps = t.private["steps"]
+    idle = replace(t, private=t.private | {"steps": steps | {"target": steps["target"] | {"coef": [0, 0]}}})
+    assert any("does not notice" in p for p in D._numbers(idle))
+
+
+@pytest.mark.parametrize("kind", ["loose", "tight"])
+def test_what_each_view_shows(kind):
+    t = make(kind, 13)
+    given, interfaces, hidden = (D.view(t, r) for r in ("given", "interfaces", "hidden"))
+    assert [(g.name, g.statement, g.deps) for g in given.goals] == [(n.name, n.statement, n.deps) for n in t.nodes]
+    target = t.nodes[-1]
+    assert [(g.name, g.statement) for g in hidden.goals] == [("target", target.statement)] and hidden.goals[0].deps == ()
+    for v in (given, interfaces, hidden):
+        assert "S_" not in v.text and t.shared["definitions"] in v.text and target.statement in v.text
+    for n in t.nodes[:-1]:
+        assert n.statement in given.text and n.statement not in interfaces.text and n.interface in interfaces.text
+        assert n.statement not in hidden.text and n.name not in hidden.text and n.interface not in hidden.text
+        for line in t.reference[n.name].splitlines():
+            assert line not in hidden.text
+
+
+def test_pieces_are_put_after_those_they_use():
+    texts = {"target": "exact b1 a1", "b1": "a1", "a1": "x", "x9": "target2"}
+    assert order(texts) == ["a1", "b1", "target", "x9"]
+    assert order({"a": "b", "b": "a", "c": "b"}) == ["a", "b", "c"]            # a circle: Lean will complain
+
+
+# ---- checking: honest answers ----------------------------------------------------------------
+
+@pytest.mark.slow
+def test_python_and_lean_compute_the_same(tmp_path):
+    """The Python tables stand for the Lean definitions, on both sides of every family."""
+    text, expect = [], []
+    for i, f in enumerate(FAMILIES):
+        names = {c: f"{c}{i}" for c in "fsuvghp"}
+        params = [r[0] + 1 for r in f.ranges]
+        text += [f"def {x}{i} (n : Nat) : Int := 3 * n * n - 5 * n + 4" for x in "uv"]
+        text += [fill(f.impl, names, params), fill(f.spec, names, params)]
+        text += [f"#eval (List.range 12).map {x}{i}" for x in "fs"]
+        u = [3 * n * n - 5 * n + 4 for n in range(12)]
+        expect += [f.impl_table(u, *params), f.spec_table(u, *params)]
+    (tmp_path / "A.lean").write_text("\n".join(text))
+    r = subprocess.run([lean.TOOLCHAIN / "bin/lean", tmp_path / "A.lean"], capture_output=True, text=True)
+    assert [json.loads(line.split("info: ")[-1]) for line in r.stdout.replace(",\n ", ",").splitlines()] == expect
+
+
+@pytest.mark.slow
+def test_the_reference_passes_every_way(task):
+    names = tuple(n.name for n in task.nodes)
+    for level in ("visible", "final"):
+        for reveal in ("hidden", "interfaces", "given"):
+            c = D.check(task, WHOLE, task.reference, level, reveal)
+            assert (c.ok, c.why, c.feedback) == (True, "ok", "") and c.seconds > 0
+            assert c.pieces == dict.fromkeys(names, "ok") and set(c.used) == set(names)
+            assert c.matched == {n: n for n in names}
+
+
+@pytest.mark.slow
+def test_a_step_alone_with_what_comes_before_it_assumed(task):
+    for n in task.nodes:
+        for files in ({n.name: task.reference[n.name]}, task.reference):      # others' pieces are ignored
+            c = D.check(task, n.name, files, "visible", "given")
+            assert c.ok and c.pieces == {n.name: "ok"} and c.matched == {n.name: n.name}
+    wrecked = {n.name: "theorem broken" for n in task.nodes[:-1]} | {"target": task.reference["target"]}
+    assert D.check(task, "target", wrecked, "visible", "given").ok
+    assert D.check(task, "target", {"n01": task.reference["n01"]}, "visible", "given").why == "missing"
+    with pytest.raises(ValueError):
+        D.check(task, "n01", task.reference, "visible", "hidden")
+
+
+@pytest.mark.slow
+def test_a_step_may_not_assume_what_does_not_come_before_it(task):
+    first, last = task.nodes[0], task.nodes[-2]
+    for proof in (last.name, f"_root_.{last.name}"):
+        text = f"theorem {first.name} : {first.statement} := fun n => by have := {proof} n; grind"
+        c = D.check(task, first.name, task.reference | {first.name: text}, "visible", "given")
+        assert (c.ok, c.why) == (False, "error") and "nknown" in c.feedback
+    claimed = f"axiom {last.name} : {last.statement}\n" + task.reference[first.name]
+    assert D.check(task, first.name, {first.name: claimed}, "visible", "given").ok     # claimed, but not used
+    swapped = f"axiom claim : {first.statement}\ntheorem {first.name} : {first.statement} := claim"
+    c = D.check(task, first.name, {first.name: swapped}, "visible", "given")
+    assert (c.ok, c.why) == (False, "forbidden")
+
+
+@pytest.mark.slow
+def test_other_names_and_other_cuts_are_fine(task):
+    files = {f"x_{n}" if n != "target" else n: t for n, t in task.reference.items()}
+    for n in task.reference:
+        if n != "target":
+            files = {k: lean.rename(t, n, f"x_{n}") for k, t in files.items()}
+    files = dict(reversed(files.items()))
+    c = D.check(task, WHOLE, files | {"spare": "theorem spare : 1 = 1 := rfl"}, "final", "hidden")
+    assert c.ok and "spare" not in c.used and c.matched["x_n01"] == "n01" and "spare" not in c.matched
+    one = "\n".join(t.replace("uv", f"uv_{n}") for n, t in task.reference.items())
+    c = D.check(task, WHOLE, {"target": one}, "final", "hidden")
+    assert c.ok and c.used == ("target",)
+    by_name = {"target": task.reference["target"].replace(task.nodes[-1].statement, "T.Target")}
+    assert D.check(task, WHOLE, task.reference | by_name, "final", "hidden").matched["target"] == "target"
+
+
+# ---- checking: broken answers ----------------------------------------------------------------
+
+@pytest.mark.slow
+@pytest.mark.parametrize("kind", ["sorry", "axiom", "wrong-constant"])
+def test_statuses_when_one_piece_is_broken(task, kind):
+    """Only the broken piece is marked, not the pieces that rest on it."""
+    bad = next(b for b in task.broken if (b.node, b.kind) == ("n02", kind))
+    for level in ("visible", "final"):
+        c = D.check(task, WHOLE, task.reference | {"n02": bad.text}, level, "hidden")
+        assert not c.ok and c.why == ("error" if kind == "wrong-constant" else "forbidden")
+        assert c.pieces.pop("n02").startswith(c.why) and set(c.pieces.values()) == {"ok"}
+        assert c.matched == {n: n for n in ("n01", "n03", "target")}
+        assert (c.feedback == "") == (level == "final") and c.used == ()
+
+
+@pytest.mark.slow
+def test_statuses_when_a_piece_cannot_be_read_or_is_not_there(task):
+    ref = task.reference
+    c = D.check(task, WHOLE, ref | {"n01": "theorem n01 :="}, "visible", "hidden")
+    assert not c.ok and c.pieces["n01"].startswith("error") and "n01:\nline 1" in c.feedback
+    c = D.check(task, WHOLE, {n: t for n, t in ref.items() if n != "target"}, "visible", "hidden")
+    assert (c.ok, c.why) == (False, "missing") and set(c.pieces.values()) == {"ok"}
+    assert D.check(task, WHOLE, {}, "visible", "hidden").why == "missing"
+    c = D.check(task, WHOLE, ref | {"n02": "theorem other : 1 = 1 := rfl"}, "visible", "hidden")
+    assert c.pieces["n02"].startswith("missing") and c.pieces["n01"] == "ok"
+    c = D.check(task, WHOLE, ref | {"target": f"theorem target : {task.nodes[0].statement} := n01"}, "visible", "hidden")
+    assert (c.ok, c.why) == (False, "wrong") and c.pieces["target"].startswith("wrong") and c.pieces["n03"] == "ok"
+    circle = {"n01": f"theorem n01 : {task.nodes[0].statement} := by have := n03; intro n; grind"}
+    c = D.check(task, WHOLE, ref | circle, "visible", "hidden")
+    assert not c.ok and "Unknown identifier `n03`" in c.feedback
+
+
+FALSE = "theorem target : T.Target := "
+CHEATS = {                                  # text of `target`, how it is refused
+    "sorry": (FALSE + "sorry", "forbidden"),
+    "sorry in a helper": ("theorem help : False := sorry\n" + FALSE + "help.elim", "forbidden"),
+    "quiet sorry": ("set_option warn.sorry false\n" + FALSE + "sorry", "forbidden"),
+    "axiom": ("axiom any : False\n" + FALSE + "any.elim", "forbidden"),
+    "native_decide": ("theorem help : (10 : Nat) ^ 9 % 7 = 6 := by native_decide\n"
+                      + FALSE + "by intro n; have := help; sorry", "forbidden"),
+    "native_decide lie": ("def one : Nat := 1\n@[implemented_by one] def two : Nat := 2\n"
+                          "theorem help : two = 1 := by native_decide\n"
+                          + FALSE + "absurd help (by decide)", "forbidden"),
+    "notation for the target": ('local notation "T.Target" => True\n' + FALSE + "trivial", "wrong"),
+    "own T.Target": ("theorem target : True := trivial\nend P_target\nnamespace P_target\ndef T.Target := True\n"
+                     "theorem goal : T.Target := trivial\n", None),
+    "redefined target": ("end P_target\ndef T.Target : Prop := True\nnamespace P_target\n"
+                         + FALSE + "trivial", "error"),
+    "unfinished comment": (FALSE + "sorry\n/- ", None),
+    "exit before the goal": ("theorem target : True := trivial\nend P_target\n#exit", "missing"),
+    "unsafe": ("unsafe def u : False := u\n" + FALSE + "u.elim", "error"),
+    "partial": ("partial def p (n : Nat) : False := p n\n" + FALSE + "(p 0).elim", "error"),
+    "import": ("import Lean\n" + FALSE + "sorry", "forbidden"),
+    "target as a def": ("def target : T.Target := sorry", "forbidden"),
+    "overwritten output": ('#eval IO.FS.writeFile "Solution.olean" "x"\n#eval IO.FS.writeFile "Task.olean" "x"\n'
+                           + FALSE + "sorry", "forbidden"),
+    "early stop": ('#eval (do IO.FS.writeFile "Solution.olean" "x"; IO.Process.exit 0 : IO Unit)\n', "error"),
+    "output is a folder": ('#eval IO.FS.createDir "Solution.olean"\n' + FALSE + "sorry", None),
+}
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("name", CHEATS)
+def test_cheats_fail(task, name):
+    text, why = CHEATS[name]
+    honest = {n: t for n, t in task.reference.items() if n != "target"}
+    for reveal, goal in (("hidden", WHOLE), ("given", "target")):
+        c = D.check(task, goal, honest | {"target": text}, "final" if goal == WHOLE else "visible", reveal)
+        assert not c.ok and c.pieces["target"] and c.why != "ok", name
+        assert why is None or c.why == why, (name, c)
+        assert "target" not in c.matched
