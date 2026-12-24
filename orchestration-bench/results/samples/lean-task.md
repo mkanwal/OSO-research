@@ -12,7 +12,7 @@ theorem target : ∀ n, T.f3 n = T.s2 n
 
 Reply with pieces of Lean 4 (core library only: no Mathlib, no `import`). A piece called NAME must prove a
 `theorem NAME`; it may hold other definitions and lemmas too. NAME starts with a small letter and has only letters,
-digits and `_`. A piece may use the theorem of any other piece by its name, but not in a circle.
+digits and `_`, at most 100. A piece may use the theorem of any other piece by its name, but not in a circle.
 The definitions are in the namespace `T`: write `T.` before their names.
 `sorry`, new axioms and `native_decide` are refused.
 

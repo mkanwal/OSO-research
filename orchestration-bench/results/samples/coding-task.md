@@ -8,7 +8,7 @@
 TASK 1d2be8f2
 
 Write Python 3, using only the standard library. The answer is a set of modules, called pieces.
-The piece NAME is the module NAME.py. It must define a function NAME(xs) that takes a tuple of integers and returns a tuple of integers. A piece uses another one by importing it, for example `from other import other`. Imports must not form a circle. A name is lower-case and must not be the name of a standard module. The final result is the piece `target`: its function target(xs) is tested on inputs you do not see, of 0 to 12 integers that may be negative.
+The piece NAME is the module NAME.py. It must define a function NAME(xs) that takes a tuple of integers and returns a tuple of integers. A piece uses another one by importing it, for example `from other import other`. Imports must not form a circle. A name is lower-case, has at most 100 characters and must not be the name of a standard module. The final result is the piece `target`: its function target(xs) is tested on inputs you do not see, of 0 to 12 integers that may be negative.
 A series is a list of integers that may be empty. Each rule makes a new series from older ones and leaves those as they were. After every rule, only the first 32 values are kept and each is replaced by its remainder modulo 1009, so that it lies from 0 to 1008. A remainder is never negative.
 
 `target(xs)` returns series tama, as the task text defines it. How to split the work into pieces is up to you.
