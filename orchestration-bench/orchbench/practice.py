@@ -80,7 +80,7 @@ class Cell:                    # one setup at one number of steps, each run on a
     domain: str                # "toy" | "toy-quiet"
     budget_usd: str
     settings: dict
-    profile: dict              # the ability of every model in the setup, or model -> ability
+    profile: dict              # the ability of every model in the setup
     prices: str
     runs: int
     seed: int
@@ -110,14 +110,12 @@ def play(cell: Cell) -> np.ndarray:
 
 def play_all(cell: Cell) -> np.ndarray:
     domain, prices, rows = store.get_domain(cell.domain), PriceSheet(cell.prices), []
-    models = Profile.__annotations__.keys() != cell.profile.keys()
+    profiles = dict.fromkeys(prices.models, Profile(**cell.profile))
     for i in range(cell.runs):
         task = domain.make(loose(cell.steps), "loose", config.seed_for(cell.seed, f"loose/{cell.steps}/{i}"), i)
         run_id = f"{cell.label}__{cell.budget_usd}__{task.id}"
         spec = RunSpec(run_id, cell.label, cell.setup, task.id, cell.budget_usd, Settings(**cell.settings),
                        config.seed_for(cell.seed, run_id))
-        profiles = {m: Profile(**p) for m, p in cell.profile.items()} if models else \
-            dict.fromkeys(prices.models, Profile(**cell.profile))
         r = run.run_one(spec, task, domain, SimClient(task, profiles, spec.seed), prices, None, True)
         if r.status == "void" or r.stop == "setup_error":
             raise RuntimeError(f"{run_id}: {r.status}, {r.stop}")
@@ -216,7 +214,10 @@ def study_a(size: Size) -> dict:
 
 def at_least(k: int, n: int, p: float) -> float:
     """P(Binomial(n, p) >= k)"""
-    return math.fsum(math.comb(n, i) * p**i * (1 - p)**(n - i) for i in range(max(k, 0), n + 1))
+    if not 0 < p < 1:
+        return float(k <= (n if p >= 1 else 0))
+    return math.fsum(math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1)
+                              + i * math.log(p) + (n - i) * math.log1p(-p)) for i in range(max(k, 0), n + 1))
 
 
 def exact_cases(world: dict, size: Size) -> list[tuple]:

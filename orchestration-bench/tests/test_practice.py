@@ -78,6 +78,12 @@ def test_curves():
     assert c.crossing(0.95) == (3, "below") and c.crossing(0.05) == (6, "above")
 
 
+def test_binomial_tails():
+    assert practice.at_least(2, 3, 0.5) == pytest.approx(0.5) and practice.at_least(0, 3, 0.2) == pytest.approx(1)
+    assert practice.at_least(1000, 2000, 0.5) == pytest.approx(0.5, abs=0.01)
+    assert [practice.at_least(k, 5, p) for k, p in ((5, 1.0), (1, 0.0), (0, 0.0))] == [1, 0, 1]
+
+
 def test_the_slope_of_a_curve():
     curve = practice.falling(2)
     steps = tuple(range(3, 41))
