@@ -876,3 +876,48 @@ Too few finish to judge: more than 1 in 100 small experiments would hold no fini
 | crossing, 100 per rung | 0.2% |
 | cost at 6 steps, 40 runs | 0.0% |
 | cost at 13 steps, 40 runs | 0.8% |
+
+## E. How many runs
+
+Chance of telling two setups apart at the 50% crossing, by runs per rung for each setup. `placed`: 5 on every rung, the rest where the setup starts to fail; the same total. The last column is for a chance of 80%. A setup's runs are 8 times these numbers, per ladder and budget.
+
+| Curve | Gap, rungs | Runs | 5 runs | 10 runs | 20 runs | 40 runs | 100 runs | Needed |
+|---|---|---|---|---|---|---|---|---|
+| 0.95^steps (shallow, the headline) | 0.5 | even | 3% | 5% | 8% | 16% | 35% | over 100 |
+| 0.95^steps (shallow, the headline) | 0.5 | placed | 3% | 7% | 10% | 17% | 36% | over 100 |
+| 0.95^steps (shallow, the headline) | 1 | even | 9% | 18% | 33% | 62% | 96% | about 65 |
+| 0.95^steps (shallow, the headline) | 1 | placed | 9% | 20% | 40% | 69% | 96% | about 58 |
+| 0.95^steps (shallow, the headline) | 2 | even | 33% | 63% | 91% | 100% | 100% | about 15 |
+| 0.95^steps (shallow, the headline) | 2 | placed | 33% | 67% | 94% | 100% | 100% | about 14 |
+| log-odds fall 1 per rung | 0.5 | even | 5% | 10% | 19% | 38% | 80% | over 100 |
+| log-odds fall 1 per rung | 0.5 | placed | 5% | 12% | 27% | 56% | 94% | about 71 |
+| log-odds fall 1 per rung | 1 | even | 19% | 39% | 71% | 95% | 100% | about 26 |
+| log-odds fall 1 per rung | 1 | placed | 19% | 49% | 89% | 100% | 100% | about 17 |
+| log-odds fall 1 per rung | 2 | even | 72% | 97% | 100% | 100% | 100% | about 6 |
+| log-odds fall 1 per rung | 2 | placed | 72% | 99% | 100% | 100% | 100% | about 6 |
+| log-odds fall 2 per rung | 0.5 | even | 8% | 20% | 39% | 72% | 98% | about 53 |
+| log-odds fall 2 per rung | 0.5 | placed | 8% | 37% | 83% | 100% | 100% | about 19 |
+| log-odds fall 2 per rung | 1 | even | 40% | 74% | 96% | 100% | 100% | about 12 |
+| log-odds fall 2 per rung | 1 | placed | 40% | 95% | 100% | 100% | 100% | about 8 |
+| log-odds fall 2 per rung | 2 | even | 97% | 100% | 100% | 100% | 100% | 5 or fewer |
+| log-odds fall 2 per rung | 2 | placed | 97% | 100% | 100% | 100% | 100% | 5 or fewer |
+| log-odds fall 4 per rung | 0.5 | even | 14% | 36% | 74% | 96% | 100% | about 24 |
+| log-odds fall 4 per rung | 0.5 | placed | 14% | 78% | 100% | 100% | 100% | about 11 |
+| log-odds fall 4 per rung | 1 | even | 64% | 97% | 100% | 100% | 100% | about 7 |
+| log-odds fall 4 per rung | 1 | placed | 64% | 100% | 100% | 100% | 100% | about 7 |
+| log-odds fall 4 per rung | 2 | even | 100% | 100% | 100% | 100% | 100% | 5 or fewer |
+| log-odds fall 4 per rung | 2 | placed | 100% | 100% | 100% | 100% | 100% | 5 or fewer |
+
+Chance of telling apart the cost per finished task, by runs of each setup on one rung.
+
+| Finish rate | Cost ratio | 5 runs | 10 runs | 20 runs | 40 runs | 80 runs | Needed |
+|---|---|---|---|---|---|---|---|
+| 0.469 | 1.25 | 1% | 2% | 4% | 8% | 12% | over 80 |
+| 0.469 | 1.5 | 4% | 7% | 11% | 24% | 45% | over 80 |
+| 0.469 | 2 | 8% | 18% | 34% | 63% | 92% | about 60 |
+| 0.834 | 1.25 | 0% | 4% | 14% | 30% | 56% | over 80 |
+| 0.834 | 1.5 | 1% | 17% | 42% | 78% | 97% | about 43 |
+| 0.834 | 2 | 5% | 55% | 87% | 100% | 100% | about 17 |
+| 0.999 | 1.25 | 0% | 0% | 3% | 86% | 100% | about 38 |
+| 0.999 | 1.5 | 0% | 0% | 70% | 100% | 100% | about 25 |
+| 0.999 | 2 | 0% | 2% | 100% | 100% | 100% | about 17 |
