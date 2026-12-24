@@ -57,7 +57,7 @@ def test_two_copies_of_one_setup_have_different_outcomes():
 
 @pytest.mark.parametrize("setup", ["single", "manager"])
 def test_a_wrong_piece_nobody_marks_can_still_be_put_right(setup):
-    shaky = replace(STRONG, skill=2, slip=0, stuck=0, blind=0, locate=0.5, plan=1)         # half of the pieces are wrong
+    shaky = replace(STRONG, skill=2, slip=0, stuck=0, blind=0, locate=0.5, plan=1)   # half the pieces are wrong
     ends = [toy_run(setup, shaky, budget="20", index=i, domain="toy-quiet") for i in range(10)]
     assert {r.status for r in ends} == {"finished"}
 

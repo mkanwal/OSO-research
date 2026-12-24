@@ -12,7 +12,7 @@ import math
 import pickle
 from collections import Counter
 from collections.abc import Callable
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass
 from functools import cache, partial
 from multiprocessing import Pool
 from pathlib import Path
@@ -202,7 +202,8 @@ def study_a(size: Size) -> dict:
         checked, wrong = compare_with_sent(folder)
         voids = sum(r["status"] == "void" for r in rows)
         cells = Counter((r["setup"], r["kind"], r["budget_usd"], r["steps"]) for r in rows)
-        wins = Counter((r["setup"], r["kind"], r["budget_usd"], r["steps"]) for r in rows if r["status"] == "finished")
+        wins = Counter({c: 0 for c in cells})
+        wins.update((r["setup"], r["kind"], r["budget_usd"], r["steps"]) for r in rows if r["status"] == "finished")
         out[folder.name] = {"runs": len(rows), "voids": voids, "audit": problems, "verdicts": checked, "wrong": wrong,
                             "finished": [[*c, wins[c], n] for c, n in sorted(cells.items())]}
         marks.append(mark("A", f"{folder.name}: audit clean, no voids, verdicts as sent",
@@ -300,31 +301,29 @@ def never_rising(rates: list[float]) -> tuple[float, ...]:
     return tuple(min(max(float(np.mean(rates[a:b + 1])) for b in range(i, n)) for a in range(i + 1)) for i in range(n))
 
 
-def world_cells(world: dict, size: Size, steps: list[int]) -> list[Cell]:
-    return [Cell(label, args, s, world["domain"], world["budget_usd"], world["settings"], world["profile"],
-                 world["prices"], size.truth_runs, world["seed"]) for label, args in world["setups"].items() for s in steps]
+def play_world(pool, world: dict, size: Size, todo: list[tuple[str, int]]) -> dict[tuple[str, int], np.ndarray]:
+    """The runs of each (setup, number of steps)."""
+    cells = [Cell(label, world["setups"][label], steps, world["domain"], world["budget_usd"], world["settings"],
+                  world["profile"], world["prices"], size.truth_runs, world["seed"]) for label, steps in todo]
+    return dict(zip(todo, pool.map(play, cells, chunksize=1)))
 
 
 def measure(pool, world: dict, size: Size) -> tuple[dict[str, Curve], dict[tuple[str, int], np.ndarray]]:
     """The true curves: every rung first, then every whole number of steps between the rungs where one crosses."""
     table: dict[tuple[str, int], np.ndarray] = {}
-
-    def curves() -> dict[str, Curve]:
-        steps = tuple(sorted({s for _, s in table}))
-        out = {}
-        for label, args in world["setups"].items():
-            for column, name in enumerate((label, label + PICK)[:1 + (args["kind"] == "best_of")]):
-                out[name] = Curve(steps, never_rising([table[label, s][:, column].mean() for s in steps]))
-        return out
-
-    todo = list(RUNGS)
+    todo = [(label, s) for s in RUNGS for label in world["setups"]]
     while todo:
-        cells = world_cells(world, size, todo)
-        table |= {(c.label, c.steps): rows for c, rows in zip(cells, pool.map(play, cells, chunksize=1))}
-        around = [c.crossing(q) for c in curves().values() for q in (0.5, 0.8)]
-        todo = sorted({s for at, state in around if state == "on" for a, b in zip(RUNGS, RUNGS[1:]) if a <= at <= b
-                       for s in range(a, b)} - {s for _, s in table}) if size is not QUICK else []
-    return curves(), table
+        table |= play_world(pool, world, size, todo)
+        curves, more = {}, set()
+        for label, args in world["setups"].items():
+            steps = tuple(sorted(s for who, s in table if who == label))
+            for column, name in enumerate((label, label + PICK)[:1 + (args["kind"] == "best_of")]):
+                curves[name] = c = Curve(steps, never_rising([table[label, s][:, column].mean() for s in steps]))
+                crossings = [at for at, state in map(c.crossing, (0.5, 0.8)) if state == "on"]
+                more |= {(label, s) for at in crossings for a, b in zip(RUNGS, RUNGS[1:]) if a <= at <= b
+                         for s in range(a, b)}
+        todo = sorted(more - table.keys()) if size is not QUICK else []
+    return curves, table
 
 
 def rungs_between(a: float, b: float) -> float:
@@ -508,10 +507,9 @@ def study_d(pool, size: Size, measured: dict) -> dict:
     """The single agent of the plain world runs again under a second label, so with other draws."""
     table, world = measured["plain"]
     copy = world | {"setups": {"single_copy": world["setups"]["single"]}}
-    cells = world_cells(copy, size, list(RUNGS))
-    both = {s: np.concatenate([table["single", s], rows])
-            for s, rows in zip(RUNGS, pool.map(play, cells, chunksize=1))}
-    apart = [float(table["single", s][:, 0].mean() - both[s][len(both[s]) // 2:, 0].mean()) for s in RUNGS]
+    again = play_world(pool, copy, size, [("single_copy", s) for s in RUNGS])
+    both = {s: np.concatenate([table["single", s], again["single_copy", s]]) for s in RUNGS}
+    apart = [float(table["single", s][:, 0].mean() - again["single_copy", s][:, 0].mean()) for s in RUNGS]
     rates = np.array([both[s][:, 0].mean() for s in RUNGS])
     rows = []
     for d, (design, (each, extra)) in enumerate(DESIGNS.items()):
@@ -526,7 +524,8 @@ def study_d(pool, size: Size, measured: dict) -> dict:
     worst = max(rows, key=lambda r: r[1] / r[2])
     return {"finish_rates_apart": apart, "named": rows, "marks": [
         mark("D", "a winner named between two copies at most 7% of the time",
-             f"highest {worst[1] / worst[2]:.1%} ({worst[0]})", all(no_more_than(0.07, r[1], r[2], size) for r in rows))]}
+             f"highest {worst[1] / worst[2]:.1%} ({worst[0]})",
+             all(no_more_than(0.07, r[1], r[2], size) for r in rows))]}
 
 # ---- E: how many runs ------------------------------------------------------------------------
 
@@ -560,7 +559,8 @@ def study_e(pool, size: Size, measured: dict) -> dict:
                 chances = []
                 for n in size.repeats:
                     each, extra = (n, 0) if how == "even" else (5, (n - 5) * len(RUNGS))
-                    tried = spread(pool, partial(try_out, rates, [("a", "b")], 0.975, each, extra), 400 + n, size.trials)
+                    tried = spread(pool, partial(try_out, rates, [("a", "b")], 0.975, each, extra), 400 + n,
+                                   size.trials)
                     chances.append(sum(w[0] == "a" for _, part in tried for w in part) / size.trials)
                 gaps.append({"slope": slope, "gap": gap, "how": how, "chance": chances,
                              "needed": needed(size.repeats, chances)})
@@ -582,70 +582,94 @@ def study_e(pool, size: Size, measured: dict) -> dict:
 # ---- summary ---------------------------------------------------------------------------------
 
 
-def table(head: list[str], rows) -> list[str]:
+def rows_of(head: str, rows) -> list[str]:
+    """`head`: the column names, split by |"""
     def cell(v):
         return "yes" if v is True else "NO" if v is False else f"{v:.3g}" if isinstance(v, float) else str(v)
-    return ["| " + " | ".join(head) + " |", "|" + "---|" * len(head),
+    return [f"| {head} |", "|" + "---|" * (head.count("|") + 1),
             *("| " + " | ".join(map(cell, r)) + " |" for r in rows), ""]
+
+
+def share(row: dict, key: str) -> str:
+    return f"{row[key] / row['trials']:.1%}"
+
+
+def show_a(a: dict) -> list[str]:
+    text = ["## A. Real tasks, real checkers", "",
+            "Runs that finished, by setup, kind of ladder, budget and steps.", ""]
+    for name, e in a["experiments"].items():
+        text += [f"### {name}", "", *rows_of("Setup | Ladder | Budget $ | Steps | Finished | Runs", e["finished"]),
+                 *(f"- {w}" for w in (e["audit"] + e["wrong"])[:20]), ""]
+    return text
+
+
+def show_b(b: dict) -> list[str]:
+    return ["## B. Against exact formulas", "", *rows_of("What | Steps | Expected | Got | Agrees", b["cases"])]
+
+
+def show_c(c: dict) -> list[str]:
+    text = ["## C. Worlds whose winner is known", "",
+            "The truth is measured with many runs at every number of steps, not taken from what we expected.", ""]
+    rungs = " | ".join(f"{s} steps" for s in RUNGS)
+    for name, w in c["worlds"].items():
+        curves = [[n, *(at if state == "on" else f"{state} the ladder" for at, state in x.values()),
+                   w["fall_per_rung"][n] or "-", *w["rates"][n]] for n, x in w["crossings"].items()]
+        text += [f"### {name}", "",
+                 *rows_of(f"Curve | True 50% crossing | True 80% crossing | Fall per rung | {rungs}", curves),
+                 *(f"- {words}: {'as expected' if ok else 'NOT as expected'}" for words, ok in w["expected"]), ""]
+    on = [[r["world"], r["curve"], r["design"], f"{r['q']:.0%}", r["truth"], share(r, "held"), f"{r['bias']:+.2f}",
+           f"{r['width']:.1f}", "cautious" if r["held"] > 0.98 * r["trials"] else ""]
+          for r in c["coverage"] if r["state"] == "on"]
+    off = [[r["world"], r["curve"], r["design"], f"{r['q']:.0%}", r["state"], share(r, "state_right")]
+           for r in c["coverage"] if r["state"] != "on"]
+    named = [[r["world"], *r["pair"], r["design"], f"{r['gap']:+.2f}",
+              *(share(r, k) for k in ("right", "wrong", "not_resolved"))] for r in c["winners"]]
+    costs = [[r["world"], r["setup"], r["steps"], r["column"], r["rate"], r["truth"], share(r, "held")]
+             for r in c["costs"]]
+    return text + [
+        "### Crossings: how often the 95% interval holds the truth", "",
+        "Over 98% means cautious: wider than needed, not wrong.", "",
+        *rows_of("World | Curve | Design | Crossing | Truth | Holds it | Bias, rungs | Width, rungs | ", on),
+        "### Crossings off the ladder: how often the report says so", "",
+        *rows_of("World | Curve | Design | Crossing | Truth | Right", off),
+        "### Winners named", "",
+        *rows_of("World | First | Second | Design | True gap, rungs | Right | Wrong | Not resolved", named),
+        "### Cost per finished task: how often the 95% interval holds the truth", "",
+        *rows_of("World | Setup | Steps | Column | Finish rate | Truth | Holds it", costs)]
+
+
+def show_d(d: dict) -> list[str]:
+    return ["## D. Two copies of one setup", "",
+            *rows_of("Compared by | Winner named", [[r[0], f"{r[1] / r[2]:.1%}"] for r in d["named"]])]
+
+
+def show_e(e: dict) -> list[str]:
+    def rows(found, *keys):
+        return [[*(r[k] for k in keys), *(f"{x:.0%}" for x in r["chance"]), r["needed"]] for r in found]
+    sizes, cost_sizes = (" | ".join(f"{n} runs" for n in e[k]) for k in ("repeats", "cost_repeats"))
+    return ["## E. How many runs", "",
+            "Chance of telling two setups apart at the 50% crossing, by runs per rung for each setup. `placed`: 5 on "
+            "every rung, the rest where the setup starts to fail; the same total. The last column is for a chance of "
+            f"80%. A setup's runs are {len(RUNGS)} times these numbers, per ladder and budget.", "",
+            *rows_of(f"Curve | Gap, rungs | Runs | {sizes} | Needed", rows(e["gaps"], "slope", "gap", "how")),
+            "Chance of telling apart the cost per finished task, by runs of each setup on one rung.", "",
+            *rows_of(f"Finish rate | Cost ratio | {cost_sizes} | Needed", rows(e["costs"], "rate", "ratio"))]
 
 
 def write_summary(out: Path, studies: dict, quick: bool) -> None:
     out.mkdir(parents=True, exist_ok=True)
     (out / "summary.json").write_text(json.dumps(studies, indent=1, default=lambda x: x.item()) + "\n")
     marks = [m for s in studies.values() for m in s["marks"]]
+    show = {"A": show_a, "B": show_b, "C": show_c, "D": show_d, "E": show_e}
     text = ["# Practice run with simulated agents", "",
-            "It tests the measuring, not the setups. **It cannot show which way of organising agents is better**: every "
-            "agent here is simulated, with an ability we chose. A simulated manager's good plan is also exact and "
-            "complete, which a real one's will not be. The money is invented too.", "",
-            *(["Quick form: far too few draws to judge the scoring.", ""] if quick else []),
+            "It tests the measuring, not the setups. **It cannot show which way of organising agents is better**: "
+            "every agent here is simulated, with an ability we chose. A simulated manager's good plan is also exact "
+            "and complete, which a real one's will not be. The money is invented too.", "",
+            *(["Quick form: far too few draws to judge the scoring. A share counts as met if it is within 3 standard "
+              "errors of its mark.", ""] if quick else []),
             f"## Marks: {sum(m['met'] for m in marks)} of {len(marks)} met", "",
-            *table(["Study", "Mark", "Got", "Met"], [[m["study"], m["mark"], m["got"], m["met"]] for m in marks])]
-    if a := studies.get("A"):
-        text += ["## A. Real tasks, real checkers", "", "Finished of all runs, by setup, kind of ladder, budget and steps.", ""]
-        for name, e in a["experiments"].items():
-            text += [f"### {name}", "", *table(["Setup", "Ladder", "Budget $", "Steps", "Finished", "Runs"], e["finished"]),
-                     *(f"- {w}" for w in (e["audit"] + e["wrong"])[:20]), ""]
-    if b := studies.get("B"):
-        text += ["## B. Against exact formulas", "", *table(["What", "Steps", "Expected", "Got", "Agrees"], b["cases"])]
-    if c := studies.get("C"):
-        text += ["## C. Worlds whose winner is known", "",
-                 "The truth is measured with many runs at every number of steps, not taken from what we expected.", ""]
-        for name, w in c["worlds"].items():
-            text += [f"### {name}", "", *table(["Curve", "True 50% crossing", "True 80% crossing", "Fall per rung", *map(str, RUNGS)],
-                     [[n, *(at if state == "on" else f"{state} the ladder" for at, state in x.values()),
-                       w["fall_per_rung"][n] or "-", *w["rates"][n]] for n, x in w["crossings"].items()]),
-                     *(f"- {words}: {'as expected' if ok else 'NOT as expected'}" for words, ok in w["expected"]), ""]
-        text += ["### Crossings: how often the 95% interval holds the truth", "",
-                 "Over 98% means cautious: wider than needed, not wrong.", "",
-                 *table(["World", "Curve", "Design", "Crossing", "Truth", "Holds it", "Bias, rungs", "Width, rungs", ""],
-                        [[r["world"], r["curve"], r["design"], f"{r['q']:.0%}", r["truth"], f"{r['held'] / r['trials']:.1%}",
-                          f"{r['bias']:+.2f}", f"{r['width']:.1f}", "cautious" if r["held"] > 0.98 * r["trials"] else ""]
-                         for r in c["coverage"] if r["state"] == "on"]),
-                 "### Crossings off the ladder: how often the report says so", "",
-                 *table(["World", "Curve", "Design", "Crossing", "Truth", "Right"],
-                        [[r["world"], r["curve"], r["design"], f"{r['q']:.0%}", r["state"], f"{r['state_right'] / r['trials']:.1%}"]
-                         for r in c["coverage"] if r["state"] != "on"]),
-                 "### Winners named", "",
-                 *table(["World", "First", "Second", "Design", "True gap, rungs", "Right", "Wrong", "Not resolved"],
-                        [[r["world"], *r["pair"], r["design"], f"{r['gap']:+.2f}",
-                          *(f"{r[k] / r['trials']:.1%}" for k in ("right", "wrong", "not_resolved"))] for r in c["winners"]]),
-                 "### Cost per finished task: how often the 95% interval holds the truth", "",
-                 *table(["World", "Setup", "Steps", "Column", "Finish rate", "Truth", "Holds it"],
-                        [[r["world"], r["setup"], r["steps"], r["column"], r["rate"], r["truth"], f"{r['held'] / r['trials']:.1%}"]
-                         for r in c["costs"]])]
-    if d := studies.get("D"):
-        text += ["## D. Two copies of one setup", "",
-                 *table(["Compared by", "Winner named"], [[r[0], f"{r[1] / r[2]:.1%}"] for r in d["named"]])]
-    if e := studies.get("E"):
-        text += ["## E. How many runs", "",
-                 "Chance of telling two setups apart at the 50% crossing, by runs per rung for each setup. `placed`: 5 on "
-                 "every rung, the rest where the setup starts to fail; the same total. The last column is for a chance of 80%. "
-                 f"A setup's runs are {len(RUNGS)} times these numbers, per ladder and budget.", "",
-                 *table(["Curve", "Gap, rungs", "Runs", *map(str, e["repeats"]), "Needed"],
-                        [[r["slope"], r["gap"], r["how"], *(f"{x:.0%}" for x in r["chance"]), r["needed"]] for r in e["gaps"]]),
-                 "Chance of telling apart the cost per finished task, by runs of each setup on one rung.", "",
-                 *table(["Finish rate", "Cost ratio", *map(str, e["cost_repeats"]), "Needed"],
-                        [[r["rate"], r["ratio"], *(f"{x:.0%}" for x in r["chance"]), r["needed"]] for r in e["costs"]])]
+            *rows_of("Study | Mark | Got | Met", [[m["study"], m["mark"], m["got"], m["met"]] for m in marks]),
+            *(line for name in sorted(studies) for line in show[name](studies[name]))]
     (out / "summary.md").write_text("\n".join(text).rstrip() + "\n")
 
 
