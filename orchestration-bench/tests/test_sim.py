@@ -1,5 +1,6 @@
 """The simulated agents, driven through real prompts. Only the task, the check and the loop are stand-ins."""
 import asyncio
+import json
 import random
 from collections import Counter
 from dataclasses import replace
@@ -9,6 +10,7 @@ import pytest
 from orchbench.clock import run_virtual
 from orchbench.graph import build_graph
 from orchbench.prompts import blocks, first_message, next_message, pieces, put, report
+from orchbench.practice import RUNGS, loose
 from orchbench.sim import Profile, SimClient, load_profiles, tokens
 from orchbench.types import Broken, Goal, Knobs, Message, Node, Request, Task, View
 
@@ -271,3 +273,8 @@ def test_seed_agent_and_cleared_memory_give_new_draws():
 
 def test_the_profiles_file_loads():
     assert {"sim-strong", "sim-cheap", "sim-flat"} <= set(load_profiles("configs/profiles.json"))
+
+
+def test_practice_tasks_are_those_of_the_toy_ladder():
+    rungs = json.loads(open("ladders/toy-loose.json").read())["rungs"]
+    assert [loose(s) for s in RUNGS] == [Knobs(**r) for r in rungs]

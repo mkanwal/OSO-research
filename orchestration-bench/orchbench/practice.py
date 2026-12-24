@@ -27,6 +27,7 @@ from orchbench.types import WHOLE, Files, Knobs, RunResult, RunSpec, Settings, T
 RUNGS = (3, 4, 6, 9, 13, 19, 28, 40)
 RUNG = (RUNGS[-1] / RUNGS[0]) ** (1 / (len(RUNGS) - 1))      # one rung up means this many times the steps
 DESIGNS = {"5 per rung": (5, 0), "5 per rung + 40 placed": (5, 40), "100 per rung": (100, 0)}      # (each, extra)
+HARDNESS = 2                   # of every toy step, as on the toy ladders
 PICK = " (checker's pick)"
 COLUMNS = ("finished", "ceiling", "spent", "wall_s", "fresh_in", "cache_write", "cache_read", "output")
 BUILD = Path("build/practice")
@@ -86,7 +87,7 @@ class Cell:                    # one setup at one number of steps, each run on a
 def loose(steps: int) -> Knobs:
     """The loose ladder's knobs, for any number of steps: the flattest tree with at most 3 parts per join."""
     depth = next(d for d in range(1, 9) if steps <= (3**d - 1) // 2)
-    return Knobs(steps, depth, steps, 3, 0, 1)
+    return Knobs(steps, depth, steps, 3, 0, HARDNESS)
 
 
 def play(cell: Cell) -> np.ndarray:
@@ -213,7 +214,7 @@ def at_least(k: int, n: int, p: float) -> float:
 def exact_cases(world: dict, size: Size) -> list[tuple]:
     """(what, cell, expected finish rate, the column observed, expected mean calls or None)"""
     who = world["profile"]
-    p, slip = 1 / (1 + math.exp(1 - who["skill"])), world["slip"]          # 1: the hardness of `loose`
+    p, slip = 1 / (1 + math.exp(HARDNESS - who["skill"])), world["slip"]
     price = PriceSheet(world["prices"]).models[world["model"]]["output"] * who["out_tokens"]
     n, k = dollars(world["budget_usd"]) // price, world["setups"]["best_of"]["k"]
     e = (1 - p) * slip / (p + (1 - p) * slip)
@@ -327,7 +328,7 @@ def observe(rates: np.ndarray, each: int, extra: int, rng) -> Fit:
     """One small experiment: `each` runs on every rung, and `extra` more where next_rung wants them."""
     runs = np.full(len(RUNGS), each)
     wins = rng.binomial(runs, rates)
-    batch = max(5, extra // 16)
+    batch = max(5, extra // 8)
     while extra > 0:
         i, more = score.next_rung(RUNGS, wins, runs), min(batch, extra)
         runs[i] += more
@@ -584,7 +585,7 @@ def table(head: list[str], rows) -> list[str]:
 
 def write_summary(out: Path, studies: dict, quick: bool) -> None:
     out.mkdir(parents=True, exist_ok=True)
-    (out / "summary.json").write_text(json.dumps(studies, indent=1) + "\n")
+    (out / "summary.json").write_text(json.dumps(studies, indent=1, default=lambda x: x.item()) + "\n")
     marks = [m for s in studies.values() for m in s["marks"]]
     text = ["# Practice run with simulated agents", "",
             "It tests the measuring, not the setups. **It cannot show which way of organising agents is better**: every "
