@@ -71,6 +71,7 @@ One line each. The source and full wording are in `specs/decision-log.md`.
 - Ranking counts finished tasks only; checked partial progress is logged beside it, never ranked (chat 2026-12-24).
 - Measures, under a fixed budget: hardest task achieved on a difficulty ladder, and efficiency at fixed difficulty; tokens, dollars and wall-clock all ranked; judged from a startup customer's view and for research truth (goals-2).
 - Domains: coding and math (proofs that need intermediate lemmas); both verifiable (chat 2026-12-14).
+- Overnight build approved 2026-12-24 (five parts, no real models, no model money, no pull request); scope and limits in the decision log (chat).
 - Mechanisms may mix models (goals-2). First milestone: the harness alone, on a smoke test (goals-2).
 - The colleague's work may be read for reference, but our design is rethought from first principles (chat 2026-12-14).
 - The client's thread is separate from the colleague's experiment work in this repo; we don't build on it directly (goals-1).

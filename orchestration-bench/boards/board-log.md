@@ -20,3 +20,4 @@ The PM appends one line per change, newest last. Finished task rows move here fr
 - 2026-12-24: client back; going through the literature review's eight questions one by one. Question 1 (budget unit) settled.
 - 2026-12-24: question 2 (same budget on every rung, two or three levels) settled.
 - 2026-12-24: question 3 (ranking on finished tasks only, partial progress logged) settled.
+- 2026-12-24 12:18 UTC: overnight build approved and started; hourly restart check scheduled. Milestones: design, harness, generators, cheat-proofing, practice run, report page.
