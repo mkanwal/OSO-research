@@ -8,13 +8,13 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 ## Now
 
 - Overnight build: technical design first, then the harness.
-- Literature review questions 1-4 settled; 5-8 open.
+- Literature review questions 1-5 settled; 6-8 open.
 
 ## Waiting on the client
 
 | Task | Status | Unblocks | ID |
 |---|---|---|---|
-| Settle literature review questions 5-8 (1-4 done) | Blocked: waiting on the client | Benchmark design | EXP-011 |
+| Settle literature review questions 6-8 (1-5 done) | Blocked: waiting on the client | Benchmark design | EXP-011 |
 
 ## Open tasks
 
