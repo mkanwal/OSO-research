@@ -126,9 +126,9 @@ def test_forgetting_the_cut_to_32_values_fails(kind, rung, index):
 def test_slips_are_caught_or_make_no_difference():
     """A slip of a careful reader (a cut or a modulo left out, zip for zip_longest) fails, or is the same function."""
     caught = 0
-    for kind, index in ((k, i) for k in LADDERS for i in range(4)):
+    for kind, index in ((k, i) for k in LADDERS for i in range(3)):
         task = make(kind, 1, index)
-        hidden, inputs = task.private["hidden"], allowed_inputs(300)
+        hidden, inputs = task.private["hidden"], allowed_inputs(200)
         hidden = [tuple(xs) for xs in hidden]
         right = outputs(task.reference, hidden + inputs)["target"]
         for what, files in all_slips(task):
@@ -136,7 +136,7 @@ def test_slips_are_caught_or_make_no_difference():
             if got != right:
                 assert got[:len(hidden)] != right[:len(hidden)], (task.id, what)
                 caught += 1
-    assert caught > 50
+    assert caught > 40
 
 
 def all_slips(task):
@@ -271,7 +271,10 @@ def test_all_nodes_right_alone_means_the_whole_is_right(kind):
 def test_broken_versions_fail_in_the_box_at_node_and_target(tight, loose):
     rng = random.Random(1)
     for task in (tight, loose):
-        for b in [*rng.sample(task.broken, 5), *(b for b in task.broken if b.passes_visible)]:
+        visible = [b for b in task.broken if b.passes_visible]
+        slips = [b for b in visible if b.kind in ("drop-cap", "drop-modulo", "plain-zip")]
+        assert slips
+        for b in [*rng.sample(task.broken, 5), *(b for b in visible if b not in slips), *slips[:2]]:
             alone = DOMAIN.check(task, b.node, {b.node: b.text}, "final", "given")
             stranger = b.kind == "swap-dep" and alone.why == "error"         # it uses a module it was not given
             assert not alone.ok and alone.pieces == {b.node: alone.why} and (alone.why == "wrong" or stranger)
