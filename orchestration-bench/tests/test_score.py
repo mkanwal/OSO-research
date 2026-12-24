@@ -1,7 +1,9 @@
 """Package 4: the fit, the contrasts, the costs, and a whole experiment scored and reported."""
 import json
 import sys
-from dataclasses import asdict
+from dataclasses import asdict, replace
+from functools import lru_cache
+from math import comb
 from types import SimpleNamespace
 
 import numpy as np
@@ -35,27 +37,49 @@ CURVES = {                     # below a slope of 1 per rung an even curve misse
 }
 
 
+def fixed_budget(calls, right=0.9):
+    """An agent whose budget buys this many calls, each right with this chance: P(at least `steps` right)."""
+    enough = [sum(comb(calls, k) * right**k * (1 - right)**(calls - k) for k in range(n, calls + 1))
+              for n in range(calls + 2)]
+    return lambda n: np.clip(np.interp(n, range(calls + 2), enough), 0, 1)
+
+
+# Steeper than about 8 per rung, everything happens between two rungs, and no number of runs shows where. The intervals
+# must still hold the truth; the middle can be off by more than the bias marks above, never by more than half a rung.
+STEEP = {"slope 12": even(4.4, 12), **{f"budget of {n} calls": fixed_budget(n) for n in (22, 33, 40)}}
+
+
 def true_crossing(curve, q):
     n = np.geomspace(0.1, 1000, 200_000)
     return n[np.argmax(curve(n) <= q)]
 
 
+@lru_cache(maxsize=None)            # the same counts come up again and again
+def rung_to_add(wins, runs):
+    return next_rung(STEPS, wins, runs)
+
+
+@lru_cache(maxsize=None)
+def both_crossings(wins, runs):
+    fit = Fit(STEPS, wins, runs)
+    return fit.crossing(0.5), fit.crossing(0.8)
+
+
 def experiment(curve, each, extra, rng):
-    """Draws the runs of one setup on one ladder, the extra ones placed five at a time by next_rung."""
+    """(wins, runs) of one setup on one ladder, the extra runs placed five at a time by next_rung."""
     p, runs = curve(STEPS), np.full(8, each)
     wins = rng.binomial(runs, p)
     for _ in range(extra // 5):
-        i = next_rung(STEPS, wins, runs)
+        i = rung_to_add(tuple(wins), tuple(runs))
         runs[i] += 5
         wins[i] += rng.binomial(5, p[i])
-    return Fit(STEPS, wins, runs)
+    return tuple(wins), tuple(runs)
 
 
 def coverage_and_bias(curve, each, extra, repeats):
     """{q: (share of 95% intervals holding the truth, mean error in rungs, its standard error)}, on the ladder only."""
     rng = np.random.default_rng(7)
-    fits = (experiment(curve, each, extra, rng) for _ in range(repeats))
-    crossings = [[f.crossing(0.5), f.crossing(0.8)] for f in fits]
+    crossings = [both_crossings(*experiment(curve, each, extra, rng)) for _ in range(repeats)]
     out = {}
     for q, found in zip((0.5, 0.8), zip(*crossings)):
         truth = true_crossing(curve, q)
@@ -79,6 +103,22 @@ def test_marks_with_extra_runs_quick(name):
         assert q != 0.5 or abs(bias) <= 0.15 + 3 * se
 
 
+@pytest.mark.parametrize("name,each,extra", [("slope 12", 5, 0), ("budget of 33 calls", 5, 40), ("budget of 33 calls", 40, 0),
+                                             ("budget of 40 calls", 100, 0)])
+def test_intervals_hold_the_truth_on_steep_curves_quick(name, each, extra):
+    for held, _, _ in coverage_and_bias(STEEP[name], each, extra, 100).values():
+        assert held >= 0.90 - 3 * (0.09 / 100) ** 0.5
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("each,extra", [(5, 0), (5, 40), (40, 0), (100, 0)])
+def test_steep_curves_in_full(each, extra):
+    for name, curve in STEEP.items():
+        for q, (held, bias, _) in coverage_and_bias(curve, each, extra, 1000).items():
+            print(name, q, f"held {held:.3f}, bias {bias:+.3f}")
+            assert held >= 0.90 and abs(bias) <= 0.5
+
+
 @pytest.mark.slow
 @pytest.mark.parametrize("each,extra,most_bias", [(5, 0, 0.2), (5, 40, 0.15), (40, 0, 0.15), (100, 0, 0.15)])
 def test_marks_in_full(each, extra, most_bias):
@@ -92,7 +132,7 @@ def test_marks_in_full(each, extra, most_bias):
 
 
 def test_two_copies_of_one_setup_rarely_differ(rng):
-    named = [compare(*(experiment(CURVES["middle"], 5, 0, rng) for _ in "ab"), 0.5, 0.95, rng).winner is not None
+    named = [compare(*(Fit(STEPS, *experiment(CURVES["middle"], 5, 0, rng)) for _ in "ab"), 0.5, 0.95, rng).winner is not None
              for _ in range(300)]
     assert np.mean(named) <= 0.07 + 3 * (0.07 * 0.93 / 300) ** 0.5
 
@@ -108,6 +148,17 @@ def test_crossing_curve_and_slope_match_a_known_curve():
         assert np.abs(fit.curve() - curve(STEPS)).max() < 0.02
         if slope:
             assert fit.slope() == pytest.approx(slope, rel=0.08)
+
+
+def test_random_failure_is_fitted_up_to_half_and_said_when_high(folder):
+    curve = even(3.5, 2, 0.35)
+    fit = Fit(STEPS, np.round(curve(STEPS) * 10_000), [10_000] * 8)
+    assert fit.crossing(0.5).steps == pytest.approx(true_crossing(curve, 0.5), rel=0.03)
+    assert fit.random_failure() > 0.99 and Fit(STEPS, np.round(even(3.5, 2)(STEPS) * 40), [40] * 8).random_failure() < 0.01
+    scores, text = scored(folder({**WINS, "team": [14, 14, 14, 14, 14, 13, 3, 0]}))
+    notes = {s: any("whatever the steps" in n for n in x["notes"]) for s, x in scores["cells"][0]["setups"].items()}
+    assert notes == {"single": False, "tries": False, "team": True, "mixed": False}
+    assert "may often fail whatever the steps: crossings less sure than shown" in text
 
 
 def test_all_pass_all_fail_and_one_rung():
@@ -174,6 +225,7 @@ def test_every_verdict_wording():
     ([5, 5, 5, 4, 2, 1, 0, 0], [5] * 8, "falls", "less often"),
     ([5, 5, 5, 5, 5, 5, 5, 22], [5] * 7 + [45], "cannot tell", "nearly all runs pass"),      # extra runs don't tilt it
     ([20, 20, 5, 5, 5, 5, 5, 5], [40] * 2 + [5] * 6, "does not fall", "do not trust"),
+    ([5, 5, 2, 5, 1, 0, 0, 0], [5] * 8, "falls", "less often"),        # one lucky rung in eight proves nothing
     ([10] * 8, [20] * 8, "does not fall", "do not trust"),
     ([5] * 8, [5] * 8, "cannot tell", "nearly all runs pass"),
     ([0] * 8, [5] * 8, "cannot tell", "nearly all runs fail"),
@@ -256,17 +308,21 @@ SETUPS = {"single": SOLO, "tries": BEST, "team": TEAM, "mixed": {**TEAM, "worker
 def folder(tmp_path, monkeypatch):
     """A folder of results as the harness writes it. The audit and the config belong to package 1."""
     monkeypatch.setitem(sys.modules, "orchbench.audit", SimpleNamespace(audit_experiment=lambda folder: []))
-    monkeypatch.setitem(sys.modules, "orchbench.config",
-                        SimpleNamespace(load_experiment=lambda path: None, differences=lambda exp: ["min_runs is 3, not 5"]))
+    monkeypatch.setitem(sys.modules, "orchbench.config", SimpleNamespace(
+        load_experiment=lambda path: None, differences=lambda exp: ["min_runs is 3, not 5"],
+        load_ladder=lambda kind: SimpleNamespace(domain="toy", kind=kind, rungs=[SimpleNamespace(nodes=n) for n in STEPS])))
 
-    def make(wins=WINS, runs=20, change=lambda r: r, budgets=("2.00", "0.50"), extra=(), **changes):
-        exp = {"name": "test", "purpose": "ranking", "seed": 1, "prices": "prices/invented.json", "ladders": [],
+    def make(wins=WINS, runs=20, change=lambda r: r, budgets=("2.00", "0.50"), extra=(), tight=None, **changes):
+        """`tight`: the wins on a second ladder; {} = planned, but nothing was run."""
+        ladders = {"loose": wins} if tight is None else {"loose": wins, "tight": tight}
+        exp = {"name": "test", "purpose": "ranking", "seed": 1, "prices": "prices/invented.json", "ladders": list(ladders),
                "budgets_usd": budgets, "main_budget_usd": "2.00", "min_runs": runs, "extra_runs": 0, "batch": 5,
                "cost_steps": [6], "cost_runs": runs, "baselines": ["single", "tries"],
                "settings": {"reveal": "hidden"}, "setups": {s: SETUPS[s] for s in wins}, **changes}
-        rows = [change(run(setup=s, budget_usd=b, steps=n, run_id=f"{s}__{b}__{n}-{i}", usd=0.5 + i / 100,
-                           status="finished" if i < won else "failed", ceiling=i < won + 2))
-                for s, w in wins.items() for b in budgets for n, won in zip(STEPS, w) for i in range(runs)]
+        rows = [change(run(setup=s, budget_usd=b, steps=n, run_id=f"{s}__{b}__{'tight-' * (k == 'tight')}{n}-{i}", kind=k,
+                           usd=0.5 + i / 100, status="finished" if i < won else "failed", ceiling=i < won + 2))
+                for k, all_ in ladders.items() for s, w in all_.items() for b in budgets
+                for n, won in zip(STEPS, w) for i in range(runs)]
         (tmp_path / "experiment.json").write_text(json.dumps(exp))
         (tmp_path / "results.jsonl").write_text("".join(json.dumps(asdict(r)) + "\n" for r in [*rows, *extra]))
         return tmp_path
@@ -289,7 +345,7 @@ def test_a_ranking_experiment(folder):
     assert cell["setups"]["tries"]["ceiling"]["wins"][3] == 20 and cell["tasks"]["state"] == "falls"
     assert text.index("min_runs is 3") < text.index("Cells tested: 2") < text.index("At the main budget") \
         < text.index("## toy loose, $2.00") < text.index("## toy loose, $0.50")
-    assert "at most 0.1 false winners" in text
+    assert "at most 0.1 of them to name a false winner" in text
     assert "| toy loose | team | beats both the single agent and the separate tries | yes |" in text
     assert "tries: checker's pick, not a competitor" in text and "organisation and model choice together" in text
     assert "| 16/20 (" in text and "do not trust" not in text and "nan" not in text
@@ -299,18 +355,56 @@ def test_a_win_that_fails_the_strict_level_is_not_firm(folder, monkeypatch):
     levels = []
 
     def fake(a, b, q, level, rng):
-        levels.append(level)
-        return Contrast(2, 1.1, 3, "a" if level < 0.98 else None)
+        levels.append((q, round(level, 6)))
+        return Contrast(4 * q, 1.1, 3, "a" if level < 0.98 else None)
     monkeypatch.setattr(score, "compare", fake)
     scores, text = scored(folder({s: WINS[s] for s in ("single", "tries", "team")}))
-    assert {round(x, 6) for x in levels} == {0.975, 0.9875}               # m = 2 pairs; 2 cells
+    assert set(levels) == {(0.5, 0.975), (0.5, 0.9875), (0.8, 0.975)}     # m = 2 pairs; 2 cells
+    assert [(c["half"]["ratio"], c["most"]["ratio"]) for c in scores["cells"][0]["contrasts"]] == [(2, 3.2)] * 2
     assert scores["cells"][0]["verdicts"]["team"]["firm"] is False
     assert "(firm)" not in text and "the separate tries | no |" in text
 
 
+def test_loose_and_tight_tasks_are_never_pooled(folder):
+    tight = {**WINS, "team": [20, 20, 10, 0, 0, 0, 0, 0]}
+    scores, text = scored(folder(tight=tight))
+    assert [(c["ladder"], c["budget_usd"]) for c in scores["cells"]] == \
+        [("toy loose", "2.00"), ("toy loose", "0.50"), ("toy tight", "2.00"), ("toy tight", "0.50")]
+    for cell, wins in zip(scores["cells"], (WINS, WINS, tight, tight)):
+        assert {s: x["wins"] for s, x in cell["setups"].items()} == wins and cell["setups"]["team"]["runs"] == [20] * 8
+    assert "| toy loose | team | beats both the single agent and the separate tries | yes |" in text
+    assert "| toy tight | team | beats neither; against the single agent: the team is worse" in text
+    assert not scores["unfinished"] and "unfinished" not in text
+
+
+def test_a_ladder_or_rung_without_results_is_said_first_and_still_counts(folder, monkeypatch):
+    levels = []
+
+    def fake(a, b, q, level, rng):
+        levels.append(round(level, 6))
+        return Contrast(2, 1.1, 3, "a")
+    monkeypatch.setattr(score, "compare", fake)
+    three = {s: WINS[s] for s in ("single", "tries", "team")}
+    scores, text = scored(folder(three, tight={}))
+    assert set(levels) == {0.975, 0.99375}                 # firm: 2 pairs in all 4 planned cells
+    assert [c["ladder"] for c in scores["cells"]] == ["toy loose"] * 2 + ["toy tight"] * 2
+    assert "- toy tight, $2.00, team: unfinished: 0 of 160 runs done" in text and len(scores["unfinished"]) == 6
+    assert text.index("experiment is unfinished") < text.index("client's decisions") and "Cells tested: 2 of 4" in text
+
+    scores, text = scored(folder({s: w[:6] for s, w in three.items()}))         # nobody ran 28 and 40 steps
+    assert scores["cells"][0]["steps"] == list(STEPS) and scores["cells"][0]["setups"]["team"]["runs"][-2:] == [0, 0]
+    assert "- toy loose, $0.50, single: unfinished: 120 of 160 runs done" in text
+
+    empty = folder()
+    (empty / "results.jsonl").write_text("")
+    scores, text = scored(empty)
+    assert len(scores["unfinished"]) == 8 and scores["cells_tested"] == 0 and "nan" not in text
+    with pytest.raises(ValueError, match="stray is not a run of this experiment"):
+        scored(folder(extra=[run(run_id="stray", steps=7)]))
+
+
 def test_only_status_and_spending_decide(folder):
     """Steps standing and the logs never change a place."""
-    from dataclasses import replace
     before, _ = scored(folder())
     after, _ = scored(folder(change=lambda r: replace(r, steps_standing=r.steps)))
     assert before == after
@@ -323,21 +417,20 @@ def test_only_status_and_spending_decide(folder):
 
 def test_void_runs_count_for_nothing_but_are_shown(folder):
     before, _ = scored(folder())
-    void = [run(setup="team", steps=9, run_id=f"team__2.00__9-0{r}", status="void", stop="meter | breach", ceiling=False)
+    void = [run(setup="team", steps=6, run_id=f"team__2.00__6-0{r}", status="void", usd=2, stop="meter | breach", ceiling=False)
             for r in ("", ".r2")]
-    folder_ = folder(change=lambda r: r if r.run_id != "team__2.00__9-0" else run(
-        setup="team", steps=9, run_id="team__2.00__9-0.r3", usd=0.5), extra=void)
+    folder_ = folder(change=lambda r: r if r.run_id != "team__2.00__6-0" else run(
+        setup="team", steps=6, run_id="team__2.00__6-0.r3", usd=0.5), extra=void)      # 6 steps: the cost rung
     after, text = scored(folder_)
     assert after["cells"][0]["setups"]["team"].pop("voids") == 2 and before["cells"][0]["setups"]["team"].pop("voids") == 0
-    assert after.pop("voids") == [{"setup": "team", "ladder": "toy loose", "budget_usd": "2.00", "steps": 9,
+    assert after.pop("voids") == [{"setup": "team", "ladder": "toy loose", "budget_usd": "2.00", "steps": 6,
                                    "cause": "meter | breach", "count": 2}]
     before.pop("voids")
     assert after == before
-    assert "| team | toy loose | $2.00 | 9 | meter / breach | 2 |" in text
+    assert "| team | toy loose | $2.00 | 6 | meter / breach | 2 |" in text
 
 
 def test_costs_are_ordered_only_where_resolved(folder):
-    from dataclasses import replace
     wins = {"single": [20] * 8, "tries": [20] * 8, "team": [0] * 8}
     scores, text = scored(folder(wins, change=lambda r: replace(r, spent=r.spent * 3) if r.setup == "tries" else r))
     columns = {c["column"]: c for c in scores["cells"][0]["costs"]}
@@ -347,6 +440,32 @@ def test_costs_are_ordered_only_where_resolved(folder):
     assert columns["output"]["contrasts"][0]["winner"] is None
     assert "| team | 0/20 | no finished run |" in text
     assert "| tries | - |" in text and "| - | tries |" in text
+
+
+def test_cost_contrasts_allow_for_all_pairs_and_use_the_budget_as_the_cap(folder, monkeypatch):
+    asked, real = set(), score.compare_cost
+
+    def spy(a, b, column, cap, level, rng):
+        asked.add((a[0].budget_usd, cap, round(level, 6)))
+        return real(a, b, column, cap, level, rng)
+    monkeypatch.setattr(score, "compare_cost", spy)
+    caps = []
+    monkeypatch.setattr(score, "finish_cost", lambda runs, column, cap, rng: caps.append((runs[0].budget_usd, cap)) or
+                        finish_cost(runs, column, cap, rng))
+    scores, text = scored(folder())
+    assert asked == {("2.00", 2 * 10**12, 0.991667), ("0.50", 5 * 10**11, 0.991667)}      # 4 setups: 6 pairs
+    assert set(caps) == {("2.00", 2 * 10**12), ("0.50", 5 * 10**11)}
+    assert scores["cost_tables_tested"] == 10              # 2 cells, 5 columns in use
+    assert "10 compare setups, and by chance alone at most 0.5 of them" in text
+
+
+def test_money_left_when_refused_is_the_mean_over_runs_that_are_not_void(folder):
+    left = {0: 4 * 10**11, 1: 2 * 10**11}
+    change = lambda r: replace(r, unspent_refused=left.get(int(r.run_id.split("-")[1]), 0)) if r.setup == "team" else r
+    void = run(setup="team", run_id="team__2.00__void", status="void", unspent_refused=10**12)
+    scores, _ = scored(folder(change=change, extra=[void]))
+    team, single = (scores["cells"][0]["setups"][s]["refused_usd"] for s in ("team", "single"))
+    assert team == pytest.approx((0.4 + 0.2) / 20) and single == 0
 
 
 def test_too_few_runs_show_raw_counts_only(folder):

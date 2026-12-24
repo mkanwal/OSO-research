@@ -1,6 +1,7 @@
 """Scoring: how hard a task each setup can finish, what finishing costs, and what is really resolved.
 
-Reads only results.jsonl and experiment.json. A cell is one ladder at one budget; cells are never pooled.
+Reads only results.jsonl, experiment.json and the ladder files named there. A cell is one ladder at one
+budget; cells are never pooled.
 """
 import json
 import re
@@ -50,8 +51,8 @@ def _grid(steps: tuple[int, ...]):
     unit = (log[-1] - log[0]) / (len(steps) - 1) if len(steps) > 1 else 1.0
     x = (log - log[0]) / unit
     d = np.arange(-3, x[-1] + 3.0125, 0.025)
-    s = np.geomspace(0.3, 8, 33)
-    lam = np.array([0, .02, .05, .1, .15, .25])            # random failure, unrelated to difficulty
+    s = np.geomspace(0.3, 40, 49)                          # a fixed budget can end a curve as steeply as this
+    lam = np.array([0, .02, .05, .1, .15, .25, .35, .5])   # random failure, unrelated to difficulty
     even, d, s, lam = (a.ravel() for a in np.meshgrid([True, False], d, s, lam, indexing="ij"))
     prior = -0.5 * (np.log(s / 1.5) / 0.8) ** 2 - lam / 0.05
     gap = x[:, None] - d
@@ -111,6 +112,10 @@ class Fit:
         r = 0.5 / (1 - lam)
         fall = np.where(even, 2 * s * (1 - r), -1.44 * s * np.log(r))
         return float(_quantile(fall, np.argsort(fall), self._weight, 0.5))
+
+    def random_failure(self) -> float:
+        """Chance that 15% of runs or more fail whatever the steps. The intervals are then too narrow."""
+        return float(self._weight[_grid(self.steps)[6] >= 0.15].sum())
 
     def sample(self, q: float, n: int, rng) -> np.ndarray:
         """Draws of the crossing, in steps."""
@@ -257,6 +262,8 @@ def _score_setup(args: dict, steps: list[int], runs: list[RunResult], planned: i
     settings = list(_settings(args))
     if len({v for k, v in settings if k.endswith("model")}) > 1:
         out["notes"].append("organisation and model choice together")
+    if fit and fit.random_failure() > 0.1:
+        out["notes"].append("may often fail whatever the steps: crossings less sure than shown")
     done = len({re.sub(r"\.r\d+$", "", r.run_id) for r in runs})
     if done < planned:
         out["notes"].append(f"unfinished: {done} of {planned} runs done")
@@ -317,7 +324,7 @@ def _score_costs(steps: int, runs: dict[str, list[RunResult]], cap: Money, ranki
 def score_experiment(folder: Path) -> dict:
     """Audits, scores every cell and writes scores.json. Refuses a folder whose audit finds a problem."""
     from orchbench.audit import audit_experiment           # package 1; not needed to use the statistics above
-    from orchbench.config import differences, load_experiment
+    from orchbench.config import differences, load_experiment, load_ladder
     folder = Path(folder)
     problems = audit_experiment(folder)
     if problems:
@@ -328,14 +335,18 @@ def score_experiment(folder: Path) -> dict:
     rng = np.random.default_rng(exp["seed"])
     ranking = exp["purpose"] == "ranking"
     kinds = {s: args["kind"] for s, args in exp["setups"].items()}
-    cells = [(domain, kind, budget) for domain, kind in dict.fromkeys((r.domain, r.kind) for r in results)
-             for budget in exp["budgets_usd"]]
+    ladders = {(x.domain, x.kind): [k.nodes for k in x.rungs] for x in map(load_ladder, exp["ladders"])}
+    for r in results:
+        if (r.setup not in exp["setups"] or r.budget_usd not in exp["budgets_usd"]
+                or r.steps not in ladders.get((r.domain, r.kind), ())):
+            raise ValueError(f"{r.run_id} is not a run of this experiment")
+    cells = [(*ladder, budget) for ladder in ladders for budget in exp["budgets_usd"]]      # planned, run or not
     scores = {"name": exp["name"], "purpose": exp["purpose"], "prices": exp["prices"],
-              "main_budget_usd": exp["main_budget_usd"], "differences": differs, "cells": []}
+              "main_budget_usd": exp["main_budget_usd"], "differences": differs, "unfinished": [], "cells": []}
     for domain, kind, budget in cells:
-        ladder = [r for r in results if (r.domain, r.kind) == (domain, kind)]
-        steps = sorted({r.steps for r in ladder})
-        here = {s: [r for r in ladder if r.setup == s and r.budget_usd == budget] for s in exp["setups"]}
+        steps = ladders[domain, kind]
+        here = {s: [r for r in results if (r.domain, r.kind, r.budget_usd, r.setup) == (domain, kind, budget, s)]
+                for s in exp["setups"]}
         planned = exp["extra_runs"] + sum(max(exp["min_runs"], exp["cost_runs"] if n in exp["cost_steps"] else 0)
                                           for n in steps)
         cell = {"ladder": f"{domain} {kind}", "budget_usd": budget, "reveal": exp["settings"]["reveal"],
@@ -343,6 +354,8 @@ def score_experiment(folder: Path) -> dict:
         fits = {}
         for s, args in exp["setups"].items():
             fits[s], cell["setups"][s] = _score_setup(args, steps, here[s], planned)
+            scores["unfinished"] += [f"{cell['ladder']}, ${budget}, {s}: {note}"
+                                     for note in cell["setups"][s]["notes"] if note.startswith("unfinished")]
         single = next((s for s in exp["baselines"] if kinds[s] == "single"), None)
         if single is None or fits[single] is None:
             sound = "cannot tell", "too few runs" if single else "no single agent among the baselines"
@@ -356,6 +369,7 @@ def score_experiment(folder: Path) -> dict:
             cell["costs"] += _score_costs(n, valid, dollars(budget), ranking, rng)
         scores["cells"].append(cell)
     scores["cells_tested"] = sum(bool(c["contrasts"]) for c in scores["cells"])
+    scores["cost_tables_tested"] = sum(bool(e["contrasts"]) for c in scores["cells"] for e in c["costs"])
     voids = Counter((r.setup, f"{r.domain} {r.kind}", r.budget_usd, r.steps, r.stop)
                     for r in results if r.status == "void")
     scores["voids"] = [dict(zip(("setup", "ladder", "budget_usd", "steps", "cause", "count"), (*key, n)))

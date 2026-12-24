@@ -99,6 +99,9 @@ def _costs(steps: int, entries: list[dict], cell: dict, ranking: bool) -> list[s
 def write(folder: Path, scores: dict) -> Path:
     cells, ranking = scores["cells"], scores["purpose"] == "ranking"
     out = [f"# Results: {scores['name']}", ""]
+    if scores["unfinished"]:
+        out += ["**This experiment is unfinished. Runs are missing here:**", ""]
+        out += [f"- {u}" for u in scores["unfinished"]] + [""]
     for c in cells:
         if c["tasks"]["state"] == "does not fall":
             out += [f"**{c['ladder']}, ${c['budget_usd']}: {c['tasks']['why']}.**", ""]
@@ -106,10 +109,13 @@ def write(folder: Path, scores: dict) -> Path:
     out += [f"- {d}" for d in scores["differences"]] + [""] * bool(scores["differences"])
     out += [f"Prices: {scores['prices']}. Main budget: ${scores['main_budget_usd']}.", ""]
     if ranking:
-        n = scores["cells_tested"]
-        out += [f"Cells tested: {n} (a cell is one ladder at one budget). By chance alone, expect at most {0.05 * n:.2g} "
-                "false winners among them. A firm win holds even at the stricter level that allows for all cells together. "
-                "\"Not resolved\" means these runs cannot tell, not that the two are equal.", ""]
+        n, tables = scores["cells_tested"], scores["cost_tables_tested"]
+        out += [f"Cells tested: {n} of {len(cells)} (a cell is one ladder at one budget). By chance alone, expect at most "
+                f"{0.05 * n:.2g} of them to name a false winner on the hardest task finished half the time. A firm win "
+                "holds even at the stricter level that allows for all cells together. \"Not resolved\" means these "
+                "runs cannot tell, not that the two are equal.", "",
+                f"The cost tables come on top: {tables} compare setups, and by chance alone at most {0.05 * tables:.2g} "
+                "of them place a setup wrongly. No cost result is marked firm.", ""]
     else:
         out += ["For diagnosis only: no places and no verdicts.", ""]
     main = [c for c in cells if c["budget_usd"] == scores["main_budget_usd"]]
