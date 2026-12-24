@@ -60,7 +60,8 @@ def task_path(ladder: Path, steps: int, index: int) -> Path:
 def generator_sha(domain: str) -> str:
     """Of the files that make this domain's tasks."""
     here = Path(__file__).parent
-    files = [here / "graph.py", *(sorted((here / domain).glob("*.py")) if (here / domain).is_dir() else [here / "toy.py"])]
+    own = sorted((here / domain).glob("*.py")) if (here / domain).is_dir() else [here / "toy.py"]
+    files = [here / "graph.py", *own]
     return hashlib.sha256(b"".join(f.read_bytes() for f in files)).hexdigest()
 
 

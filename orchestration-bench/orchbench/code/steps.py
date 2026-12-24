@@ -113,8 +113,8 @@ STEPS: dict[str, Step] = {s.name: s for s in [
          lambda p: [(p[0] + 1, p[1], p[2]), (p[0], 1 - p[1], p[2]), (p[0], p[1], p[2] + 1)]),
     Step("order",
          lambda rng: (_small(rng), rng.choice((-1, 1))),
-         lambda m, sign: f"sort the values by their remainder when divided by {m}, smallest remainder first; among equal "
-                         f"remainders the {'larger' if sign < 0 else 'smaller'} value comes first",
+         lambda m, sign: f"sort the values by their remainder when divided by {m}, smallest remainder first; among "
+                         f"equal remainders the {'larger' if sign < 0 else 'smaller'} value comes first",
          lambda m, sign: f"x = sorted(x, key=lambda v: (v % {m}, {'-v' if sign < 0 else 'v'}))",
          _slow_order,
          lambda p: [(p[0] + 1, p[1]), (p[0], -p[1])]),
@@ -136,23 +136,23 @@ STEPS: dict[str, Step] = {s.name: s for s in [
          _slow_rising, _bump_compare),
     Step("back",
          _compare,
-         lambda m, k, equal: f"add to each value {k} times the number of places back to the nearest earlier value whose "
-                             f"remainder when divided by {m} is {'at least as large' if equal else 'larger'} "
+         lambda m, k, equal: f"add to each value {k} times the number of places back to the nearest earlier value "
+                             f"whose remainder when divided by {m} is {'at least as large' if equal else 'larger'} "
                              f"(1 for the value just before; 0 if there is none)",
          lambda m, k, equal: f"x = [v + {k} * next((i - j for j in range(i - 1, -1, -1) "
                              f"if x[j] % {m} {'>=' if equal else '>'} v % {m}), 0)\n     for i, v in enumerate(x)]",
          _slow_back, _bump_compare),
     Step("earlier",
          _compare,
-         lambda m, k, equal: f"add to each value {k} times the number of earlier values whose remainder when divided by "
-                             f"{m} is {'at least as large' if equal else 'larger'}",
+         lambda m, k, equal: f"add to each value {k} times the number of earlier values whose remainder when divided "
+                             f"by {m} is {'at least as large' if equal else 'larger'}",
          lambda m, k, equal: f"x = [v + {k} * sum(u % {m} {'>=' if equal else '>'} v % {m} for u in x[:i]) "
                              f"for i, v in enumerate(x)]",
          _slow_earlier, _bump_compare),
     Step("groups",
          lambda rng: (rng.randint(2, 3), _times(rng)),
-         lambda m, k: f"cut the series into runs of neighbours, as long as possible, that share the same remainder when "
-                      f"divided by {m}; replace each run by two values: its sum, then {k} times its length",
+         lambda m, k: f"cut the series into runs of neighbours, as long as possible, that share the same remainder "
+                      f"when divided by {m}; replace each run by two values: its sum, then {k} times its length",
          lambda m, k: f"y = []\nfor i, v in enumerate(x):\n    if i and x[i - 1] % {m} == v % {m}:\n"
                       f"        y[-2] += v\n        y[-1] += {k}\n    else:\n        y += [v, {k}]\nx = y",
          _slow_groups,
@@ -168,15 +168,15 @@ STEPS: dict[str, Step] = {s.name: s for s in [
     Step("rank",
          _compare,
          lambda m, k, later: f"add to each value {k} times its place, counted from 1, when the values are ordered by "
-                             f"remainder when divided by {m}, smallest first; among equal remainders the one that stands "
-                             f"{'later' if later else 'earlier'} in the series comes first",
+                             f"remainder when divided by {m}, smallest first; among equal remainders the one that "
+                             f"stands {'later' if later else 'earlier'} in the series comes first",
          lambda m, k, later: f"x = [v + {k} * (1 + sum(u % {m} < v % {m} or (u % {m} == v % {m} and j "
                              f"{'>' if later else '<'} i)\n     for j, u in enumerate(x))) for i, v in enumerate(x)]",
          _slow_rank, _bump_compare),
     Step("block",
          lambda rng: (rng.randint(300, 700), _times(rng)),
-         lambda c, k: f"add to each value {k} times the largest sum of a run of one or more neighbours that ends with it, "
-                      f"where {c} is first taken off every value in the run",
+         lambda c, k: f"add to each value {k} times the largest sum of a run of one or more neighbours that ends with "
+                      f"it, where {c} is first taken off every value in the run",
          lambda c, k: f"y, best = [], 0\nfor v in x:\n    best = max(best, 0) + v - {c}\n"
                       f"    y.append(v + {k} * best)\nx = y",
          _slow_block,
@@ -216,8 +216,9 @@ def source(name: str, part: Part) -> str:
     body = [f"x = [{total} + {part.plus} for p in zip_longest({', '.join(calls)}, fillvalue=0)]", cut]
     for rule, params in part.rules:
         body += [*STEPS[rule].source(*params).split("\n"), cut]
-    return "\n".join(["from itertools import zip_longest", *(f"from {t} import {t}" for t, _ in part.terms if t != "xs"),
-                      "", "", f"def {name}(xs):", *("    " + line for line in body), "    return tuple(x)", ""])
+    uses = [f"from {t} import {t}" for t, _ in part.terms if t != "xs"]
+    return "\n".join(["from itertools import zip_longest", *uses, "", "", f"def {name}(xs):",
+                      *(f"    {line}" for line in [*body, "return tuple(x)"]), ""])
 
 
 def slow(part: Part, series: dict[str, tuple]) -> tuple:

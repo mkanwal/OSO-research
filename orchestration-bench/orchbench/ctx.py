@@ -50,7 +50,7 @@ class Meter:
         self.stop: str | None = None                           # why work was last refused: "money" | "time"
         self.unspent: Money = 0
         self.fault: str | None = None
-        self.passed: dict[tuple[str, str], dict] = {}          # (piece, text) a visible check called ok -> its first check
+        self.passed: dict[tuple[str, str], dict] = {}          # (piece, text) called ok -> its first check
 
     def now(self) -> float:
         return round(self.loop.time() - self.t0, 6)
@@ -78,11 +78,10 @@ class Meter:
         """One check, logged, and what it costs. If our side breaks it is tried once more, then the run is void."""
         shown = files if goal == WHOLE else {goal: files[goal]} if goal in files else {}
         for _ in range(2):
-            t0, start = self.now(), self.loop.time()
+            t0, start, broke = self.now(), self.loop.time(), None
             try:
                 c = (self.judge(goal, files, level) if self.virtual
                      else await asyncio.to_thread(self.judge, goal, files, level))
-                broke = None
             except Exception as e:
                 c, broke = Check(False, f"fault: {type(e).__name__}: {e}"[:300]), traceback.format_exc()
             if self.virtual and level == "visible":

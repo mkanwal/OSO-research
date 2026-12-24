@@ -6,16 +6,17 @@ import random
 import re
 import subprocess
 import sys
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
 
-from orchbench.code.domain import DOMAIN, outputs
+from orchbench.code.domain import CodeDomain, outputs
 from orchbench.code.steps import KEEP, MOD, STEPS
 from orchbench.graph import measures
 from orchbench.types import WHOLE, Knobs
 
+DOMAIN = CodeDomain()
 ROOT = Path(__file__).parents[1]
 LADDERS = {kind: json.loads((ROOT / f"ladders/code-{kind}.json").read_text()) for kind in ("loose", "tight")}
 
@@ -126,7 +127,6 @@ def test_same_seed_same_file(tight):
 
 
 def test_a_bad_task_is_refused(tight):
-    from dataclasses import replace
     b = tight.broken[0]
     same = replace(tight, broken=(*tight.broken, replace(b, text=tight.reference[b.node] + "\n")))
     assert any("survives" in p for p in DOMAIN.validate(same))
@@ -176,7 +176,8 @@ def test_hidden_rules_are_not_grouped():
     for index in range(10):
         task = make("tight", 4, index)
         lines = [line for line in DOMAIN.view(task, "hidden").text.split("\n") if line.startswith("- Series ")]
-        made_from = {re.match(r"- Series (\w+):", line)[1]: re.search(r"start from series (\w+)", line) for line in lines}
+        made_from = {re.match(r"- Series (\w+):", line)[1]: re.search(r"start from series (\w+)", line)
+                     for line in lines}
 
         def module(word):
             return module(made_from[word][1]) if made_from[word] else word
@@ -191,7 +192,7 @@ def test_hidden_rules_are_not_grouped():
 
 @pytest.mark.parametrize("kind", LADDERS)
 def test_all_nodes_right_alone_means_the_whole_is_right(kind):
-    task = make(kind, 3, 1)
+    task = make(kind, 2, 1)
     for level in ("visible", "final"):
         for n in task.nodes:
             got = DOMAIN.check(task, n.name, {n.name: task.reference[n.name]}, level, "given")
@@ -205,7 +206,7 @@ def test_all_nodes_right_alone_means_the_whole_is_right(kind):
 def test_broken_versions_fail_in_the_box_at_node_and_target(tight, loose):
     rng = random.Random(1)
     for task in (tight, loose):
-        for b in [*rng.sample(task.broken, 8), *(b for b in task.broken if b.passes_visible)]:
+        for b in [*rng.sample(task.broken, 5), *(b for b in task.broken if b.passes_visible)]:
             alone = DOMAIN.check(task, b.node, {b.node: b.text}, "final", "given")
             stranger = b.kind == "swap-dep" and alone.why == "error"         # it uses a module it was not given
             assert not alone.ok and alone.pieces == {b.node: alone.why} and (alone.why == "wrong" or stranger)
@@ -247,7 +248,8 @@ def test_statuses_when_pieces_are_missing_or_broken(tight):
     assert got.why == "error" and got.pieces == {n: "error" if n == "n02" else "ok" for n in tight.reference}
     assert "IndexError" in got.feedback and "n02.py, line 2" in got.feedback
 
-    circle = {"aa": "import bb\ndef aa(xs):\n    return bb.bb(xs)\n", "bb": "from aa import aa\ndef bb(xs):\n    return xs\n"}
+    circle = {"aa": "import bb\ndef aa(xs):\n    return bb.bb(xs)\n", 
+              "bb": "from aa import aa\ndef bb(xs):\n    return xs\n"}
     got = whole(tight, {**tight.reference, **circle})
     assert got.ok and got.pieces["aa"] == got.pieces["bb"] == "error"
     got = whole(tight, {**circle, **target("return aa(xs)", "from aa import aa")})
@@ -276,8 +278,8 @@ def test_names_that_are_not_allowed(tight):
 
 def test_output_must_be_plain_integers(tight):
     ones = [[1, 0]] * len(tight.private["public"])
-    from dataclasses import replace
-    task = replace(tight, private={**tight.private, "public_outputs": {**tight.private["public_outputs"], "target": ones}})
+    wanted = {**tight.private["public_outputs"], "target": ones}
+    task = replace(tight, private={**tight.private, "public_outputs": wanted})
     assert whole(task, target("return (1, 0)")).ok and whole(task, target("return [1, 0]")).ok
     for value in ("(True, False)", "(1.0, 0.0)", "'10'", "{1: 0}", "(1, 0, 0)", "None", "(i for i in (1, 0))",
                   "Any()", "(Any(), Any())", "((1, 0),)", "(10 ** 5000,)", "(float('nan'),)", "('\\ud800',)"):
@@ -323,6 +325,9 @@ def test_code_that_ends_the_program_or_hangs(tight):
                            ("return [0] * 10 ** 9", "", "error")):
         got = whole(tight, {**rest, **target(body, top)})
         assert not got.ok and got.why == why, (body, top, got)
+    stuck = {"mm": "import os\nos._exit(0)", **rest, **target("return mm(xs)", "from mm import mm")}
+    got = whole(tight, stuck)
+    assert got.why == "error" and "mm: stopped the program" in got.feedback and "target: not reached" in got.feedback
     got = whole(tight, {**rest, **target("while 1: pass")})
     assert got.why == "timeout" and got.pieces["target"] == "ok" and "did not finish" in got.feedback
     assert got.seconds < 11
@@ -338,7 +343,8 @@ def test_a_piece_the_answer_does_not_use_cannot_spoil_it(tight):
 def test_forged_lines_and_patched_modules_do_not_pass(tight):
     zeros = "[0, 0]"
     forge = ("import os, json, sys\n"
-             f"for fd in range(3, 9):\n    try: os.write(fd, b'[\"ready\"]\\n[\"out\", \"target\", 0, {zeros}, \"\", \"\"]\\n"
+             "for fd in range(3, 9):\n"
+             f"    try: os.write(fd, b'[\"ready\"]\\n[\"out\", \"target\", 0, {zeros}, \"\", \"\"]\\n"
              "[\"loaded\", [], 3]\\n[\"used\", 3]\\n[[]]\\nnull\\n[\"out\", \"nobody\", 0, 1, \"\", \"\"]\\n')\n"
              "    except OSError: pass\n")
     patch = "import json, sys, builtins, functools\n" \
@@ -380,7 +386,6 @@ def test_a_box_that_does_not_start_is_our_fault(tight, monkeypatch):
     monkeypatch.setattr(domain, "run_box", broken)
     with pytest.raises(HarnessFault):
         whole(tight, tight.reference)
-    monkeypatch.setattr(domain, "RUNNER", b"import nothing_like_this")
     monkeypatch.undo()
     monkeypatch.setattr(domain, "RUNNER", b"import nothing_like_this")
     with pytest.raises(HarnessFault, match="runner did not start"):

@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from orchbench.box import BoxError, Limits, run_box
-from orchbench.code.runner import Program
+from orchbench.code.runner import Program, as_table
 from orchbench.code.steps import KEEP, MOD, Part, STEPS, draw_part, slow, source, sum_english, variants
 from orchbench.graph import build_graph
 from orchbench.prompts import NAME
@@ -120,47 +120,25 @@ class CodeDomain:
         part = "public" if level == "visible" else "hidden"
         inputs, wanted = task.private[part], task.private[part + "_outputs"]
         name = "target" if goal == WHOLE else goal
-        given = {}
+        given, status, notes = {}, {}, []
         if goal == WHOLE:
             pieces = {n: t for n, t in files.items() if allowed(n)}
+            for n in [n for n in files if n not in pieces]:
+                status[n] = "forbidden"
+                notes.append(f"{n}: this name is not allowed for a piece, so it was left out")
         else:
-            pieces = {n: files[n] for n in [goal] if n in files}
-            given = {n: [list(p) for p in zip(inputs, wanted[n])] for n in ancestors({m.name: m.deps for m in task.nodes}, goal)}
+            pieces = {goal: files[goal]} if goal in files else {}
+            above = ancestors({n.name: n.deps for n in task.nodes}, goal)
+            given = {n: [list(pair) for pair in zip(inputs, wanted[n])] for n in above}
         lines, seconds, end = run(pieces, given, inputs, name, every=level == "final")
-
-        loaded = {line[1]: line[2] for line in lines if line[0] == "loaded"}
-        started = {line[1] for line in lines if line[0] == "loading"}
-        status = {n: "forbidden" for n in files if goal == WHOLE and n not in pieces}
-        notes = [f"{n}: this name is not allowed for a piece, so it was left out" for n in status]
-        for n in pieces:
-            status[n] = "ok" if loaded.get(n) == "" else "error" if n in loaded or n not in started else end
-            if n not in loaded:
-                notes.append(f"{n}: " + (f"stopped the program while loading ({end})" if n in started else
-                                         f"not reached, because the program stopped before ({end})"))
-            elif loaded[n]:
-                notes.append(f"{n}: does not load\n{loaded[n][:SHOWN]}")
-
-        rows: dict[str, dict[int, list]] = {n: {} for n in pieces}
+        rows: dict[str, dict[int, list]] = {n: {} for n in pieces}      # piece -> input number -> what came out
         for line in lines:
             if line[0] == "out" and line[1] in rows:
                 rows[line[1]].setdefault(line[2], line[3:])
-        why = "missing" if name not in pieces else "ok" if loaded.get(name) == "" else status[name]
-        if why == "missing":
-            notes.append(f"there is no piece named {name} yet")
-        elif why == "ok":
-            verdicts = [judge(rows[name].get(i), want, end) for i, want in enumerate(wanted[name])]
-            why = next((v for v in verdicts if v != "ok"), "ok")
-            for i, v in enumerate(verdicts):
-                if v == "error" and i in rows[name]:
-                    _, error, culprit = rows[name][i]
-                    status[culprit if culprit in pieces else name] = "error"
-                    notes.append(f"{name}({tuple(inputs[i])}) raised an error\n{error[:SHOWN]}")
-                elif v == "wrong":
-                    notes.append(f"{name}({tuple(inputs[i])}) gave {plain(rows[name][i][0])}, "
-                                 f"expected {tuple(wanted[name][i])}")
-                elif v != "ok":
-                    notes.append(f"{name}({tuple(inputs[i])}) did not finish: {v}")
-                    break
+
+        why = loading(name, pieces, lines, end, status, notes)
+        if why == "ok":
+            why = calling(name, rows[name], inputs, wanted[name], end, status, notes)
             if goal != WHOLE:
                 status[name] = why
         matched, used = {}, ()
@@ -173,9 +151,6 @@ class CodeDomain:
         # A final check says nothing: an error message could carry a hidden input out.
         feedback = "\n\n".join(notes).encode("utf-8", "replace").decode() if level == "visible" else ""
         return Check(why == "ok", why, feedback, status, used, matched, seconds)
-
-
-DOMAIN = CodeDomain()
 
 
 # ---- parts of making ---------------------------------------------------------------------------
@@ -205,7 +180,7 @@ def unused(names: list[str], name: str, deps: dict) -> list[str]:
 
 def outputs(pieces: dict, inputs: list, given: dict = {}) -> dict[str, list]:
     """What our own modules return, None for an error. Runs them in this process: never call it with an agent's text."""
-    program = Program(pieces, {n: list(zip(inputs, table)) for n, table in given.items() if n not in pieces})
+    program = Program(pieces, {n: as_table(zip(inputs, outs)) for n, outs in given.items()})
     try:
         for name in pieces:
             program.load(name)
@@ -217,16 +192,16 @@ def outputs(pieces: dict, inputs: list, given: dict = {}) -> dict[str, list]:
 def survivors(reference: dict, broken: dict, inputs: list) -> dict[str, dict[str, str]]:
     """The broken versions that some hidden input should catch but none does, at the module itself or at the target."""
     right = outputs(reference, inputs)
-    tables = {n: list(zip(inputs, right[n])) for n in reference}
+    tables = {n: as_table(zip(inputs, right[n])) for n in reference}
     found: dict[str, dict[str, str]] = {}
-    for name, texts_ in broken.items():
+    for name, versions in broken.items():
         after = {name}                                 # the module and everything that builds on it
         for n, text in reference.items():
             if after & set(imports(text)):
                 after.add(n)
         given = {n: t for n, t in tables.items() if n not in after}
-        for text, what in texts_.items():
-            program = Program({**{n: reference[n] for n in after}, name: text}, given)
+        for text, what in versions.items():
+            program = Program({**{n: t for n, t in reference.items() if n in after}, name: text}, given)
             program.load("target")
             for n in (name, "target"):
                 if all(program.call(n, xs)[0] == right[n][i] for i, xs in enumerate(inputs)):
@@ -346,16 +321,47 @@ def well_formed(line) -> bool:
     return len(line) == 1 + len(shape) and all(isinstance(v, t) for v, t in zip(line[1:], shape))
 
 
+def loading(name: str, pieces: dict, lines: list, end: str, status: dict, notes: list) -> str:
+    """Whether the piece asked about loads. Adds a status for every piece, and notes on those that do not load."""
+    loaded = {line[1]: line[2] for line in lines if line[0] == "loaded"}
+    stopped = [line[1] for line in lines if line[0] == "loading" and line[1] not in loaded][-1:]
+    for n in pieces:
+        status[n] = "ok" if loaded.get(n) == "" else end if n in stopped else "error"
+        if n in stopped:
+            notes.append(f"{n}: stopped the program while it was loaded ({end})")
+        elif n not in loaded:
+            notes.append(f"{n}: not reached, because the program stopped before ({end})")
+        elif loaded[n]:
+            notes.append(f"{n}: does not load\n{loaded[n][:SHOWN]}")
+    if name not in pieces:
+        notes.append(f"there is no piece named {name} yet")
+        return "missing"
+    return status[name] if name in loaded else end
+
+
+def calling(name: str, rows: dict, inputs: list, wanted: list, end: str, status: dict, notes: list) -> str:
+    """Whether the piece gives what is wanted: `ok`, or what went wrong first. Marks a piece that raised an error."""
+    why = "ok"
+    for i, (xs, want) in enumerate(zip(inputs, wanted)):
+        call = f"{name}({tuple(xs)})"
+        if i not in rows:
+            notes.append(f"{call} did not finish: {end}")
+            return end if why == "ok" else why
+        value, error, culprit = rows[i]
+        if error:
+            status[culprit if culprit in status else name] = "error"
+            notes.append(f"{call} raised an error\n{error[:SHOWN]}")
+        elif not same(value, want):
+            notes.append(f"{call} gave {plain(value)}, expected {tuple(want)}")
+        else:
+            continue
+        why = ("error" if error else "wrong") if why == "ok" else why
+    return why
+
+
 def same(value, want) -> bool:
     """Equal, and really made of plain integers: True is not 1."""
     return value == want and json.dumps(value) == json.dumps(want)
-
-
-def judge(row: list | None, want: list, end: str) -> str:
-    if row is None:
-        return end
-    value, error, _ = row
-    return "error" if error else "ok" if same(value, want) else "wrong"
 
 
 def plain(value) -> str:
