@@ -264,7 +264,7 @@ class LeanDomain:
             """`why` counts only if every piece compiled, and so does `note`."""
             if status:
                 ok, why = False, min((s.split(":")[0] for s in status.values()), key=KINDS.index)
-            pieces = {p: status.get(p) or self._status(reply, p) for p in files}
+            pieces = {p: status.get(p) or self._status(reply, p, files) for p in files}
             if pieces.get(goal) == "ok" and reply["why"] in ("missing", "wrong statement"):
                 pieces[goal] = f"{kind_of(reply['why'])}: does not end in the goal"
             matched = {p: m for p, m in reply.get("matched", {}).items() if pieces[p] == "ok"}
@@ -292,11 +292,11 @@ class LeanDomain:
         return result(True, "ok" if verdict == "agrees" else "ok, second kernel declined", reply)
 
     @staticmethod
-    def _status(reply: dict, piece: str) -> str:
+    def _status(reply: dict, piece: str, files: Files) -> str:
         """What our checker said of one piece. Resting on another piece's axiom is no fault of its own."""
         said = reply.get("pieces", {}).get(piece, reply.get("why", "error"))
         blames = re.match(r"axiom P_(\w+)\.", said)
-        if said == "ok" or blames and blames[1] != piece and blames[1] in reply["pieces"]:
+        if said == "ok" or blames and blames[1] != piece and blames[1] in files:
             return "ok"
         return said if said == kind_of(said) else f"{kind_of(said)}: {said}"
 
