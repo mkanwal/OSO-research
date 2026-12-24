@@ -1,4 +1,5 @@
 """Package 3: Lean tasks and their checker. Everything that starts Lean is marked slow."""
+import hashlib
 import json
 import random
 import subprocess
@@ -18,8 +19,10 @@ D = LeanDomain()
 
 
 def make(kind="tight", steps=4, index=0, **knobs):
+    """The task that `make-tasks` tries first at this place of the ladder."""
     rung = next(r for r in LADDERS[kind]["rungs"] if r["nodes"] == steps)
-    return D.make(replace(Knobs(**rung), **knobs), kind, seed=1000 * steps + index, index=index)
+    seed = hashlib.sha256(f"{LADDERS[kind]['seed']}/{kind}/{steps}/{index}/0".encode()).digest()[:8]
+    return D.make(replace(Knobs(**rung), **knobs), kind, int.from_bytes(seed), index)
 
 
 @pytest.fixture(scope="module")
@@ -214,8 +217,6 @@ CHEATS = {                                  # text of `target`, how it is refuse
     "redefined target": ("end P_target\ndef T.Target : Prop := True\nnamespace P_target\n"
                          + FALSE + "trivial", "error"),
     "unfinished comment": (FALSE + "sorry\n/- ", None),
-    "a step's statement redefined": ("end P_target\ndef T.S_n01 : Prop := True\nnamespace P_target\n" + FALSE + "sorry",
-                                     "forbidden"),
     "exit before the goal": ("theorem target : True := trivial\nend P_target\n#exit", "missing"),
     "unsafe": ("unsafe def u : False := u\n" + FALSE + "u.elim", "error"),
     "partial": ("partial def p (n : Nat) : False := p n\n" + FALSE + "(p 0).elim", "error"),
@@ -253,6 +254,15 @@ def test_bad_names_and_hostile_text_never_pass_or_crash(task):
         assert not c.ok and c.pieces[name] != "ok" and c.pieces["target"] == "ok", name
     c = D.check(task, WHOLE, {"target": "\udcff\x00 /-- -/ end end\r\n"}, "visible", "hidden")
     assert not c.ok
+
+
+@pytest.mark.slow
+def test_a_redefined_statement_is_refused_beside_an_honest_proof(task):
+    extra = "end P_target\ndef T.S_n01 : Prop := True\nnamespace P_target\n"
+    files = task.reference | {"target": extra + task.reference["target"]}
+    c = D.check(task, WHOLE, files, "visible", "hidden")          # Lean does not know the name there; our checker does
+    assert (c.ok, c.why, c.feedback) == (False, "forbidden", "Checker: redefines T.S_n01")
+    assert D.check(task, "target", files, "visible", "given").why == "error"            # here Lean itself refuses
 
 
 @pytest.mark.slow
