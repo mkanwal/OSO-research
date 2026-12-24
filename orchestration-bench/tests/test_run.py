@@ -134,6 +134,27 @@ def test_logs_left_by_a_stop_are_set_aside_when_the_run_is_done_again(lab, monke
         f"what {first} had spent", f"what {first}.r2 had spent"]
 
 
+def test_a_complete_log_gives_its_result_and_is_not_run_again(lab, monkeypatch):
+    """Stopped after the logs of a void run and of its second attempt, before their results were written."""
+    monkeypatch.setattr(run, "make_client", breaching("003-0001", 1))
+    folder = run.run_experiment(lab())
+    results = (folder / "results.jsonl").read_text()
+    kept = [r for r in lines(folder) if "003-0001" not in r["run_id"]]
+    (folder / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in kept))
+    monkeypatch.setattr(run, "run_one", None)
+    run.run_experiment(lab())
+    assert sorted((folder / "results.jsonl").read_text().splitlines()) == sorted(results.splitlines())
+    assert audit_experiment(folder) == [] and not (folder / "stopped").exists()
+
+
+def test_the_audit_counts_the_runs_that_were_cut_off(lab, capsys):
+    folder = run.run_experiment(lab())
+    (folder / "stopped").mkdir()
+    (folder / "stopped" / "a.1.jsonl").write_text('{"n": 1, "e": "start"}\n{"n": 2, "e": "call"}\n')
+    assert main(["audit", str(folder), "--again"]) == 0
+    assert "stopped: 1 runs were cut off" in capsys.readouterr().out
+
+
 def edit_run(folder, run_id, start=lambda e: None, **end):
     """Changes the log and its result line alike."""
     log = folder / "logs" / f"{run_id}.jsonl"

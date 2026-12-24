@@ -186,7 +186,8 @@ def audit_experiment(folder: Path) -> list[str]:
             spec = start["spec"]
             if {k: v for k, v in end.items() if k not in ("n", "t", "e", "calls", "checks")} != r:
                 problems.append("the result is not the one in the log")
-            if spec["settings"] != exp["settings"] or spec["setup_args"] != exp["setups"].get(r["setup"]):
+            if (spec["settings"] != exp["settings"] or spec["setup_args"] != exp["setups"].get(r["setup"])
+                    or r["budget_usd"] not in exp["budgets_usd"]):
                 problems.append("not a run of this experiment")
             drawn = hashlib.sha256(f"{exp['seed']}/{r['run_id']}".encode()).digest()[:8]
             if spec["seed"] != int.from_bytes(drawn, "big"):

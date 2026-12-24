@@ -81,7 +81,7 @@ async def together(*coros) -> list
 ```
 
 - **The answer always stands.** `propose` after every gain. When money or time runs out, the last answer is judged, so setups need no cut-off code.
-- **Nothing is cancelled mid-call.** Time and money are tested before a call starts.
+- **Nothing is cancelled mid-call.** Time and money are tested before a call starts. A setup may stop waiting for a call or check (a timeout, or a `TaskGroup` in which another agent is refused), but what has begun goes on, keeps its slot, is paid and logged, and the run ends only after it.
 - `Ctx.check` logs `matched` but returns it **empty**: it would tell a setup which hidden steps it has found.
 - `Ctx` holds a closure over the visible check, never the `Task`. Setups are our own trusted code; only model output is untrusted.
 
@@ -106,7 +106,7 @@ async def together(*coros) -> list
 
 - **Child caps are ceilings, not transfers.** A hold is entered at every level up to the root, so no split of money can exceed the run's cap. Manager workers share the parent's cap; each separate try gets its own.
 - No usage reported: charge the full hold, flag `estimated`. Provider error: retry at most twice, each a new billed call, then `HarnessFault`.
-- Usage that is negative, not whole, above the input bound or above `max_output`: settle it, then `HarnessFault("meter breach")`. The run is void, with that as its `stop`.
+- Usage that is negative, not whole, above the input bound or above `max_output`, or nothing at all for a reply that says something: settle it, then `HarnessFault("meter breach")`. The run is void, with that as its `stop`.
 - After 50 refused calls in one ctx, or 10,000 in one run, raise `RunawaySetup(BaseException)`; status `failed`, stop `setup_error`.
 - **A check takes a slot too**, never while its agent holds another. So at most `max_parallel` agents are asking or checking, and our boxes (`box.SLOTS` = 4) never add a queue of their own. A check past the time limit raises `OutOfTime`.
 - Checks cost `check_usd_per_second` × seconds. The hold is the domain's `check_limit_s`; the charge is the real time, never more than the hold.
@@ -186,7 +186,7 @@ A `HarnessFault` in a check is retried once, then the run is `void` and is run a
 2. Until `extra_runs` more are done: asks `choose` for a rung, using all runs so far that are not void, and runs the next `batch` indexes there. It asks only when the batch before is complete, so `jobs` cannot change the choice.
 3. Makes any task that is missing, through `store`, as it is needed. `make-tasks` beforehand is optional.
 4. Sets `RunSpec.seed = seed_for(experiment seed, run_id)`. The run id holds the setup's label, so two copies of one setup draw differently.
-5. Skips run ids that are already done. A resumed experiment repeats the same choices, because they follow from the finished runs. An index that is void three times stays empty and counts as used.
+5. Skips run ids that are already done. A complete log whose result is missing gives the result; it is never run again. Refuses to go on with another version of our code, or with a task file that was changed. A resumed experiment repeats the same choices, because they follow from the finished runs. An index that is void three times stays empty and counts as used.
 
 **Experiment file.** Every key is required. `Experiment` is a dataclass with these same names. A copy is saved as `runs/<name>/experiment.json`, which is where scoring finds rungs, baselines and repeats.
 
@@ -233,20 +233,20 @@ Single steps must stay alike as the ladder rises, so both the joins and the extr
 
 | `e` | Fields |
 |---|---|
-| `start` | the `RunSpec`, `price_sha`, `task_sha`, `graph` (`graph.measures`), `code_sha` |
+| `start` | the `RunSpec`, `price_sha`, `task_sha`, `graph` (`graph.measures`), `code_sha`, `check_limit_s` |
 | `call` | `call` (number), `agent`, `role`, `model`, `kind`, `fresh_in`, `cache_write`, `cache_read`, `output`, `cost`, `hold`, `max_output`, `t0`, `t1`, `stop`, `estimated`, `prompt_sha`, `reply_sha` |
 | `refused` | `agent`, `left`, `needed` |
 | `check` | `by`, `goal`, `level`, `ok`, `why`, `pieces` {name: [sha, status]}, `used`, `matched`, `t0`, `t1`, `seconds`, `cost` |
 | `propose` | `ctx`, `pieces` {name: sha} |
-| `note` | anything |
+| `note` | anything; `by` if a setup wrote it |
 | `result` | `piece`, `sha`, `by`, `t`, `matched` (or null), `in_final`, `used_in_final` |
-| `end` | the `RunResult` |
+| `end` | the `RunResult`, and how many `calls` and visible `checks` began |
 
 `results.jsonl` holds one `RunResult` per line. Diagnosis reads the logs; ranking reads only this file and `experiment.json`.
 
-**Audit** recomputes money from the logged tokens with its own `Fraction` arithmetic. For finished and failed runs it checks: call numbers unique and gapless; each cost right; total = `spent` ≤ cap; every hold ≥ its cost; at most `max_parallel` calls and visible checks overlapping; texts present; nothing after `end`. A void run breaks some of these by definition, so there it checks only that the log is complete and that the logged calls or checks show the cause recorded in `stop`. `score` refuses a folder with a problem in a run that is not void, and prints the voids by cause.
+**Audit** recomputes money from the logged tokens with its own `Fraction` arithmetic. For finished and failed runs it checks: call numbers unique and gapless; each cost right; total = `spent` ≤ cap; every hold ≥ its cost; at most `max_parallel` calls and visible checks overlapping; texts present; nothing after `end`; models and `max_output` as the settings and the setup allow; every check held at the rate times `check_limit_s`; verdicts as their reasons say; one final check per answer; times that fit together. A void run breaks some of these by definition, so there it checks only that the log is complete and that the logged calls or checks show the cause recorded in `stop`. Over the whole folder: each run has the seed the experiment gives it, the task as it was made (`made.json` keeps each file's hash) and one version of our code; only a void run is done again, as `.r2`, then `.r3`; nothing in `stopped/` had ended. `audit FOLDER --again` also repeats every final check on the stored texts, the only guard against a log in which verdict and reason were both changed. So keep `tasks/` as long as the results. `score` refuses a folder with a problem in a run that is not void, and prints the voids by cause.
 
-**Commands:** `make-tasks LADDER --count N`, `run EXPERIMENT [--jobs N]`, `audit FOLDER`, `score FOLDER`, `attack [code|lean|meter]`, `practice [--quick]`.
+**Commands:** `make-tasks LADDER --count N`, `run EXPERIMENT [--jobs N]`, `audit FOLDER [--again]`, `score FOLDER`, `attack [code|lean|meter]`, `practice [--quick]`.
 
 **Toy domain** (`toy.py`): same graph; the right piece for a node is a fixed string derived from the seed; checks compare text. A node's statement is about 200 characters, like a real rule, so that plans cost what they should. `toy` reports a status per piece; `toy-quiet` calls every piece that is there `ok` and reports only whether the whole passes, as hidden code does. Each node has one broken version that fails visibly and one with `passes_visible=True`. It tests the harness without a sandbox and supplies the large simulated studies.
 
@@ -553,7 +553,9 @@ After the build (details in the packages' commits):
 - **Refusals are counted per ctx**, not per run: thirty separate tries that each hit their own cap are not a runaway setup.
 - **A wrong helper that the target does not rest on is taken out**, and the rest is checked again at once. An agent working alone had no way to drop it, which favoured the manager.
 - **A piece counts as finished only when all it rests on is right too.** Lean calls a piece `ok` when a piece it uses has the right statement and a broken proof.
-- **Agents see a hash for a task id.** The real id tells the kind of ladder and the number of steps.
+- **Agents see a hash for a task id**, of the whole task. The real id tells the kind of ladder and the number of steps, and its own hash can be turned back by trying all ids.
+- **A setup cannot end the experiment or void its own run.** One that is not over an hour past the time limit, or leaves work that never ends, is `setup_error`; so is a `HarnessFault` it raises itself, or anything but text handed to a check or an agent. A client or checker that breaks its contract, or never answers, voids the run.
+- **A dropped call is waited for before the run ends**, so a setup that races agents saves neither the money nor all of the time.
 - **Lean, steps not given:** the check that writes feedback runs without our steps, so it cannot give them away; a second one, with them, fills `matched`. A broken answer may take more than 4 compiles; the 600 s limit still holds.
 - **Tasks made by older code are refused**, not mixed with new ones: move the folder under `tasks/` away and they are made again.
 - **The bias marks of study C stay as they are, and may be missed on very steep curves** (over about 8 log-odds per rung: 0.21 to 0.22 rung measured at 5 runs per rung, with or without 40 placed) and on very shallow ones at 5 runs. There the rungs are too far apart to say more. The intervals still hold the truth. Report a miss as a miss, with the curve's slope.
