@@ -844,7 +844,7 @@ def ancestors(deps: tuple[tuple[int, ...], ...], i: int) -> set[int]:
 import asyncio
 import hashlib
 import json
-from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 from orchbench.types import Money, Usage
@@ -854,8 +854,8 @@ COLUMNS = ("fresh_in", "cache_write", "cache_read", "output")
 
 def dollars(text: str) -> Money:
     """'0.50' -> money. Refuses anything finer than 1e-12 dollars, and floats."""
-    v = Decimal(text) * 10**12 if isinstance(text, str) else None
-    if v is None or not v.is_finite() or v != int(v) or v < 0:
+    v = Fraction(text) * 10**12 if isinstance(text, str) and "/" not in text else None
+    if v is None or v.denominator != 1 or v < 0:
         raise ValueError(f"bad amount {text!r}")
     return int(v)
 
@@ -999,9 +999,14 @@ class Block:
     body: str
 
 
+def marker(line: str) -> bool:
+    """Would `blocks` read this line as the start or end of a block?"""
+    return line.rstrip() == END or bool(HEAD.match(line.rstrip()))
+
+
 def put(kind: str, name: str = "", body: str = "", after: tuple[str, ...] = ()) -> str:
     head = f"=== {kind}" + (f" {name}" if name else "") + (f" after {','.join(after)}" if after else "") + " ==="
-    if not HEAD.match(head) or END in body.split("\n"):
+    if not HEAD.match(head) or any(map(marker, body.split("\n"))):
         raise ValueError(f"cannot write block {head!r}")
     return f"{head}\n{body}\n{END}"
 
@@ -1027,9 +1032,11 @@ def pieces(text: str) -> Files:
 
 
 def report(status: dict[str, str], feedback: str = "") -> str:
-    """One line per piece, `name: ok` or `name: what is wrong`, then a blank line and the full feedback."""
+    """One line per piece, `name: ok` or `name: what is wrong`, then a blank line and the full feedback.
+    Feedback may quote anything, so a line in it that looks like a block marker is indented by one space."""
     lines = [f"{n}: {s.splitlines()[0] if s else '?'}" for n, s in status.items()]
-    return put("report", "", "\n".join(lines) + "\n\n" + feedback.replace(END, "=== end =="))
+    quoted = [" " + line if marker(line) else line for line in feedback.split("\n")]
+    return put("report", "", "\n".join(lines) + "\n\n" + "\n".join(quoted))
 
 
 def read_report(body: str) -> dict[str, str]:

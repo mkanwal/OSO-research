@@ -2,7 +2,7 @@
 import asyncio
 import hashlib
 import json
-from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 from orchbench.types import Money, Usage
@@ -12,8 +12,8 @@ COLUMNS = ("fresh_in", "cache_write", "cache_read", "output")
 
 def dollars(text: str) -> Money:
     """'0.50' -> money. Refuses anything finer than 1e-12 dollars, and floats."""
-    v = Decimal(text) * 10**12 if isinstance(text, str) else None
-    if v is None or not v.is_finite() or v != int(v) or v < 0:
+    v = Fraction(text) * 10**12 if isinstance(text, str) and "/" not in text else None
+    if v is None or v.denominator != 1 or v < 0:
         raise ValueError(f"bad amount {text!r}")
     return int(v)
 
