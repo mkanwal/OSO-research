@@ -7,7 +7,7 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 
 ## Now
 
-- Overnight build: everything is built, merged and attacked (752 attack cases, all answered as expected). Now: the full practice run, started 2026-12-24 19:00 UTC (log `build/logs/practice-full.log`; restart with `python3 -m orchbench practice`, it resumes). Do not edit `orchbench/` until it ends. Next: the report page.
+- Overnight build: the full practice run is finished: 10 of 16 marks met (`results/practice-2026-12-24/summary.md`). All six misses are in the scoring. Now: the scoring fix, and the report page.
 - All eight literature review questions settled.
 
 ## Waiting on the client
@@ -29,5 +29,6 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 | Coding task generator | Implementation Lead | Done | Test harness | References pass, broken versions fail, at several sizes | EXP-014 |
 | Math task generator (Lean) | Implementation Lead | Done | Test harness | References proved by Lean with allowed axioms, broken versions fail | EXP-015 |
 | Cheat-proofing the checkers and the meter | Auditor | Done | Harness and both generators | Every attack tried is blocked or listed as open | EXP-016 |
-| Full practice run with simulated agents | Implementation Lead | In progress | Harness and both generators | Scoring recovers the ability set in advance; repeats needed reported | EXP-017 |
-| Morning report page | PM | Ready | All of the above | Page sent to the client | EXP-018 |
+| Full practice run with simulated agents | Implementation Lead | In review | Harness and both generators | Scoring recovers the ability set in advance; repeats needed reported | EXP-017 |
+| Fix the scoring where success is flat, then falls off a cliff | Implementation Lead | In progress | Practice run | Scoring marks met, or shown to be impossible; checked on curves its builders never saw | EXP-019 |
+| Morning report page | PM | In progress | All of the above | Page sent to the client | EXP-018 |
