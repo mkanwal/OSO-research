@@ -385,7 +385,7 @@ Tested through this path: honest answers pass, alone and with an assumed ancesto
 
 ### 1.9 Scoring: `score.py`
 
-Everything is per ladder, budget and reveal: one such combination is a **cell**. Ladders are never pooled. It uses only `results.jsonl`, `experiment.json` and the ladder files that names (keep those unchanged after a run), and leaves out void runs.
+Everything is per ladder, budget and reveal: one such combination is a **cell**. Ladders are never pooled. It uses only `results.jsonl`, `experiment.json` and the ladder files the latter names (keep them unchanged after a run), and leaves out void runs.
 
 **Hardest task.** With `x = log2(steps)`, rescaled so rungs are one unit apart on average, two curve shapes with equal prior weight:
 
