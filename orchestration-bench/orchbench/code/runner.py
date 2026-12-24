@@ -2,9 +2,10 @@
 
 It is given inputs and prints outputs. It never knows what is right: that is compared outside.
 Job on stdin: {"order": names, the goal first; "call": names to call; "pieces": {name: text};
+"stuck": names of pieces that stopped an earlier program and are not loaded again;
 "given": {name: [[input, output], ...]}, stand-ins for modules that are taken as right; "inputs": [...]}.
 Each line it prints is one JSON list: ["ready"], ["loading", name], ["loaded", name, error],
-["out", name, input number, value, error, name of the piece that raised it], ["used", names]."""
+["out", name, input number, value, error, names of the pieces to blame for it], ["used", name, names]."""
 import ast
 import json
 import os
@@ -37,6 +38,10 @@ def as_table(rows):
     return {tuple(xs): tuple(out) for xs, out in rows}
 
 
+def plain(xs):
+    return type(xs) in (tuple, list) and all(type(v) is int for v in xs)
+
+
 class Program:
     """The pieces, loaded as modules. Every NAME function remembers its results; without that, shared
     dependencies would make the number of calls grow exponentially."""
@@ -45,7 +50,8 @@ class Program:
         self.pieces, self.emit = pieces, emit
         self.names = [*pieces, *given]
         self.errors, self.loading = {}, []         # name -> "" or why it does not load
-        self.used, self.culprit = set(), ""
+        self.used, self.calling = set(), []        # the calls that are open, outermost first
+        self.raised, self.blamed = None, []        # the last error, and the pieces it may come from
         for name, table in given.items():
             self.add(name, self.stand_in(name, table))
 
@@ -66,18 +72,25 @@ class Program:
 
         def call(*args, **more):
             self.used.add(name)
+            self.calling.append(name)
             xs = args[0] if len(args) == 1 and not more else None
-            plain = type(xs) in (tuple, list) and all(type(v) is int for v in xs)
+            key = (type(xs), tuple(xs)) if plain(xs) else None      # a list and a tuple are not the same
             try:
-                if not plain:                      # a helper with other arguments: allowed, not remembered
-                    return function(*args, **more)
-                xs = tuple(xs)
-                if xs not in known:
-                    known[xs] = function(xs)
-                return list(known[xs]) if type(known[xs]) is list else known[xs]
-            except BaseException:
-                self.culprit = self.culprit or name     # the innermost piece comes first
+                if key in known:
+                    return known[key][:]
+                result = function(*args, **more)
+                # Remembered only if that cannot be noticed: not with other arguments, not a result that can be used
+                # up, not when the function changed the list it was given or gave that very list back.
+                if key and plain(result) and list(xs) == list(key[1]) and (type(xs) is tuple or result is not xs):
+                    known[key] = result[:]
+                return result
+            except BaseException as e:
+                if e is not self.raised:           # the innermost call comes first
+                    # Given something else than a series, the piece that called it may be wrong as well.
+                    self.raised, self.blamed = e, self.calling[-1:] if key else self.calling[-2:]
                 raise
+            finally:
+                self.calling.pop()
         return call
 
     def load(self, name):
@@ -108,13 +121,12 @@ class Program:
         self.emit("loaded", name, self.errors[name])
 
     def call(self, name, xs):
-        """(value, error, piece that raised it). A tuple comes back as a list; anything else as its text."""
-        self.culprit = ""
+        """(value, error, pieces to blame). A tuple comes back as a list; anything else as its text."""
         try:
             value = getattr(sys.modules[name], name)(xs)
-            return list(value) if type(value) in (tuple, list) else repr(value)[:200], "", ""
+            return list(value) if type(value) in (tuple, list) else repr(value)[:200], "", []
         except BaseException as e:
-            return None, explain(e), self.culprit
+            return None, explain(e), self.blamed if e is self.raised else []
 
     def close(self):
         for name in self.names:
@@ -135,6 +147,7 @@ def main():
     emit("ready")
     given = {name: as_table(rows) for name, rows in job["given"].items()}
     program = Program(job["pieces"], given, emit)
+    program.errors.update(dict.fromkeys(job["stuck"], "stopped the program"))
     for name in job["order"]:                      # the goal first, so that no other piece can spoil its result
         program.load(name)
         if name in job["call"] and not program.errors[name]:
@@ -143,8 +156,8 @@ def main():
                 try:
                     emit("out", name, i, *program.call(name, tuple(xs)))
                 except Exception as e:             # a value that cannot be written down
-                    emit("out", name, i, None, explain(e), name)
-            emit("used", sorted(program.used))
+                    emit("out", name, i, None, explain(e), [name])
+            emit("used", name, sorted(program.used))
 
 
 if __name__ == "__main__":

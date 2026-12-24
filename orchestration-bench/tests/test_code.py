@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from orchbench.code import domain
 from orchbench.code.domain import CodeDomain, outputs
 from orchbench.code.steps import KEEP, MOD, STEPS
 from orchbench.graph import measures
@@ -90,9 +91,12 @@ def test_rules_worked_by_hand():
 # ---- the generator ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("kind", LADDERS)
-@pytest.mark.parametrize("rung", range(8))
-def test_five_tasks_per_rung_are_accepted(kind, rung):
-    for index in range(5):
+@pytest.mark.parametrize("rung, indexes", [
+    *((r, range(5)) for r in range(4)), *((r, range(1)) for r in range(4, 8)),
+    *(pytest.param(r, range(1, 5), marks=pytest.mark.slow) for r in range(4, 8))])
+def test_five_tasks_per_rung_are_accepted(kind, rung, indexes):
+    """Rungs of 13 steps and more have one task here and the other four under `slow`."""
+    for index in indexes:
         task = make(kind, rung, index)
         assert DOMAIN.validate(task) == []
         kinds = {(b.node, b.kind) for b in task.broken}
@@ -101,6 +105,61 @@ def test_five_tasks_per_rung_are_accepted(kind, rung):
             assert not node.deps or (node.name, "drop-dep") in kinds
             assert not node.deps or (node.name, "swap-dep") in kinds or node.name == "n02"    # there it is the same
         assert task.steps == len(task.nodes) == len(task.reference) == LADDERS[kind]["rungs"][rung]["nodes"]
+
+
+def allowed_inputs(count, seed="other inputs"):
+    rng = random.Random(seed)
+    return [tuple(rng.randint(-1000, 1000) if i % 2 else rng.randint(0, 9) for _ in range(rng.randint(0, 12)))
+            for i in range(count)]
+
+
+@pytest.mark.parametrize("kind, rung, index", [("tight", 1, 2), ("loose", 1, 3), ("tight", 3, 4)])
+def test_forgetting_the_cut_to_32_values_fails(kind, rung, index):
+    """These three once passed the final check, though they are wrong on a few of 2000 allowed inputs."""
+    task = make(kind, rung, index)
+    uncut = {n: text.replace(f"[:{KEEP}]", "") for n, text in task.reference.items()}
+    inputs = allowed_inputs(2000)
+    assert outputs(uncut, inputs)["target"] != outputs(task.reference, inputs)["target"]
+    assert whole(task, uncut, "final").why == "wrong"
+
+
+def test_slips_are_caught_or_make_no_difference():
+    """A slip of a careful reader (a cut or a modulo left out, zip for zip_longest) fails, or is the same function."""
+    caught = 0
+    for kind, index in ((k, i) for k in LADDERS for i in range(4)):
+        task = make(kind, 1, index)
+        hidden, inputs = task.private["hidden"], allowed_inputs(300)
+        hidden = [tuple(xs) for xs in hidden]
+        right = outputs(task.reference, hidden + inputs)["target"]
+        for what, files in all_slips(task):
+            got = outputs({**task.reference, **files}, hidden + inputs)["target"]
+            if got != right:
+                assert got[:len(hidden)] != right[:len(hidden)], (task.id, what)
+                caught += 1
+    assert caught > 50
+
+
+def all_slips(task):
+    """Written apart from the generator's own list, so that the two check each other."""
+    full, reference = f"x = [v % {MOD} for v in x[:{KEEP}]]", task.reference
+    everywhere = {"cap": lambda t: t.replace(f"[:{KEEP}]", ""), "modulo": lambda t: t.replace(full, f"x = x[:{KEEP}]"),
+                  "zip": lambda t: re.sub(r"zip_longest\((.*), fillvalue=0\)", r"zip(\1)", t)}
+    for what, change in everywhere.items():
+        yield what, {n: change(t) for n, t in reference.items()}
+        for n, text in reference.items():
+            yield f"{what} in {n}", {n: change(text)}
+    for n, text in reference.items():
+        parts = text.split(full)
+        for i in range(1, len(parts)):
+            for what, instead in (("cap", f"x = [v % {MOD} for v in x]"), ("modulo", f"x = x[:{KEEP}]")):
+                yield f"{what} {i} in {n}", {n: full.join(parts[:i]) + instead + full.join(parts[i:])}
+
+
+def test_enough_hidden_inputs_are_long(tight, loose):
+    for task in (tight, loose, make("tight", 0, 0)):
+        lengths = [len(xs) for xs in task.private["hidden"]]
+        assert sum(n >= 10 for n in lengths) >= 15 and {0, 1} <= set(lengths) and max(lengths) <= 12
+        assert sum(2 <= n <= 6 for n in lengths) >= 5
 
 
 def test_ladders_are_as_planned():
@@ -135,6 +194,9 @@ def test_a_bad_task_is_refused(tight):
     assert any(p.startswith("reference, final") for p in problems)
     unneeded = replace(tight, reference={**tight.reference, "target": "def target(xs):\n    return xs\n"})
     assert "the reference works without n01" in DOMAIN.validate(unneeded)
+    assert [WHOLE, "no cap"] in tight.private["harmless"]        # here it is the same function, and the task says so
+    unsaid = replace(tight, private={**tight.private, "harmless": []})
+    assert "a careless answer passes: no cap" in DOMAIN.validate(unsaid)
 
 
 # ---- what agents see -------------------------------------------------------------------------
@@ -170,8 +232,11 @@ def test_views_show_what_they_should_and_no_more(kind):
                 assert (written(out) in everything) == (view is given)
 
 
-def test_hidden_rules_are_not_grouped():
-    """How often two rules of one module stand next to each other: as often as chance would have it."""
+def test_rules_of_one_module_do_not_stand_together_in_the_hidden_text(monkeypatch):
+    """Only their order gives nothing away. Which rules form a step can still be read off: every module, and
+    nothing else, starts with a "multiply" or "add up" rule, and the invented words link the rest to it."""
+    monkeypatch.setattr(domain, "survivors", lambda *a: {})      # only the text matters here
+    monkeypatch.setattr(domain, "add_slips", lambda *a: [])
     together = pairs = 0
     for index in range(10):
         task = make("tight", 4, index)
@@ -230,6 +295,15 @@ def test_a_node_check_reads_only_its_own_piece(tight):
     assert DOMAIN.check(tight, n.name, {"n01": tight.reference["n01"]}, "visible", "given").why == "missing"
     later = {"n01": "from target import target\ndef n01(xs):\n    return target(xs)\n"}      # not an ancestor
     assert DOMAIN.check(tight, "n01", later, "visible", "given").why == "error"
+
+
+def test_steps_can_be_checked_by_name_only_when_they_are_given(tight):
+    for reveal in ("hidden", "interfaces"):
+        for goal in ("target", "n03"):
+            with pytest.raises(ValueError, match="by name"):
+                DOMAIN.check(tight, goal, tight.reference, "visible", reveal)
+    with pytest.raises(ValueError, match="nobody"):
+        DOMAIN.check(tight, "nobody", tight.reference, "visible", "given")
 
 
 def test_statuses_when_pieces_are_missing_or_broken(tight):
@@ -314,6 +388,47 @@ def test_helpers_may_take_other_arguments(tight):
     assert set(got.matched) == set(tight.reference)
 
 
+def wanting(task, results):
+    """The task, with other results wanted on the public inputs."""
+    return replace(task, private={**task.private, "public_outputs": {**task.private["public_outputs"],
+                                                                     "target": results}})
+
+
+@pytest.mark.parametrize("body", [
+    "return [0] + x", "x.append(1)\n    return [0, *x[:-1]]", "x[0] += 0\n    return [0, *x]",
+    "return (v for v in [0, *x])", "return map(int, [0, *x])"])
+def test_a_helper_gets_and_gives_what_python_would(tight, body):
+    """A list stays a list, and a result that can be read only once is made again for the next call."""
+    task = wanting(tight, [[0, *xs, 0, *xs] for xs in tight.private["public"]])
+    got = whole(task, {"helper": f"def helper(x):\n    {body}\n",
+                       **target("return (*helper(list(xs)), *helper(list(xs)))", "from helper import helper")})
+    assert got.ok, got.feedback
+
+
+def test_a_helper_may_change_the_list_it_is_given(tight):
+    files = {"tidy": "def tidy(x):\n    x.sort()\n",
+             "both": "def both(x):\n    return x\n",
+             "target": "from tidy import tidy\nfrom both import both\ndef target(xs):\n    x, y = [3, 1], [3, 1]\n"
+                       "    tidy(x)\n    tidy(y)\n    z = both(x)\n    z.append(5)\n"
+                       "    return (*x, *y, *both([1, 3]), *both((1, 3)))\n"}
+    got = whole(wanting(tight, [[1, 3, 5, 1, 3, 1, 3, 1, 3]] * 3), files)
+    assert got.ok, got.feedback
+
+
+def test_who_is_blamed_for_an_error(tight):
+    def blamed(helper, call, **more):
+        got = whole(tight, {"helper": f"def helper(x):\n    {helper}\n", **more,
+                            **target(f"return {call}", "from helper import helper")})
+        assert got.why == "error"
+        return {n for n, s in got.pieces.items() if s != "ok"}
+    assert blamed("return tuple(v + 1 for v in x)", "helper(xs)[99]") == {"target"}
+    assert blamed("return x[99]", "helper(xs)") == {"helper"}
+    assert blamed("return tuple(v + 1 for v in x)", "helper(None)") == {"helper", "target"}   # either may be wrong
+    assert blamed("return 1 // 0", "0 if caught(xs) else xs[99]",
+                  caught="from helper import helper\ndef caught(x):\n    try: helper(x)\n    except ZeroDivisionError: "
+                         "return ()\n") == {"target"}
+
+
 # ---- hostile answers -------------------------------------------------------------------------
 
 def test_code_that_ends_the_program_or_hangs(tight):
@@ -328,9 +443,22 @@ def test_code_that_ends_the_program_or_hangs(tight):
     stuck = {"mm": "import os\nos._exit(0)", **rest, **target("return mm(xs)", "from mm import mm")}
     got = whole(tight, stuck)
     assert got.why == "error" and "mm: stopped the program" in got.feedback and "target: not reached" in got.feedback
-    got = whole(tight, {**rest, **target("while 1: pass")})
-    assert got.why == "timeout" and got.pieces["target"] == "ok" and "did not finish" in got.feedback
-    assert got.seconds < 11
+    got = whole(tight, {**tight.reference, **rest, **target("while 1: pass")})
+    assert got.why == "timeout" and "did not finish" in got.feedback and got.seconds < 11
+    assert got.pieces == {**dict.fromkeys([*tight.reference, "zz"], "ok"), "target": "timeout"}
+
+
+def test_a_piece_that_stops_the_program_does_not_mark_the_others(tight):
+    stop, rest = "import os\nos._exit(0)\n", {n: t for n, t in tight.reference.items() if n != "target"}
+    right = dict.fromkeys(rest, "ok")
+    got = whole(tight, {**rest, "mm": stop, "nn": stop, "uses": "from nn import nn\ndef uses(xs):\n    return xs\n",
+                        **target("return mm(xs)", "from mm import mm")})
+    assert got.why == "error" and got.pieces == {**right, **dict.fromkeys(("mm", "nn", "uses", "target"), "error")}
+    assert "nn: stopped the program" in got.feedback
+    for level in ("visible", "final"):
+        got = whole(tight, {**rest, **target("import os; os._exit(0)")}, level)
+        assert got.why == "error" and got.pieces == {**right, "target": "error"}
+    assert got.matched == {n: n for n in rest}
 
 
 def test_a_piece_the_answer_does_not_use_cannot_spoil_it(tight):
@@ -357,7 +485,6 @@ def test_forged_lines_and_patched_modules_do_not_pass(tight):
 
 def test_nothing_in_the_box_tells_the_answer(tight):
     """The job holds no expected output of the piece that is checked."""
-    from orchbench.code import domain
     seen = []
     real = domain.run_box
 
@@ -378,7 +505,6 @@ def test_nothing_in_the_box_tells_the_answer(tight):
 
 def test_a_box_that_does_not_start_is_our_fault(tight, monkeypatch):
     from orchbench.box import BoxError
-    from orchbench.code import domain
     from orchbench.types import HarnessFault
 
     def broken(*a, **k):
