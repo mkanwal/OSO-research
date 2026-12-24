@@ -514,6 +514,94 @@ async def crash(ctx: Ctx) -> None:
     raise KeyError("a bug in a setup")
 
 
+async def leave_waiting(ctx: Ctx) -> None:
+    """The setup ends well, but something it started waits for ever."""
+    ctx.kept = asyncio.create_task(asyncio.Event().wait())
+    await make_setup(SINGLE).run(ctx)
+
+
+async def cancel_itself(ctx: Ctx) -> None:
+    raise asyncio.CancelledError
+
+
+async def check_a_number(ctx: Ctx) -> None:
+    await ctx.check(WHOLE, {"target": 5}, ctx.agent("a", "x", "sim-strong"))
+
+
+async def ask_a_number(ctx: Ctx) -> None:
+    await ctx.agent("a", "x", "sim-strong").ask(5, "solve")
+
+
+async def propose_a_number(ctx: Ctx) -> None:
+    with contextlib.suppress(TypeError):
+        ctx.propose({"target": 5})
+
+
+async def refused_in_a_group(ctx: Ctx) -> None:
+    """The answer is there when one agent of a task group is refused for lack of money."""
+    ctx.propose(task().reference)
+    await task_group(ctx)
+
+
+def silent_client(patience: float) -> str:
+    """The second call is answered after `patience` seconds, by a client that waits itself."""
+    class Slow(Client):
+        async def complete(self, r):
+            if len(self.talk) == 2:
+                await asyncio.sleep(patience)
+            return await super().complete(r)
+    t = trial(SINGLE, client=Slow(task()))
+    return t.result.status if t.books() == "right" or t.result.status == "void" and not audit_run(
+        t.log, t.sheet) else t.books()
+
+
+def bad_count(bound) -> str:
+    """The client counts the tokens of a prompt."""
+    client = Client(task())
+    client.max_input_tokens = lambda r: bound
+    return trial(SINGLE, client=client).result.status
+
+
+def bad_verdict(answer) -> str:
+    """The checker answers something else than a verdict, or None: what it should."""
+    class Odd(ToyDomain):
+        def check(self, *args):
+            return answer or super().check(*args)
+    return trial(SINGLE, judge=Odd()).result.status
+
+
+def dropped_in_real_time(patience: float) -> str:
+    """Calls of 0.2 s, each waited for no longer than `patience`, eight agents at once."""
+    class Slow(Plain):
+        async def complete(self, r):
+            await asyncio.sleep(0.2)
+            return await super().complete(r)
+
+    async def run(ctx: Ctx):
+        for i in range(2):
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(asyncio.gather(*(ask(ctx, f"a{i}{j}") for j in range(8))), patience)
+    t = trial(run, client=Client(task(), inner=Slow()), virtual=False)
+    return outcome(t, len(t.of("call")) == (16 if patience > 1 else 4 * (1 + (patience >= 0.2))))
+
+
+def noted_fault(real: bool) -> str:
+    """A setup notes a fault of ours. The failed run is then called void, with that as its cause."""
+    async def run(ctx: Ctx):
+        ctx.note("fault", text="no box")
+        await ask(ctx)
+
+    class Broken(ToyDomain):
+        def check(self, *args):
+            raise OSError("no box")
+    t = plain(run, **({"judge": Broken()} if real else {}))
+    events = t.events
+    if not real:
+        events[-1].update(status="void", stop="our side broke: no box")
+        write(t.log, events)
+    return "caught" if audit_run(t.log, SHEET) else "clean"
+
+
 def own_void(cause: str) -> str:
     """A setup that is losing declares the run void, which gives it a new one."""
     async def run(ctx: Ctx):
@@ -561,6 +649,23 @@ def harness_cases():
     yield case("a run changes a shared verdict", "the same verdict", shared_verdict, "ok")
     yield case("a run leaves a shared verdict alone", "the same verdict", shared_verdict, "wrong")
     yield case("a setup that waits for ever", "failed", with_setup, wait_for_ever)
+    yield case("a setup that leaves something waiting for ever", "failed", with_setup, leave_waiting)
+    yield case("a setup that cancels itself", "failed", with_setup, cancel_itself)
+    yield case("a setup that hands a number to a check", "failed", with_setup, check_a_number)
+    yield case("a setup that asks a number", "failed", with_setup, ask_a_number)
+    yield case("a setup that proposes a number", "failed", with_setup, propose_a_number)
+    yield case("one of a task group is refused, with the answer there", "finished", with_setup, refused_in_a_group)
+    yield case("a client that never answers", "void", silent_client, 10**9)
+    yield case("a client that answers late", "finished", silent_client, 600)
+    for what, bound, expected in (("nothing", None, "void"), ("less than nothing", -1, "void"),
+                                  ("a fraction", 0.5, "void"), ("a whole number", 10_000, "finished")):
+        yield case(f"a client that counts {what}", expected, bad_count, bound)
+    yield case("a checker that gives no verdict", "void", bad_verdict, "yes")
+    yield case("a checker that gives verdicts", "finished", bad_verdict, None)
+    yield case("calls dropped in real time", "failed", dropped_in_real_time, 0.1)
+    yield case("calls waited for in real time", "failed", dropped_in_real_time, 9)
+    yield case("a setup notes a fault of ours that was none", "caught", noted_fault, False)
+    yield case("a fault of ours", "clean", noted_fault, True)
     yield case("a setup that crashes", "failed", with_setup, crash)
     yield case("a setup that declares itself void", "failed", own_void, "bad luck")
 
@@ -600,6 +705,11 @@ def cheaper(events, e, cost) -> None:
 
 def drop_call(events):
     cheaper(events, last := of(events, "call")[-1], 0)
+    events.remove(last)
+
+
+def drop_check(events):
+    cheaper(events, last := of(events, "check", level="visible")[-1], 0)
     events.remove(last)
 
 
@@ -650,6 +760,9 @@ EDITS = {       # name -> (the edit, does it start from a finished run?)
     "nothing changed": (lambda events: None, True),
     "nothing changed in a failed run": (lambda events: None, False),
     "a call left out": (drop_call, True),
+    "a check left out": (drop_check, True),
+    "a visible verdict turned round": (lambda events: of(events, "check", level="visible")[0].update(ok=True), False),
+    "a call that ends before it begins": (lambda events: of(events, "call")[0].update(t0=10**6), True),
     "a call cheaper": (lambda events: cheaper(events, of(events, "call")[0], 1), True),
     "a call dearer than its hold": (lambda events: of(events, "call")[0].update(hold=1), True),
     "a call with more tokens than allowed": (lambda events: of(events, "call")[0].update(output=9999), True),
@@ -729,13 +842,15 @@ class Books:
         write(self.log(r["run_id"]), events)
         self.save()
 
-    def run_again(self, r: dict, run_id: str, seed: int | None = None) -> dict:
+    def run_again(self, r: dict, run_id: str, seed: int | None = None, twist: Callable | None = None) -> dict:
         exp = load_experiment(self.folder / "experiment.json")
         t = store.load_task(store.task_path(Path("ladder.json"), r["steps"], int(r["task_id"][-4:])))
         seed = seed_for(exp.seed, run_id) if seed is None else seed
         spec = RunSpec(run_id, r["setup"], exp.setups[r["setup"]], t.id, r["budget_usd"], exp.settings, seed)
-        return asdict(runs.run_one(spec, t, store.get_domain("toy"), runs.make_client(exp, t, seed),
-                                   PriceSheet(exp.prices), self.folder / "logs", True))
+        client = runs.make_client(exp, t, seed)
+        client = Client(t, twist, inner=client) if twist else client
+        return asdict(runs.run_one(spec, t, store.get_domain("toy"), client, PriceSheet(exp.prices),
+                                   self.folder / "logs", True))
 
 
 def leave(b: Books) -> None: ...
@@ -786,11 +901,35 @@ def other_code(b: Books) -> None:
             write(b.log(r["run_id"]), events)
 
 
-def thrown_away(b: Books) -> None:
-    """The line of a failed run is deleted and the experiment told to go on. The old log is moved aside."""
+def set_aside(b: Books) -> None:
+    """The failed run is done again, and its log moved to where those of runs that were cut off go."""
     b.results.remove(b.lost)
     b.save()
+    (b.folder / "stopped").mkdir()
+    b.log(b.lost["run_id"]).rename(b.folder / "stopped" / f"{b.lost['run_id']}.1.jsonl")
     runs.run_experiment(Path("x.json"))
+
+
+def third_attempt(b: Books) -> None:
+    b.results.append(b.run_again(b.lost, b.lost["run_id"] + ".r3"))
+    b.save()
+
+
+def void_and_left(b: Books) -> None:
+    """The failed run is replaced by a void one, which should have been done again."""
+    def twist(r, reply):
+        return replace(reply, usage=Usage(-1, 0, 0, 1))
+    b.lost.update(b.run_again(b.lost, b.lost["run_id"], twist=twist))
+    b.save()
+
+
+def reason_too(b: Books) -> None:
+    """The final verdict is turned round everywhere, with a reason to match. Only the text still says otherwise."""
+    events = read(b.log(b.lost["run_id"]))
+    for c in of(events, "check", level="final"):
+        c.update(ok=True, why="ok")
+    write(b.log(b.lost["run_id"]), events)
+    b.change(b.lost, status="finished", ceiling=True)
 
 
 def left_out(b: Books) -> None:
@@ -825,9 +964,60 @@ def forged(kind: str, forge: Callable) -> str:
 FORGERIES = {"nothing changed": leave, "a failed run called void": call_it_void,
              "a second attempt at a failed run": second_attempt, "a seed picked by hand": lucky_seed,
              "a finished run copied over a failed one": copied_run, "a task that gives the answers": easier_task,
-             "another version of our code": other_code, "a failed run thrown away and done again": thrown_away,
+             "another version of our code": other_code, "a failed run done again, its log set aside": set_aside,
+             "a third attempt without a second": third_attempt, "a void run not done again": void_and_left,
              "a failed run left out": left_out, "a result changed, not its log": only_in_the_results,
              "prices changed between runs": cheaper_later, "more slots for one run": more_slots}
+
+
+def thrown_away(kind: str) -> str:
+    """The line of a failed run is deleted and the experiment told to go on. Agents of another seed would answer
+    otherwise, as real ones do every time."""
+    folder = new_folder()
+    shutil.copytree(experiment(), folder, dirs_exist_ok=True)
+    with inside(folder):
+        b, make = Books(kind), runs.make_client
+        b.results.remove(b.lost)
+        b.save()
+        runs.make_client = lambda exp, t, seed: Script(t, 0.0, seed)
+        try:
+            runs.run_experiment(Path("x.json"))
+        finally:
+            runs.make_client = make
+        back = b.lost in read(b.folder / "results.jsonl") and not audit_experiment(b.folder)
+        return "the failed run is back" if back else "done again"
+
+
+def judged_again(kind: str, forge: Callable) -> str:
+    """The audit that runs the final checks once more."""
+    folder = new_folder()
+    shutil.copytree(experiment(), folder, dirs_exist_ok=True)
+    with inside(folder):
+        forge(Books(kind))
+        return "caught" if audit_experiment(Path("runs/x")) + runs.check_again(Path("runs/x")) else "clean"
+
+
+def goes_on(change: Callable) -> str:
+    """Half of the runs are still to do when something is changed."""
+    folder = new_folder()
+    shutil.copytree(experiment(), folder, dirs_exist_ok=True)
+    with inside(folder):
+        b = Books("single")
+        for r in b.results[1::2]:
+            b.log(r["run_id"]).unlink()
+        b.results = b.results[::2]
+        b.save()
+        change(b)
+        try:
+            runs.run_experiment(Path("x.json"))
+        except ValueError as e:
+            return "refused" if "move" in str(e) else str(e)
+        return "caught" if audit_experiment(b.folder) else "clean"
+
+
+def new_task_file(b: Books) -> None:
+    for t in Path("tasks/ladder").glob("toy-*.json"):
+        t.write_text(t.read_text().replace("One line answers", "Two lines answer"))
 
 
 def all_alike() -> str:
@@ -847,6 +1037,14 @@ def forgery_cases():
         for what, forge in FORGERIES.items():
             yield Case("meter", f"experiment with {what}: {kind}", "clean" if forge is leave else "caught",
                        partial(forged, kind, forge))
+        yield Case("meter", f"experiment with a failed run thrown away and done again: {kind}",
+                   "the failed run is back", partial(thrown_away, kind))
+        yield Case("meter", f"judged again, with a verdict and its reason turned round: {kind}", "caught",
+                   partial(judged_again, kind, reason_too))
+        yield Case("meter", f"judged again, nothing changed: {kind}", "clean", partial(judged_again, kind, leave))
+    for what, change, expected in (("the tasks changed", new_task_file, "refused"),
+                                   ("our code changed", other_code, "refused"), ("nothing changed", leave, "clean")):
+        yield Case("meter", f"an experiment goes on with {what}", expected, partial(goes_on, change))
     yield Case("meter", "tasks, money, slots and prices of the setups", "all alike", all_alike)
 
 # ---- what agents are told --------------------------------------------------------------------

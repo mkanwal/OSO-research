@@ -38,6 +38,10 @@ def task_text(task: Task) -> str:
     return json.dumps(asdict(task), indent=1)
 
 
+def sha_of(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
 def save_task(task: Task, folder: Path) -> Path:
     path = Path(folder) / f"{task.id}.json"
     write_bytes(path, task_text(task).encode())
@@ -77,7 +81,7 @@ def make_task(ladder: Path, steps: int, index: int) -> dict:
         problems = domain.validate(task)
         if not problems:
             path = save_task(task, task_path(ladder, steps, index).parent)
-            return {"id": path.stem, "seed": seed, "generator": generator_sha(rungs.domain),
+            return {"id": path.stem, "sha": sha_of(path), "seed": seed, "generator": generator_sha(rungs.domain),
                     "shapes": task.private.get("shapes", {}), "rejected": rejected}
         rejected.append({"seed": seed, "why": problems})
     raise RuntimeError(f"{ladder}: no valid task with {steps} steps after {ATTEMPTS} seeds; last: {rejected[-1]}")
@@ -96,9 +100,12 @@ def make_tasks(ladder: Path, wanted: list[tuple[int, int]], run=map) -> None:
     if any(t["generator"] != generator_sha(rungs.domain) for t in made["tasks"]):
         raise ValueError(f"{folder} was made by older code; move it away first")
     made["ladder"]["rungs"] = list({**old, **{k["nodes"]: k for k in plan["rungs"]}}.values())
-    have = {t["id"] for t in made["tasks"]}
-    missing = [(s, i) for s, i in wanted
-               if (p := task_path(ladder, s, i)).stem not in have or not p.exists()]
+    have = {t["id"]: t.get("sha") for t in made["tasks"]}
+    paths = {(s, i): task_path(ladder, s, i) for s, i in wanted}
+    missing = [w for w, p in paths.items() if p.stem not in have or not p.exists()]
+    for p in (p for w, p in paths.items() if w not in missing):
+        if sha_of(p) != have[p.stem]:
+            raise ValueError(f"{p} is not as it was made; move it away first")
     for line in run(make_task, [ladder] * len(missing), *zip(*missing)) if missing else []:
         made["tasks"] = [t for t in made["tasks"] if t["id"] != line["id"]] + [line]
         write_bytes(record, json.dumps(made, indent=1).encode())

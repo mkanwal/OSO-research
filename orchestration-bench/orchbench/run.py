@@ -4,7 +4,7 @@ import hashlib
 import json
 import traceback
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, fields, replace
 from functools import lru_cache
 from multiprocessing import get_context
 from pathlib import Path
@@ -14,15 +14,17 @@ from orchbench import store
 from orchbench.box import SLOTS
 from orchbench.clock import run_real, run_virtual
 from orchbench.config import Experiment, Ladder, load_experiment, load_ladder, seed_for
-from orchbench.ctx import Ctx, Meter, RunawaySetup, Stopped, passes
+from orchbench.ctx import Ctx, Meter, Stopped, passes
 from orchbench.graph import measures
 from orchbench.money import Account, PriceSheet, dollars
 from orchbench.setups import make_setup
-from orchbench.types import (WHOLE, Check, Domain, Files, HarnessFault, ModelClient, RunResult, RunSpec, Task)
+from orchbench.types import (WHOLE, Check, Domain, Files, HarnessFault, ModelClient, RunResult, RunSpec, Task,
+                             Usage)
 
 RUNS = Path("runs")
 SIMULATED = ("sim", "script")            # clients that run on the jumping clock
 VOIDS = 3                                # a run that is void this often stays empty
+GRACE_S = 3600.0                         # past the time limit no work starts; what goes on this much longer never ends
 
 # ---- one run ---------------------------------------------------------------------------------
 
@@ -95,25 +97,17 @@ async def _run(spec: RunSpec, task: Task, domain: Domain, client: ModelClient, p
                virtual: bool) -> RunResult:
     reveal, names = spec.settings.reveal, [n.name for n in task.nodes]
     task_sha = hashlib.sha256(store.task_text(task).encode()).hexdigest()
-    # agents see an id that says nothing: ours tells the number of steps and the kind of ladder
-    view = replace(domain.view(task, reveal), task_id=hashlib.sha256(task.id.encode()).hexdigest()[:8])
+    # agents see an id that says nothing: ours tells the number of steps and the kind of ladder, and so would its
+    # hash to one who tries all names
+    view = replace(domain.view(task, reveal), task_id=task_sha[:8])
     m = Meter(spec, view, client, prices, log, _judge(domain, task, task_sha, reveal, virtual), domain.check_limit_s)
     m.write("start", spec=asdict(spec), price_sha=prices.sha256, code_sha=code_sha(), task_sha=task_sha,
+            check_limit_s=domain.check_limit_s,
             graph=measures(tuple(tuple(names.index(d) for d in n.deps) for n in task.nodes)))
     root = Ctx(m, "root", Account(dollars(spec.budget_usd)))
-    broke = False
-    try:
-        await make_setup(spec.setup_args).run(root)
-    except Stopped:
-        pass
-    except HarnessFault as e:
-        m.fail(str(e))
-    except (Exception, RunawaySetup):
-        broke = True
-        m.write("note", kind="setup_error", data={"text": traceback.format_exc()})
-    root.closed = True                                 # work the setup started and forgot: no new calls, and wait
-    if left := asyncio.all_tasks() - {asyncio.current_task()}:
-        await asyncio.wait(left)
+    broke = await _play(m, root)
+    if broke:
+        m.write("note", kind="setup_error", data={"text": broke})
     wall_s = m.now()
 
     final, ceiling = Check(False, "not checked"), False
@@ -133,8 +127,43 @@ async def _run(spec: RunSpec, task: Task, domain: Domain, client: ModelClient, p
         status="void" if m.fault else "finished" if final.ok and not broke else "failed", stop=stop,
         ceiling=ceiling, spent=root.account.spent, unspent_refused=m.unspent, usage=m.usage, wall_s=wall_s,
         steps_standing=len(set(final.matched.values())))
-    m.write("end", **asdict(result))
+    m.write("end", **asdict(result), calls=m.calls, checks=m.checks)
     return result
+
+
+async def _play(m: Meter, root: Ctx) -> str:
+    """Runs the setup until it, and all it started, has ended. Returns what broke in it, or ""."""
+    async def play():
+        await make_setup(m.spec.setup_args).run(root)
+
+    me, setup, broke = asyncio.current_task(), asyncio.create_task(play()), ""
+    await asyncio.wait({setup}, timeout=m.settings.wall_limit_s + GRACE_S)
+    root.closed = True                                 # work the setup started and forgot: no new calls, and wait
+    if setup.done():
+        try:
+            setup.result()
+        except BaseException as e:                     # RunawaySetup, CancelledError and groups of errors as well
+            if not (m.fault or _only_stopped(e)):      # a HarnessFault of the setup's own making is an error like any
+                broke = traceback.format_exc()
+        try:
+            async with asyncio.timeout(GRACE_S):
+                while left := asyncio.all_tasks() - {me}:
+                    await asyncio.wait(left)
+        except TimeoutError:
+            pass
+    if left := asyncio.all_tasks() - {me}:
+        broke = broke or "the setup, or work that it started, did not end"
+        if left & m.flights:
+            m.broke(TimeoutError("a call or check did not end"))
+        for t in left:
+            t.cancel()
+        await asyncio.wait(left, timeout=1.0)
+    return broke
+
+
+def _only_stopped(e: BaseException) -> bool:
+    """A refusal, or a group of nothing else, as asyncio.TaskGroup raises it."""
+    return isinstance(e, Stopped) or isinstance(e, BaseExceptionGroup) and all(map(_only_stopped, e.exceptions))
 
 
 async def _final(m: Meter, root: Ctx) -> tuple[Check, bool]:
@@ -198,26 +227,67 @@ def run_id_of(cell: Cell, steps: int, index: int) -> str:
     return f"{cell.setup}__{cell.budget}__{store.task_path(cell.ladder, steps, index).stem}"
 
 
+def logged(log: Path) -> RunResult | None:
+    """The result at the end of a log, if the run went that far."""
+    try:
+        end = json.loads(log.read_text().splitlines()[-1])
+        if end["e"] == "end":
+            return RunResult(**{f.name: end[f.name] for f in fields(RunResult)} | {"usage": Usage(**end["usage"])})
+    except (OSError, ValueError, LookupError, TypeError):
+        pass
+    return None
+
+
 def run_sound(path: Path, cell: Cell, steps: int, index: int) -> list[RunResult]:
-    """One run of an experiment, done again under a new id while it is void. All attempts are returned. Logs of
-    earlier attempts, cut off before their result was written, go to the folder `stopped`: they may have cost money."""
+    """One run of an experiment, done again under a new id while it is void. All attempts are returned. An attempt
+    whose log is complete is never repeated. Logs of attempts that were cut off go to the folder `stopped`: they may
+    have cost money."""
     exp = load_experiment(path)
     task = store.load_task(store.task_path(cell.ladder, steps, index))
     first, out = run_id_of(cell, steps, index), []
     ids = [first, *(f"{first}.r{n}" for n in range(2, VOIDS + 1))]
-    for old in (path.parent / "logs" / f"{run_id}.jsonl" for run_id in ids):
-        if old.exists():
-            aside = path.parent / "stopped" / f"{old.stem}.{old.stat().st_mtime_ns}.jsonl"
-            aside.parent.mkdir(exist_ok=True)
-            old.replace(aside)
     for run_id in ids:
-        seed = seed_for(exp.seed, run_id)
-        spec = RunSpec(run_id, cell.setup, exp.setups[cell.setup], task.id, cell.budget, exp.settings, seed)
-        out.append(run_one(spec, task, store.get_domain(task.domain), make_client(exp, task, seed),
-                           PriceSheet(exp.prices), path.parent / "logs", exp.client["kind"] in SIMULATED))
-        if out[-1].status != "void":
-            break
+        log, over = path.parent / "logs" / f"{run_id}.jsonl", bool(out) and out[-1].status != "void"
+        if not over and (old := logged(log)):
+            out.append(old)
+            continue
+        if log.exists():
+            aside = path.parent / "stopped" / f"{log.stem}.{log.stat().st_mtime_ns}.jsonl"
+            aside.parent.mkdir(exist_ok=True)
+            log.replace(aside)
+        if not over:
+            seed = seed_for(exp.seed, run_id)
+            spec = RunSpec(run_id, cell.setup, exp.setups[cell.setup], task.id, cell.budget, exp.settings, seed)
+            out.append(run_one(spec, task, store.get_domain(task.domain), make_client(exp, task, seed),
+                               PriceSheet(exp.prices), log.parent, exp.client["kind"] in SIMULATED))
     return out
+
+
+def versions(folder: Path) -> set[str]:
+    """The versions of our code that the runs in this folder were made with."""
+    found = set()
+    for log in (folder / "logs").glob("*.jsonl"):
+        if logged(log):
+            with open(log) as f:
+                found.add(json.loads(f.readline()).get("code_sha"))
+    return found
+
+
+def check_again(folder: Path) -> list[str]:
+    """Runs every final check in the logs once more, on the stored texts. Returns what came out differently."""
+    folder, bad = Path(folder), []
+    exp = load_experiment(folder / "experiment.json")
+    ladders = {(rungs.domain, rungs.kind): Path(p) for p in exp.ladders for rungs in [load_ladder(p)]}
+    for r in map(json.loads, (folder / "results.jsonl").read_text().splitlines()):
+        task = store.load_task(store.TASKS / ladders[r["domain"], r["kind"]].stem / f"{r['task_id']}.json")
+        for e in map(json.loads, (folder / "logs" / f"{r['run_id']}.jsonl").read_text().splitlines()):
+            if e["e"] == "check" and e["level"] == "final" and not e["why"].startswith("fault"):
+                files = {n: (folder / "texts" / sha).read_bytes().decode(errors="surrogatepass")
+                         for n, (sha, _) in e["pieces"].items()}
+                c = store.get_domain(r["domain"]).check(task, WHOLE, files, "final", exp.settings.reveal)
+                if [c.ok, c.why, c.matched] != [e["ok"], e["why"], e["matched"]]:
+                    bad.append(f"{r['run_id']}: the final check of {e['by']} said {e['why']}, and now says {c.why}")
+    return bad
 
 
 def finished(results: Path) -> dict[str, str]:
@@ -253,6 +323,7 @@ def run_experiment(path: Path, jobs: int = 1, choose=None) -> Path:
         raise ValueError(f"{folder} holds another experiment of this name; rename this one or move that away")
     store.write_bytes(copy, path.read_bytes())
     done = finished(folder / "results.jsonl")
+    mixed = versions(folder) - {code_sha()}
 
     plans = {Cell(setup, Path(p), budget): wanted(exp, load_ladder(p), choose)
              for budget in exp.budgets_usd for p in exp.ladders for setup in exp.setups}
@@ -263,6 +334,9 @@ def run_experiment(path: Path, jobs: int = 1, choose=None) -> Path:
         while batches:
             todo = [(cell, s, i) for cell, batch in batches.items() for s, i in batch
                     if run_id_of(cell, s, i) not in done]
+            if todo and mixed:
+                raise ValueError(f"{folder} was begun with another version of our code; go on with that one, or move "
+                                 f"the folder away and start again")
             for ladder in map(Path, exp.ladders):
                 store.make_tasks(ladder, list(dict.fromkeys((s, i) for c, s, i in todo if c.ladder == ladder)), each)
             if todo:

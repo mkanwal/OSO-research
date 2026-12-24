@@ -109,9 +109,10 @@ def test_a_provider_error_is_tried_again_and_each_attempt_is_billed(plug, tmp_pa
     async def body(ctx):
         agent = ctx.agent("a", "x", "sim-strong")
         assert (await agent.ask("hi", "solve")).text == "fine" and len(agent.messages) == 2
-    say = Client(lambda r, n: Reply("fine", Usage(0, 0, 0, 0), 1.0) if n == 2 else Reply("", usage, 1.0, "error"))
+    say = Client(lambda r, n: Reply("fine", Usage(0, 100, 0, 5), 1.0) if n == 2 else Reply("", usage, 1.0, "error"))
     r, log = plug(body, client=say, folder=tmp_path)
-    assert r.stop == "gave_up" and [c["call"] for c in of(log, "call")] == [1, 2, 3] and r.spent == 2 * dollars(cost)
+    assert r.stop == "gave_up" and [c["call"] for c in of(log, "call")] == [1, 2, 3]
+    assert r.spent == 2 * dollars(cost) + dollars("0.0006")
 
 
 @pytest.mark.parametrize("say", [lambda r, n: Reply("overloaded", None, 1.0, "error"), lambda r, n: {}["overloaded"]])

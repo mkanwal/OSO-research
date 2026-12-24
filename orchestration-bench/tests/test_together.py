@@ -45,6 +45,7 @@ def test_run_audit_and_score_with_every_setup(bench, capsys, domain, reveal):
     assert len(results) == 2 * len(SMOKE["setups"]) and not [r for r in results if r["status"] == "void"]
     assert {r["setup"] for r in results if r["status"] == "finished"} == set(SMOKE["setups"])
     assert main(["audit", "runs/together"]) == 0 and "audit clean" in capsys.readouterr().out
+    assert main(["audit", "runs/together", "--again"]) == 0
     assert main(["score", "runs/together"]) == 0
     report = Path("runs/together/report.md").read_text()
     assert all(name in report for name in SMOKE["setups"]) and f"{domain}-tight" in report.replace(" ", "-").lower()

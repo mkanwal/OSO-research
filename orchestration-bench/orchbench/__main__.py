@@ -17,6 +17,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--jobs", type=int, default=1)
     c = commands.add_parser("audit", help="check the logs of an experiment")
     c.add_argument("folder", type=Path)
+    c.add_argument("--again", action="store_true", help="also run every final check once more; slow for Lean")
     c = commands.add_parser("score", help="audit, score and write the report")
     c.add_argument("folder", type=Path)
     c = commands.add_parser("attack", help="attack our own checkers")
@@ -36,6 +37,9 @@ def main(argv: list[str] | None = None) -> int:
     elif a.command == "audit":
         from orchbench.audit import audit_experiment
         problems = audit_experiment(a.folder)
+        if a.again:
+            from orchbench.run import check_again
+            problems += check_again(a.folder)
         print("\n".join(problems) or "audit clean")
         print_voids(a.folder)
         return 1 if problems else 0
@@ -73,6 +77,8 @@ def print_voids(folder: Path) -> None:
     for (setup, steps, why), n in Counter((r["setup"], r["steps"], r["stop"]) for r in results(folder)
                                           if r["status"] == "void").items():
         print(f"void: {n} of {setup} at {steps} steps: {why}")
+    if cut := len(list((folder / "stopped").glob("*"))):
+        print(f"stopped: {cut} runs were cut off and done again")
 
 
 if __name__ == "__main__":
