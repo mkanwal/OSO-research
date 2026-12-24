@@ -190,7 +190,7 @@ def test_a_folder_with_a_void_run_can_be_scored(lab, monkeypatch):
 def test_run_works_without_packages_4_to_6(lab):
     path = lab()
     code = ("import sys; sys.modules.update(dict.fromkeys(['orchbench.score', 'orchbench.report', 'orchbench.sim', "
-            "'orchbench.practice', 'orchbench.attack.run', 'numpy'])); from orchbench.__main__ import main; "
+            "'orchbench.practice', 'orchbench.attack.table', 'numpy'])); from orchbench.__main__ import main; "
             f"sys.exit(main(['run', {str(path)!r}, '--jobs', '2']) or main(['audit', 'runs/lab']))")
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True,
                           env={**os.environ, "PYTHONPATH": str(HERE)})
