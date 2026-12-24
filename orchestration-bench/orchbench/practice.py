@@ -34,6 +34,11 @@ COLUMNS = ("finished", "ceiling", "spent", "wall_s", "fresh_in", "cache_write", 
 BUILD = Path("build/practice")
 
 
+def falling(per_rung: float) -> Callable[[float], float]:
+    """An even curve that crosses 50% at 11 steps, the middle of the ladder."""
+    return lambda steps: 1 / (1 + math.exp(per_rung * rungs_between(steps, 11)))
+
+
 @dataclass(frozen=True)
 class Size:
     out: Path
@@ -45,15 +50,23 @@ class Size:
     worlds: int                # how many of the worlds
     repeats: tuple[int, ...]   # study E, runs per rung
     cost_repeats: tuple[int, ...]
+    slopes: tuple[str, ...]    # of SLOPES
+    gaps: tuple[float, ...]    # in rungs
     real: tuple[tuple[str, bool, int], ...]      # study A: configs/practice-<name>.json, steps given?, longest task
     real_runs: int             # per setup, budget and rung
 
 
+SLOPES = {"0.95^steps (shallow, the headline)": lambda steps: 0.95**steps,
+          **{f"log-odds fall {s} per rung": falling(s) for s in (1, 2, 4)}}
 FULL = Size(Path("results/practice-2026-12-24"), 4, 2000, RUNGS, 4000, 1000, 99, (5, 10, 20, 40, 100),
-            (5, 10, 20, 40, 80), (("toy", False, 40), ("code", False, 9), ("code", True, 9), ("lean", False, 9),
-                                  ("lean", True, 9)), 5)
+            (5, 10, 20, 40, 80), tuple(SLOPES), (0.5, 1, 2),
+            (("toy", False, 40), ("code", False, 9), ("code", True, 9), ("lean", False, 9),
+             ("lean", True, 9)), 5)
 QUICK = Size(Path("runs/practice-quick"), 4, 100, (4, 13, 40), 100, 25, 1, (5, 20), (5, 20),
+             (*SLOPES,)[::2], (1, 2),
              (("toy", False, 9), ("code", False, 4), ("code", True, 4), ("lean", False, 3)), 1)
+
+QUICK_BIAS = 0.3               # rungs added to the bias marks in the quick form
 
 
 def say(text: str) -> None:
@@ -93,9 +106,9 @@ def loose(steps: int) -> Knobs:
 
 
 def saved(name: str, files: str, inputs, work: Callable):
-    """The result of `work`, kept by its inputs and the code in `files`, so a stopped practice run goes on where
-    it was. After a change to practice.py itself, delete build/practice."""
-    code = b"".join((Path(__file__).parent / f"{f}.py").read_bytes() for f in files.split())
+    """The result of `work`, kept by its inputs and the code in `files` and here, so a stopped practice run goes
+    on where it was."""
+    code = b"".join((Path(__file__).parent / f"{f}.py").read_bytes() for f in ["practice", *files.split()])
     path = BUILD / "saved" / f"{name}-{hashlib.sha256(code + pickle.dumps(inputs)).hexdigest()[:16]}"
     if not path.exists():
         store.write_bytes(path, pickle.dumps(work()))
@@ -104,8 +117,9 @@ def saved(name: str, files: str, inputs, work: Callable):
 
 def play(cell: Cell) -> np.ndarray:
     """One row of COLUMNS per run."""
-    return saved(f"{cell.label}-{cell.steps:03d}", "clock ctx graph money prompts run setups sim toy types", cell,
-                 lambda: play_all(cell))
+    return saved(f"{cell.label}-{cell.steps:03d}",
+                 "clock config ctx graph money prompts run setups sim store toy types",
+                 (cell, PriceSheet(cell.prices).sha256), lambda: play_all(cell))
 
 
 def play_all(cell: Cell) -> np.ndarray:
@@ -165,9 +179,23 @@ def should_pass(task: Task, goal: str, files: Files, final: bool) -> bool | None
     return True if len(bad) < 2 else None
 
 
-def compare_with_sent(folder: Path) -> tuple[int, list[str]]:
-    """Every verdict in the logs against what the simulator meant to send."""
-    exp, checked, wrong = json.loads((folder / "experiment.json").read_text()), 0, []
+def should_say(task: Task, goal: str, files: Files, piece: str, final: bool) -> bool | None:
+    """Must a check call this piece `ok`? A right one yes, if all it builds on is right too. A wrong one no,
+    unless it slips through. None: not known."""
+    above: dict[str, set[str]] = {}
+    for n in task.nodes:
+        above[n.name] = set(n.deps).union(*(above[d] for d in n.deps))
+    slips = not final and any((b.node, b.text) == (piece, files[piece]) for b in task.broken if b.passes_visible)
+    if files[piece] != task.reference[piece] and not slips:
+        return None if task.domain == "code" and goal == WHOLE else False      # hidden code never says which
+    rests_on = above[piece] if goal == WHOLE else ()                           # taken for granted for one step
+    return True if all(files.get(n) == task.reference[n] for n in rests_on) else None
+
+
+def compare_with_sent(folder: Path) -> tuple[int, int, list[str]]:
+    """Every verdict in the logs, and every status given to a piece, against what the simulator meant to send.
+    Returns how many of each were compared, and what differs."""
+    exp, checked, wrong = json.loads((folder / "experiment.json").read_text()), [0, 0], []
     text = cache(lambda sha: (folder / "texts" / sha).read_text())
     load = cache(lambda task_id: next(store.load_task(p) for ladder in exp["ladders"]
                                       if (p := Path("tasks", Path(ladder).stem, f"{task_id}.json")).exists()))
@@ -175,19 +203,23 @@ def compare_with_sent(folder: Path) -> tuple[int, list[str]]:
         r = json.loads(line)
         if r["status"] == "void":
             continue
-        task, answer, seen = load(r["task_id"]), {}, []
+        task, answer, seen, given = load(r["task_id"]), {}, [], []
         for e in map(json.loads, (folder / "logs" / f"{r['run_id']}.jsonl").read_text().splitlines()):
             if e["e"] == "propose" and e["ctx"] == "root":
                 answer = {n: text(sha) for n, sha in e["pieces"].items()}
             elif e["e"] == "check":
                 files = {n: text(sha) for n, (sha, _) in e["pieces"].items()}
-                seen.append((e["goal"], should_pass(task, e["goal"], files, e["level"] == "final"), e["ok"]))
+                final = e["level"] == "final"
+                seen.append((e["goal"], should_pass(task, e["goal"], files, final), e["ok"]))
+                given += [(f"{e['goal']}, status of {n}", should_say(task, e["goal"], files, n, final), s == "ok")
+                          for n, (_, s) in e["pieces"].items()]
         seen.append(("the run", should_pass(task, WHOLE, answer, True), r["status"] == "finished"))
-        for goal, expected, got in seen:
-            checked += expected is not None
-            if expected not in (None, got):
-                wrong.append(f"{r['run_id']}, {goal}: expected {expected}, got {got}")
-    return checked, wrong
+        for kind, found in enumerate((seen, given)):
+            for what, expected, got in found:
+                checked[kind] += expected is not None
+                if expected not in (None, got):
+                    wrong.append(f"{r['run_id']}, {what}: expected {expected}, got {got}")
+    return *checked, wrong
 
 
 def study_a(size: Size) -> dict:
@@ -197,16 +229,18 @@ def study_a(size: Size) -> dict:
         problems = audit.audit_experiment(folder)
         report.write(folder, score.score_experiment(folder))
         rows = [json.loads(line) for line in (folder / "results.jsonl").read_text().splitlines()]
-        checked, wrong = compare_with_sent(folder)
+        verdicts, statuses, wrong = compare_with_sent(folder)
         voids = sum(r["status"] == "void" for r in rows)
         cells = Counter((r["setup"], r["kind"], r["budget_usd"], r["steps"]) for r in rows)
         wins = Counter({c: 0 for c in cells})
         wins.update((r["setup"], r["kind"], r["budget_usd"], r["steps"]) for r in rows if r["status"] == "finished")
-        out[folder.name] = {"runs": len(rows), "voids": voids, "audit": problems, "verdicts": checked, "wrong": wrong,
+        out[folder.name] = {"runs": len(rows), "voids": voids, "audit": problems, "verdicts": verdicts,
+                            "statuses": statuses, "wrong": wrong,
                             "finished": [[*c, wins[c], n] for c, n in sorted(cells.items())]}
-        marks.append(mark("A", f"{folder.name}: audit clean, no voids, verdicts as sent",
-                          f"{len(rows)} runs, {len(problems)} problems, {voids} voids, {len(wrong)} of {checked} "
-                          "verdicts wrong", not problems and not voids and not wrong and checked > 0))
+        marks.append(mark("A", f"{folder.name}: audit clean, no voids, verdicts and piece statuses as sent",
+                          f"{len(rows)} runs, {len(problems)} problems, {voids} voids, {len(wrong)} wrong among "
+                          f"{verdicts} verdicts and {statuses} statuses",
+                          not problems and not voids and not wrong and verdicts > 0 and statuses > 0))
     return {"experiments": out, "marks": marks}
 
 # ---- B: against exact formulas ---------------------------------------------------------------
@@ -357,8 +391,8 @@ def try_out(curves: dict[str, np.ndarray], pairs: list[tuple[str, str]], level: 
 
 
 def spread(pool, work: partial, seed: int, trials: int) -> list:
-    """`work` on `trials` experiments in jobs of 25. The seeds do not depend on the number of processes."""
-    jobs = [(seed * 10**6 + i, min(25, trials - i)) for i in range(0, trials, 25)]
+    """`work` on `trials` experiments in jobs of 5. The seeds do not depend on the number of processes."""
+    jobs = [(seed * 10**6 + i, min(5, trials - i)) for i in range(0, trials, 5)]
     return saved(work.func.__name__, "score", (work.args, jobs), lambda: pool.map(work, jobs, chunksize=1))
 
 
@@ -377,6 +411,27 @@ def cost_winners(rows: np.ndarray, cap: int, n: int, ratio: float, level: float,
         return results(rows[rng.integers(len(rows), size=n)], cheaper)
     found = [score.compare_cost(some(ratio), some(1), "dollars", cap, level, rng) for _ in range(job[1])]
     return [f and f.winner for f in found]
+
+
+def judge_costs(pool, name: str, world: dict, table: dict, seed: int, size: Size) -> list[dict]:
+    """How often the cost intervals hold the truth. Judged only where 99% of the small experiments have a finished
+    run: those without one give no interval, and the few that are left would be the lucky ones."""
+    out, n = [], world["cost_runs"]
+    for (label, steps), rows in table.items():
+        if steps not in world["cost_steps"]:
+            continue
+        rate = float(rows[:, 0].mean())
+        row = {"world": name, "setup": label, "steps": steps, "rate": rate, "judged": (1 - rate)**n < 0.01}
+        if not row["judged"]:
+            out.append(row)
+            continue
+        for column, col, unit in (("dollars", 2, 1e12), ("wall_s", 3, 1)):
+            truth = rows[:, col].sum() / rows[:, 0].sum() / unit
+            got = [g for part in spread(pool, partial(cost_spread, rows, dollars(world["budget_usd"]), n, column),
+                                        seed, size.trials) for g in part if g]
+            out.append(row | {"column": column, "truth": truth, "trials": len(got),
+                              "held": sum(lo <= truth <= hi for lo, hi in got)})
+    return out
 
 
 def judge(curves: dict[str, Curve], tried: tuple[list, list], design: str, pairs) -> tuple[list, list]:
@@ -437,18 +492,7 @@ def study_c(pool, size: Size) -> tuple[dict, dict]:
             curves, table = measure(pool, world, size)
             measured[name] = table, world
             pairs = [("manager", "single"), ("manager", "best_of_3"), ("single", "best_of_3")]
-            cap = dollars(world["budget_usd"])
-            for (label, steps), rows in table.items():
-                if steps not in world["cost_steps"] or not rows[:, 0].any():
-                    continue
-                for column, col in (("dollars", 2), ("wall_s", 3)):
-                    truth = rows[:, col].sum() / rows[:, 0].sum() / (1e12 if column == "dollars" else 1)
-                    got = sum(spread(pool, partial(cost_spread, rows, cap, world["cost_runs"], column),
-                                     100 + number, size.trials), [])
-                    held = sum(g[0] <= truth <= g[1] for g in got if g)
-                    costs.append({"world": name, "setup": label, "steps": steps, "column": column, "truth": truth,
-                                  "rate": float(rows[:, 0].mean()), "trials": sum(g is not None for g in got),
-                                  "held": held})
+            costs += judge_costs(pool, name, world, table, 100 + number, size)
         rates = {c: curve.rungs() for c, curve in curves.items()}
         for d, (design, (each, extra)) in enumerate(DESIGNS.items()):
             a, b = judge(curves, spread(pool, partial(try_out, rates, pairs, 0.975, each, extra),
@@ -458,7 +502,7 @@ def study_c(pool, size: Size) -> tuple[dict, dict]:
         out[name] = {"rates": {c: list(map(float, r)) for c, r in rates.items()},
                      "crossings": {c: {str(q): curve.crossing(q) for q in (0.5, 0.8)} for c, curve in curves.items()},
                      "fall_per_rung": {c: fall(curve) for c, curve in curves.items()},
-                     "expected": expected(world, curves) if change else []}
+                     "note": (change or {}).get("note", ""), "expected": expected(world, curves) if change else []}
         say(f"  world '{name}' done")
     return {"worlds": out, "coverage": covers, "winners": named, "costs": costs,
             "marks": marks_c(covers, named, costs, size)}, measured
@@ -485,7 +529,7 @@ def marks_c(covers: list[dict], named: list[dict], costs: list[dict], size: Size
         worst = max((c for c in on if c["q"] == 0.5 and c["design"] == design), key=lambda c: abs(c["bias"]))
         marks.append(mark("C", f"bias of the 50% crossing at most {limit} rung, {design}",
                           f"largest {worst['bias']:+.2f} ({worst['world']}, {worst['curve']})",
-                          abs(worst["bias"]) <= limit + (0.3 if size is QUICK else 0)))
+                          abs(worst["bias"]) <= limit + (QUICK_BIAS if size is QUICK else 0)))
     for words, limit, group in (("at least", 0.01, [w for w in named if abs(w["gap"]) >= 0.5]),
                                 ("under", 0.03, [w for w in named if abs(w["gap"]) < 0.5])):
         if group:
@@ -494,6 +538,7 @@ def marks_c(covers: list[dict], named: list[dict], costs: list[dict], size: Size
                               f"highest {worst['wrong'] / worst['trials']:.1%} ({worst['world']}, "
                               f"{' against '.join(worst['pair'])}, {worst['design']})",
                               all(no_more_than(limit, w["wrong"], w["trials"], size) for w in group)))
+    costs = [c for c in costs if c["judged"]]
     worst = min(costs, key=lambda c: c["held"] / c["trials"])
     marks.append(mark("C", "cost interval holds the truth at least 90% of the time",
                       f"lowest {worst['held'] / worst['trials']:.1%} ({worst['world']}, {worst['setup']}, "
@@ -504,13 +549,23 @@ def marks_c(covers: list[dict], named: list[dict], costs: list[dict], size: Size
 # ---- D: no difference ------------------------------------------------------------------------
 
 
+def agree(steps: int, a: np.ndarray, b: np.ndarray) -> list:
+    """[steps, finish rate of a and b, mean dollars of a and b, all within 3 standard errors?]. Run number i of
+    both is on the same task, so the error is that of the differences."""
+    apart = a - b
+    near = np.abs(apart.mean(0)) <= 3 * apart.std(0) / math.sqrt(len(apart))
+    of = [float(x[:, col].mean()) / unit for col, unit in ((0, 1), (2, 1e12)) for x in (a, b)]
+    return [steps, *of, bool(near[0] and near[2])]
+
+
 def study_d(pool, size: Size, measured: dict) -> dict:
     """The single agent of the plain world runs again under a second label, so with other draws."""
     table, world = measured["plain"]
     copy = world | {"setups": {"single_copy": world["setups"]["single"]}}
     again = play_world(pool, copy, size, [("single_copy", s) for s in RUNGS])
     both = {s: np.concatenate([table["single", s], again["single_copy", s]]) for s in RUNGS}
-    apart = [float(table["single", s][:, 0].mean() - again["single_copy", s][:, 0].mean()) for s in RUNGS]
+    rungs = [agree(s, table["single", s], again["single_copy", s]) for s in RUNGS]
+    differ = [str(r[0]) for r in rungs if not r[-1]]
     rates = np.array([both[s][:, 0].mean() for s in RUNGS])
     rows = []
     for d, (design, (each, extra)) in enumerate(DESIGNS.items()):
@@ -523,21 +578,15 @@ def study_d(pool, size: Size, measured: dict) -> dict:
                                        0.95), 310 + steps, size.trials), [])
         rows.append([f"cost at {steps} steps, {world['cost_runs']} runs", sum(w is not None for w in won), len(won)])
     worst = max(rows, key=lambda r: r[1] / r[2])
-    return {"finish_rates_apart": apart, "named": rows, "marks": [
+    return {"rungs": rungs, "named": rows, "marks": [
+        mark("D", "finish rate and mean spend of the two copies agree on every rung, within 3 standard errors",
+             f"{len(RUNGS) - len(differ)} of {len(RUNGS)} rungs"
+             + (f"; apart at {', '.join(differ)} steps" if differ else ""), not differ),
         mark("D", "a winner named between two copies at most 7% of the time",
              f"highest {worst[1] / worst[2]:.1%} ({worst[0]})",
              all(no_more_than(0.07, r[1], r[2], size) for r in rows))]}
 
 # ---- E: how many runs ------------------------------------------------------------------------
-
-
-def falling(per_rung: float) -> Callable[[float], float]:
-    """An even curve that crosses 50% at 11 steps, the middle of the ladder."""
-    return lambda steps: 1 / (1 + math.exp(per_rung * rungs_between(steps, 11)))
-
-
-SLOPES = {"0.95^steps (shallow, the headline)": lambda steps: 0.95**steps,
-          **{f"log-odds fall {s} per rung": falling(s) for s in (1, 2, 4)}}
 
 
 def needed(repeats: tuple[int, ...], chances: list[float]) -> str:
@@ -553,8 +602,9 @@ def needed(repeats: tuple[int, ...], chances: list[float]) -> str:
 
 def study_e(pool, size: Size, measured: dict) -> dict:
     gaps, costs = [], []
-    for slope, curve in SLOPES.items():
-        for gap in (0.5, 1, 2):
+    for slope in size.slopes:
+        curve = SLOPES[slope]
+        for gap in size.gaps:
             rates = {"a": np.array([curve(s / RUNG**gap) for s in RUNGS]), "b": np.array([curve(s) for s in RUNGS])}
             for how in ("even", "placed"):
                 chances = []
@@ -615,7 +665,7 @@ def show_c(c: dict) -> list[str]:
     for name, w in c["worlds"].items():
         curves = [[n, *(at if state == "on" else f"{state} the ladder" for at, state in x.values()),
                    w["fall_per_rung"][n] or "-", *w["rates"][n]] for n, x in w["crossings"].items()]
-        text += [f"### {name}", "",
+        text += [f"### {name}", "", *([w["note"], ""] if w["note"] else []),
                  *rows_of(f"Curve | True 50% crossing | True 80% crossing | Fall per rung | {rungs}", curves),
                  *(f"- {words}: {'as expected' if ok else 'NOT as expected'}" for words, ok in w["expected"]), ""]
     on = [[r["world"], r["curve"], r["design"], f"{r['q']:.0%}", r["truth"], share(r, "held"), f"{r['bias']:+.2f}",
@@ -625,8 +675,9 @@ def show_c(c: dict) -> list[str]:
            for r in c["coverage"] if r["state"] != "on"]
     named = [[r["world"], *r["pair"], r["design"], f"{r['gap']:+.2f}",
               *(share(r, k) for k in ("right", "wrong", "not_resolved"))] for r in c["winners"]]
-    costs = [[r["world"], r["setup"], r["steps"], r["column"], r["rate"], r["truth"], share(r, "held")]
-             for r in c["costs"]]
+    costs = [[r["world"], r["setup"], r["steps"], r["column"], r["rate"], r["truth"], r["trials"], share(r, "held")]
+             for r in c["costs"] if r["judged"]]
+    few = [[r["world"], r["setup"], r["steps"], r["rate"]] for r in c["costs"] if not r["judged"]]
     return text + [
         "### Crossings: how often the 95% interval holds the truth", "",
         "Over 98% means cautious: wider than needed, not wrong.", "",
@@ -636,11 +687,14 @@ def show_c(c: dict) -> list[str]:
         "### Winners named", "",
         *rows_of("World | First | Second | Design | True gap, rungs | Right | Wrong | Not resolved", named),
         "### Cost per finished task: how often the 95% interval holds the truth", "",
-        *rows_of("World | Setup | Steps | Column | Finish rate | Truth | Holds it", costs)]
+        *rows_of("World | Setup | Steps | Column | Finish rate | Truth | Experiments judged | Holds it", costs),
+        "Too few finish to judge: more than 1 in 100 small experiments would hold no finished run, and so give no "
+        "interval.", "", *rows_of("World | Setup | Steps | Finish rate", few)]
 
 
 def show_d(d: dict) -> list[str]:
     return ["## D. Two copies of one setup", "",
+            *rows_of("Steps | Finish rate, first | Second | Mean spend $, first | Second | Agree", d["rungs"]),
             *rows_of("Compared by | Winner named", [[r[0], f"{r[1] / r[2]:.1%}"] for r in d["named"]])]
 
 
@@ -667,7 +721,8 @@ def write_summary(out: Path, studies: dict, quick: bool) -> None:
             "every agent here is simulated, with an ability we chose. A simulated manager's good plan is also exact "
             "and complete, which a real one's will not be. The money is invented too.", "",
             *(["Quick form: far too few draws to judge the scoring. A share counts as met if it is within 3 standard "
-              "errors of its mark.", ""] if quick else []),
+              "errors of its mark, and a bias if it is within its mark plus "
+              f"{QUICK_BIAS} rung. Coverage and bias are judged on the exact curves only.", ""] if quick else []),
             f"## Marks: {sum(m['met'] for m in marks)} of {len(marks)} met", "",
             *rows_of("Study | Mark | Got | Met", [[m["study"], m["mark"], m["got"], m["met"]] for m in marks]),
             *(line for name in sorted(studies) for line in show[name](studies[name]))]

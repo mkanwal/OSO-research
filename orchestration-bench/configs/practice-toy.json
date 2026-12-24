@@ -1,7 +1,7 @@
 {"name": "practice-toy", "purpose": "ranking", "seed": 1,
  "prices": "prices/sim-2026-12-24.json",
  "ladders": ["ladders/toy-loose.json", "ladders/toy-tight.json"],
- "budgets_usd": ["0.15", "0.50"], "main_budget_usd": "0.50",
+ "budgets_usd": ["0.50", "2.00"], "main_budget_usd": "2.00",
  "min_runs": 5, "extra_runs": 40, "batch": 5,
  "cost_steps": [6], "cost_runs": 40,
  "baselines": ["single", "best_of_3"],

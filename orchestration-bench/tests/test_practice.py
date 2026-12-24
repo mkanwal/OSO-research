@@ -3,6 +3,7 @@ import json
 from dataclasses import replace
 from multiprocessing import Pool
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -25,6 +26,18 @@ STRONG = load_profiles("configs/profiles.json")["sim-strong"]
 def build_elsewhere(tmp_path, monkeypatch):
     monkeypatch.setattr(practice, "BUILD", tmp_path / "build")
     monkeypatch.setattr(run, "RUNS", tmp_path / "runs")
+
+
+HERE = SimpleNamespace(map=lambda work, jobs, chunksize=1: list(map(work, jobs)))      # a pool of this process
+
+
+def some_runs(rate, n=4000, spend=0.2, seed=0):
+    """Rows as `play` gives them."""
+    rng = np.random.default_rng(seed)
+    rows = np.zeros((n, len(practice.COLUMNS)))
+    rows[:, 0] = rows[:, 1] = rng.random(n) < rate
+    rows[:, 2], rows[:, 3] = np.round(rng.uniform(0.5, 1.5, n) * spend * 1e12), rng.uniform(50, 150, n)
+    return rows
 
 
 def toy_run(setup, profile, *, steps=6, budget="0.40", index=0, domain="toy", label="x"):
@@ -115,10 +128,98 @@ def test_what_a_check_should_say():
     assert should_pass(task, "n01", {"n01": right["n01"]}, False) is True
 
 
-def test_a_wrong_verdict_in_the_logs_is_found():
+def test_what_a_check_should_say_of_each_piece():
+    def said(goal=WHOLE, final=False, piece="target", **change):
+        return practice.should_say(task, goal, {**task.reference, **change}, piece, final)
+    task = get_domain("toy").make(loose(4), "loose", 1, 0)
+    below = task.nodes[-1].deps[0]
+    slip = next(b.text for b in task.broken if b.node == below and b.passes_visible)
+    assert said() is True and said(target="junk") is False
+    assert said(piece=below, **{below: slip}) is True and said(piece=below, final=True, **{below: slip}) is False
+    assert said(**{below: slip}) is None                       # right, but rests on a wrong one
+    assert said(goal="target", **{below: slip}) is True        # checked alone: the rest is taken for granted
+    task = replace(task, domain="code")                        # never says which piece of the whole is wrong
+    assert said(target="junk") is None and said(goal="target", target="junk") is False and said() is True
+
+
+def edit_checks(folder, change):
+    """Rewrites the first visible check of the logs that `change` agrees to change."""
+    for log in sorted((folder / "logs").iterdir()):
+        events = [json.loads(line) for line in log.read_text().splitlines()]
+        if any(e["e"] == "check" and e["level"] == "visible" and change(e) for e in events):
+            old = log.read_text()
+            log.write_text("\n".join(map(json.dumps, events)) + "\n")
+            return lambda: log.write_text(old)
+    raise AssertionError("no such check")
+
+
+def test_a_wrong_verdict_or_status_in_the_logs_is_found():
     folder = run.run_experiment(practice.shorter("toy", False, 9, QUICK), 1)
-    checked, wrong = practice.compare_with_sent(folder)
-    assert checked > 100 and not wrong
-    log = next(p for p in (folder / "logs").iterdir() if '"ok": true, "why": "ok"' in p.read_text())
-    log.write_text(log.read_text().replace('"ok": true, "why": "ok"', '"ok": false, "why": "ok"', 1))
-    assert len(practice.compare_with_sent(folder)[1]) == 1
+    verdicts, statuses, wrong = practice.compare_with_sent(folder)
+    assert verdicts > 100 and statuses > 100 and not wrong
+
+    def other_verdict(e):
+        e["ok"], found = False, e["ok"]
+        return found
+
+    def blame_moved(e):                                        # `ok` for the wrong pieces, `wrong` for the right ones
+        pieces = e["pieces"].values()
+        found = {s for _, s in pieces} == {"ok", "wrong"}
+        for piece in pieces if found else ():
+            piece[1] = "ok" if piece[1] == "wrong" else "wrong"
+        return found
+
+    undo = edit_checks(folder, other_verdict)
+    assert len(practice.compare_with_sent(folder)[2]) == 1
+    undo()
+    edit_checks(folder, blame_moved)
+    assert len(practice.compare_with_sent(folder)[2]) >= 2
+
+
+def test_cost_is_not_judged_where_too_few_runs_finish():
+    size = replace(QUICK, trials=20)
+    few = some_runs(0)
+    few[:3, :2] = 1                                            # 3 of 4,000 finish, as in the plain world at 13 steps
+    world = {"cost_steps": [6, 13], "cost_runs": 40, "budget_usd": "0.40"}
+    table = {("x", 6): some_runs(0.8), ("x", 13): few, ("x", 19): few}
+    costs = practice.judge_costs(HERE, "w", world, table, 1, size)
+    assert [(c["steps"], c["judged"]) for c in costs] == [(6, True), (6, True), (13, False)]
+    assert all(c["trials"] == 20 and c["held"] >= 15 for c in costs[:2])
+    c = {"worlds": {}, "coverage": [], "winners": [], "costs": costs}
+    text = "\n".join(practice.show_c(c))
+    assert "| w | x | 13 | 0.00075 |" in text and "| 20 |" in text
+
+
+@pytest.mark.parametrize("rate, spend, met", [(0.6, 0.2, True), (0.5, 0.2, False), (0.6, 0.21, False)])
+def test_two_copies_that_differ_are_noticed(monkeypatch, rate, spend, met):
+    monkeypatch.setattr(practice, "DESIGNS", {"5 per rung": (5, 0)})
+    size = replace(QUICK, trials=5)
+    first = {("single", s): some_runs(0.6, seed=s) for s in RUNGS}
+    monkeypatch.setattr(practice, "play_world", lambda pool, world, size, todo: {
+        (name, s): some_runs(*((rate, 4000, spend) if s == 9 else (0.6,)), seed=100 + s) for name, s in todo})
+    d = practice.study_d(HERE, size, {"plain": (first, WORLDS["base"])})
+    assert next(m for m in d["marks"] if "copies agree" in m["mark"])["met"] == met
+    row = next(line for line in practice.show_d(d) if line.startswith("| 9 |"))
+    assert row.endswith("| yes |" if met else "| NO |")
+
+
+def test_saved_runs_are_not_used_again_after_a_price_change(tmp_path):
+    prices = json.loads(Path("prices/sim-2026-12-24.json").read_text())
+    sheet = tmp_path / "prices.json"
+    sheet.write_text(json.dumps(prices))
+    cell = practice.Cell("single", SETUPS["single"], 3, "toy", "5.00", WORLDS["base"]["settings"],
+                         WORLDS["base"]["profile"], str(sheet), 2, 1)
+    before = practice.play(cell)
+    prices["models"]["sim-strong"]["output"] = "200"
+    sheet.write_text(json.dumps(prices))
+    assert practice.play(cell)[:, 2].sum() > 3 * before[:, 2].sum()
+
+
+def test_the_summary_says_what_was_changed_and_how_the_quick_form_judges(tmp_path):
+    world = {"note": "Changed after a first look: x.", "crossings": {}, "rates": {}, "fall_per_rung": {},
+             "expected": []}
+    c = {"worlds": {"w": world}, "coverage": [], "winners": [], "costs": [], "marks": []}
+    practice.write_summary(tmp_path, {"C": c}, True)
+    text = (tmp_path / "summary.md").read_text()
+    assert "Changed after a first look: x." in text
+    assert "within its mark plus 0.3 rung" in text and "on the exact curves only" in text
