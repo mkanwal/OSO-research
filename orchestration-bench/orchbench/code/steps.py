@@ -3,10 +3,13 @@
 Each rule turns a series (a list of integers from 0 to 1008) into a new one. Orderings compare remainders,
 so that ties are common and "larger" and "at least as large" really differ."""
 import random
+import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 KEEP, MOD = 32, 1009                    # after every rule: the first 32 values, each modulo 1009
+CUT = f"x = [v % {MOD} for v in x[:{KEEP}]]"            # that, in the reference
+NO_CAP, NO_MODULO = f"x = [v % {MOD} for v in x]", f"x = x[:{KEEP}]"
 
 
 @dataclass(frozen=True)
@@ -210,12 +213,11 @@ def sum_english(terms: list[tuple[str, int]], plus: int) -> str:
 
 
 def source(name: str, part: Part) -> str:
-    cut = f"x = [v % {MOD} for v in x[:{KEEP}]]"
     calls = ["xs" if t == "xs" else f"{t}(xs)" for t, _ in part.terms]
     total = " + ".join(f"{w} * p[{i}]" for i, (_, w) in enumerate(part.terms))
-    body = [f"x = [{total} + {part.plus} for p in zip_longest({', '.join(calls)}, fillvalue=0)]", cut]
+    body = [f"x = [{total} + {part.plus} for p in zip_longest({', '.join(calls)}, fillvalue=0)]", CUT]
     for rule, params in part.rules:
-        body += [*STEPS[rule].source(*params).split("\n"), cut]
+        body += [*STEPS[rule].source(*params).split("\n"), CUT]
     uses = [f"from {t} import {t}" for t, _ in part.terms if t != "xs"]
     return "\n".join(["from itertools import zip_longest", *uses, "", "", f"def {name}(xs):",
                       *(f"    {line}" for line in [*body, "return tuple(x)"]), ""])
@@ -252,3 +254,40 @@ def variants(part: Part, others: list[str]) -> list[tuple[str, Part]]:
             other = others[i % len(others)] if others else "xs"
             out.append(("swap-dep", replace(part, terms=(*before, (other, w), *after))))
     return out
+
+
+# ---- slips: small things a good answer may forget, that rarely show ------------------------------
+
+def forget(text: str, instead: str, places) -> str:
+    """The module with `instead` for some of its cuts, counted from 0."""
+    parts = text.split(CUT)
+    return "".join(p + (instead if i in places else CUT) for i, p in enumerate(parts[:-1])) + parts[-1]
+
+
+def plain_zip(text: str) -> str:
+    return re.sub(r"zip_longest\((.*), fillvalue=0\)", r"zip(\1)", text)
+
+
+def slips(name: str, text: str) -> dict[str, str]:
+    """Text -> what was forgotten in it. Not the last cut of a module that others use: they add it up and cut again,
+    so that the answer stays right."""
+    cuts = range(text.count(CUT) - (name != "target"))
+    found = {forget(text, NO_CAP, cuts): "drop-cap", plain_zip(text): "plain-zip"}
+    for i in cuts:
+        found |= {forget(text, NO_CAP, [i]): "drop-cap", forget(text, NO_MODULO, [i]): "drop-modulo"}
+    found.pop(text, None)                          # with one dependency, both kinds of zip are the same
+    return found
+
+
+def careless(reference: dict[str, str]) -> dict[str, dict[str, str]]:
+    """What was forgotten -> the whole answer, with the same slip in every module."""
+    def everywhere(change):
+        return {n: change(text) for n, text in reference.items()}
+
+    def but_last(text):
+        return range(text.count(CUT) - 1)
+    return {"no cap": everywhere(lambda t: t.replace(CUT, NO_CAP)),
+            "cap once per module": everywhere(lambda t: forget(t, NO_CAP, but_last(t))),
+            "modulo once per module": everywhere(lambda t: forget(t, NO_MODULO, but_last(t))),
+            "both once per module": everywhere(lambda t: forget(t, "x = list(x)", but_last(t))),
+            "plain zip": everywhere(plain_zip)}
