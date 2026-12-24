@@ -1,7 +1,10 @@
 """Package 0: the graph, the box, the text protocol, the money and the clock."""
 import asyncio
 import json
+import os
 import random
+import subprocess
+import sys
 import time
 import uuid
 from pathlib import Path
@@ -189,6 +192,42 @@ def test_box_skips_anything_but_a_plain_file_at_a_collected_path():
     r = python("import os; os.mkdir('folder'); os.mkfifo('pipe'); os.symlink('/etc/passwd', 'link')\n"
                "open('plain', 'w').write('ok')", collect=("folder", "pipe", "link", "plain"))
     assert r.code == 0 and r.files == {"plain": b"ok"}
+
+
+def test_box_reports_a_kill_for_lack_of_memory_as_a_signal():
+    """Not as exit code 1: the second Lean kernel says "rejected" with that."""
+    r = python("import os\nwhile True: os.write(os.memfd_create('x'), bytes(2**20))", Limits(10, 10, 256))
+    assert r.code == -9 and not r.timed_out and r.stderr == b""
+
+
+def left():
+    return [p for folder in (Path("/tmp"), box._own_group()) for p in folder.glob("orchbox-*-*")
+            if p.name.split("-")[1] == str(os.getpid())]
+
+
+def test_box_leaves_nothing_behind():
+    r = python("import os\ntry:\n  while True: os.mkdir('d'); os.chdir('d')\nexcept OSError: print('full')")
+    assert r.stdout == b"full\n" and left() == []
+    with pytest.raises(BoxError):
+        run_box({}, ["true"], LIMITS, links={"x": "/no/such/file"})
+    assert left() == []
+
+
+def test_a_box_whose_maker_was_killed_is_cleared_by_the_next_one():
+    mark = uuid.uuid4().hex
+    maker = subprocess.Popen([sys.executable, "-c", "from orchbench.box import *\n"
+                              f"run_box({{}}, ['sh', '-c', 'sleep 60; : {mark}'], Limits(60, 60, 512))"],
+                             cwd=Path(__file__).parents[1])
+    t = time.monotonic()
+    while not [g for g in box._own_group().glob(f"orchbox-{maker.pid}-*") if (g / "cgroup.procs").read_text()]:
+        assert time.monotonic() - t < 10
+        time.sleep(0.05)
+    maker.kill(); maker.wait()
+    assert list(Path("/tmp").glob(f"orchbox-{maker.pid}-*"))
+    box._clear_dead.cache_clear()
+    assert python("print(1)").stdout == b"1\n"
+    assert running(mark) == [] and not list(Path("/tmp").glob(f"orchbox-{maker.pid}-*"))
+    assert not list(box._own_group().glob(f"orchbox-{maker.pid}-*"))
 
 
 def test_box_that_cannot_start_is_our_fault(monkeypatch):
