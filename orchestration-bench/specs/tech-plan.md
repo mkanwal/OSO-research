@@ -2,7 +2,7 @@
 
 **Owner:** Implementation Lead. Technical design, work packages, acceptance tests and build decisions. Escalate to the client (via the PM) only choices that change what he decided, what data means, or agreed scope.
 
-**State (2026-12-24):** plan for the overnight build of five parts (decision log, 2026-12-24), revised after review. Nothing is built yet. "Tested" below means run on this machine tonight, either by the Lead while writing this plan or, where it says "design trial", by one of the three competing designs. Paths are relative to `orchestration-bench/`.
+**State (2026-12-24):** plan for the overnight build of five parts (decision log, 2026-12-24), revised after review. Packages 0 to 5 are built and merged; section 3 ("After the build") lists where they differ from the first plan. The attacks (package 6) and the full practice run are still to come. "Tested" below means run on this machine tonight, either by the Lead while writing this plan or, where it says "design trial", by one of the three competing designs. Paths are relative to `orchestration-bench/`.
 
 **Read this first: questions 4 to 8 are settled.** The build brief calls them open, but the client answered all of them later the same day (decision log, section 1). This plan follows the log. Each answer is still a setting: the values sit in `configs/decided.json`, and a report names every setting that differs from them.
 
@@ -107,7 +107,7 @@ async def together(*coros) -> list
 - **Child caps are ceilings, not transfers.** A hold is entered at every level up to the root, so no split of money can exceed the run's cap. Manager workers share the parent's cap; each separate try gets its own.
 - No usage reported: charge the full hold, flag `estimated`. Provider error: retry at most twice, each a new billed call, then `HarnessFault`.
 - Usage that is negative, not whole, above the input bound or above `max_output`: settle it, then `HarnessFault("meter breach")`. The run is void, with that as its `stop`.
-- After 50 refused calls in one run, raise `RunawaySetup(BaseException)`; status `failed`, stop `setup_error`.
+- After 50 refused calls in one ctx, or 10,000 in one run, raise `RunawaySetup(BaseException)`; status `failed`, stop `setup_error`.
 - **A check takes a slot too**, never while its agent holds another. So at most `max_parallel` agents are asking or checking, and our boxes (`box.SLOTS` = 4) never add a queue of their own. A check past the time limit raises `OutOfTime`.
 - Checks cost `check_usd_per_second` × seconds. The hold is the domain's `check_limit_s`; the charge is the real time, never more than the hold.
 
@@ -297,13 +297,13 @@ The flat list gives every intermediate series an opaque word ("series kelp is ma
 **Checking.** `runner.py` runs in the box as `python3 -I -S`. It reads a job from stdin, keeps a private copy of stdout, points the usual outputs at nothing, loads the pieces in dependency order, wraps each `NAME` in a cache (without it shared dependencies make calls grow exponentially), and prints outputs only. **The comparison happens outside.** Outputs must be plain lists of ints; `True` is not 1.
 
 - *Node check:* dependencies are stand-ins holding correct outputs for exactly the inputs used. If every node passes alone, the assembled answer passes on those inputs.
-- *Visible:* public inputs, full feedback. *Final:* 40 hidden inputs of length 0 to 12 (empty, single, all equal, half small-range, half full-range), with `matched` found by comparing each piece's outputs with every node's.
+- *Visible:* public inputs, full feedback. *Final:* 40 or more hidden inputs of length 0 to 12 (at least 15 of them 10 to 12 long; an input that alone shows up a slip is added; empty, single, all equal, half small-range, half full-range), with `matched` found by comparing each piece's outputs with every node's.
 - Piece names must match `prompts.NAME` and must not name a standard module or `runner`; a cycle of imports is `error`.
 
 **Why the dependencies are real.** `validate` accepts a task only if:
 
 1. The reference passes, and agrees with the `slow` versions on every input.
-2. Every broken version (each operation dropped, each parameter bumped, neighbours swapped, each dependency dropped or swapped) fails **its own node and the target**. A survivor gets 20 more inputs once, then the node is redrawn and the redraw recorded.
+2. Every broken version (each operation dropped, each parameter bumped, neighbours swapped, each dependency dropped or swapped, the cap or the modulo left out, `zip` for `zip_longest`) fails **its own node and the target**. A survivor gets 20 more inputs once, then the node is redrawn and the redraw recorded.
 3. Constant, echo, empty and example-lookup answers fail the final check, and so does the reference with any one module missing.
 
 Design trials: in 745 broken versions, all those that changed their own node also changed the target.
@@ -385,14 +385,14 @@ Tested through this path: honest answers pass, alone and with an assumed ancesto
 
 ### 1.9 Scoring: `score.py`
 
-Everything is per ladder, budget and reveal: one such combination is a **cell**. Ladders are never pooled. It uses only `results.jsonl` and `experiment.json`, and leaves out void runs.
+Everything is per ladder, budget and reveal: one such combination is a **cell**. Ladders are never pooled. It uses only `results.jsonl`, `experiment.json` and the ladder files that names (keep those unchanged after a run), and leaves out void runs.
 
 **Hardest task.** With `x = log2(steps)`, rescaled so rungs are one unit apart on average, two curve shapes with equal prior weight:
 
 - even: `P(finish) = (1-λ) / (1 + exp(-s(d - x)))`
 - compounding: `P(finish) = (1-λ) · exp(-ln2 · exp(0.72 s (x - d)))`, which contains `p^steps`, errors adding up step by step.
 
-Posterior on a fixed grid: d from 3 units below to 3 above the ladder, 0.025 apart; s from 0.3 to 8 (33, log-spaced), log s ~ Normal(log 1.5, 0.8); λ in {0, .02, .05, .1, .15, .25}, exponential prior of scale 0.05. λ is random failure unrelated to difficulty; leaving it out dropped coverage of the 80% point to 72% in a design trial. With `r = q/(1-λ)` the crossing at q is `d - ln(r/(1-r))/s` or `d + ln(-ln r / ln 2)/(0.72 s)`, or off the bottom if `r ≥ 1`. Report the median and 95% interval in steps; if the median is off the ladder, "below the first rung" or "above the last". Always print raw successes per rung beside it, and the fitted slope per rung.
+Posterior on a fixed grid: d from 3 units below to 3 above the ladder, 0.025 apart; s from 0.3 to 40 (49, log-spaced), log s ~ Normal(log 1.5, 0.8); λ in {0, .02, .05, .1, .15, .25, .35, .5}, exponential prior of scale 0.05. λ is random failure unrelated to difficulty; leaving it out dropped coverage of the 80% point to 72% in a design trial. With `r = q/(1-λ)` the crossing at q is `d - ln(r/(1-r))/s` or `d + ln(-ln r / ln 2)/(0.72 s)`, or off the bottom if `r ≥ 1`. Report the median and 95% interval in steps; if the median is off the ladder, "below the first rung" or "above the last". Always print raw successes per rung beside it, and the fitted slope per rung.
 
 Tested tonight, 1,000 repeats each, on four S-shaped curves and on 0.9^steps and 0.95^steps, with 5, 40 and 100 runs per rung and with 5 plus 40 placed ones. The 50% interval held the truth 94-99% of the time, with bias at most 0.17 rung at 5 runs per rung and 0.11 otherwise. The 80% interval held it 93-99% of the time wherever the truth is on the ladder; its bias reached 0.4 rung on shallow curves at 5 runs. The even shape alone was biased by 0.15 rung on compounding curves, and its coverage fell to 89% at 100 runs.
 
@@ -548,6 +548,18 @@ After review:
 - **The box is stopped by killing its first process.** The launcher's own kill switch is lost when the box changes user: in a test of the first version, a process that called `setsid` was still running after the box had returned. With everything in the box dead, its pipes close; reading them without blocking, as a finding proposed, is not needed.
 - **Rejected: a 92-98% band on average coverage as a pass mark.** Only the floors (90% per curve, 93% on average) fail a build. Cautious intervals are reported with their width, since a ceiling would push builders to narrow correct ones.
 
+After the build (details in the packages' commits):
+
+- **Refusals are counted per ctx**, not per run: thirty separate tries that each hit their own cap are not a runaway setup.
+- **A wrong helper that the target does not rest on is taken out**, and the rest is checked again at once. An agent working alone had no way to drop it, which favoured the manager.
+- **A piece counts as finished only when all it rests on is right too.** Lean calls a piece `ok` when a piece it uses has the right statement and a broken proof.
+- **Agents see a hash for a task id.** The real id tells the kind of ladder and the number of steps.
+- **Lean, steps not given:** the check that writes feedback runs without our steps, so it cannot give them away; a second one, with them, fills `matched`. A broken answer may take more than 4 compiles; the 600 s limit still holds.
+- **Tasks made by older code are refused**, not mixed with new ones: move the folder under `tasks/` away and they are made again.
+- **The bias marks of study C stay as they are, and may be missed on very steep curves** (over about 8 log-odds per rung: 0.21 to 0.22 rung measured at 5 runs per rung, with or without 40 placed) and on very shallow ones at 5 runs. There the rungs are too far apart to say more. The intervals still hold the truth. Report a miss as a miss, with the curve's slope.
+- **Intervals are too narrow for a setup that often fails whatever the steps** (at 30% random failure the 95% interval held the truth 68 to 83% of the time). The report warns beside such a setup.
+- **The two-minute limit for quick tests is per package.** All together take several minutes.
+
 ## 4. Settings left open for the client
 
 Each is a setting with a practice value, not an answer.
@@ -563,7 +575,7 @@ Each is a setting with a practice value, not an answer.
 
 ## 5. Known risks
 
-1. **"Hidden" hides less than it sounds, in both domains.** In code the behaviour has to be stated somewhere, so hiding removes the breakdown into modules, their order, examples and checks, but not the rules. In Lean the definitions call each other along the same graph, so the needed facts can largely be read off by matching the two call structures, even with random names. *The client should know this: "fails hidden, passes given" is only partly a test of planning.*
+1. **"Hidden" hides less than it sounds, in both domains.** In code the behaviour has to be stated somewhere, so hiding removes the modules' names, order, examples and checks, but not the rules, and **not the breakdown either**: every module starts by adding up other series, so a careful reader can see where each one begins. In Lean the definitions call each other along the same graph, so the needed facts can largely be read off by matching the two call structures, even with random names. *The client should know this: "fails hidden, passes given" is only partly a test of planning.*
 2. **Generated steps may be too easy, or learnable.** Forty Lean steps hold only two or three different ideas at one hardness level, and code draws on about ten operations. Both can be learnt within a run. Cheap scripts are ruled out, models are not. Tonight cannot test it; the single-agent check on real models can. *The client should know this too.*
 3. **Steps are alike in size, not identical.** A loose tree has more joins near its top, and a loose step has 0 to 3 dependencies. Mean and largest are logged per task.
 4. **A long Lean chain might fall to one joint induction.** That is a fair proof, but then the steps would not force work in order. `matched` shows it.
