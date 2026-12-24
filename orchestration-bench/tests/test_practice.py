@@ -94,7 +94,7 @@ def test_what_a_check_should_say():
 
 
 def test_a_wrong_verdict_in_the_logs_is_found():
-    folder = run.run_experiment(practice.shorter("practice-toy", False, QUICK), 1)
+    folder = run.run_experiment(practice.shorter("toy", False, 9, QUICK), 1)
     checked, wrong = practice.compare_with_sent(folder)
     assert checked > 100 and not wrong
     log = next(p for p in (folder / "logs").iterdir() if '"ok": true, "why": "ok"' in p.read_text())

@@ -44,14 +44,15 @@ class Size:
     worlds: int                # how many of the worlds
     repeats: tuple[int, ...]   # study E, runs per rung
     cost_repeats: tuple[int, ...]
-    real_steps: int            # study A: longest task from the real domains
-    toy_steps: int
+    real: tuple[tuple[str, bool, int], ...]      # study A: configs/practice-<name>.json, steps given?, longest task
     real_runs: int             # per setup, budget and rung
 
 
 FULL = Size(Path("results/practice-2026-12-24"), 4, 2000, RUNGS, 4000, 1000, 99, (5, 10, 20, 40, 100),
-            (5, 10, 20, 40, 80), 9, 40, 5)
-QUICK = Size(Path("runs/practice-quick"), 2, 200, (4, 13, 40), 100, 40, 1, (5, 20), (5, 20), 4, 9, 1)
+            (5, 10, 20, 40, 80), (("toy", False, 40), ("code", False, 9), ("code", True, 9), ("lean", False, 9),
+                                  ("lean", True, 9)), 5)
+QUICK = Size(Path("runs/practice-quick"), 4, 100, (4, 13, 40), 100, 25, 1, (5, 20), (5, 20),
+             (("toy", False, 9), ("code", False, 4), ("code", True, 4), ("lean", False, 3)), 1)
 
 
 def say(text: str) -> None:
@@ -126,16 +127,16 @@ def results(rows: np.ndarray, cheaper: float = 1) -> list[RunResult]:
 # ---- A: real tasks ---------------------------------------------------------------------------
 
 
-def shorter(name: str, given: bool, size: Size) -> Path:
-    """An experiment file made from configs/<name>.json, with its ladders cut and, if asked, the steps given."""
-    exp = json.loads(Path(f"configs/{name}.json").read_text())
-    most = size.toy_steps if name.endswith("toy") else size.real_steps
+def shorter(name: str, given: bool, most: int, size: Size) -> Path:
+    """An experiment file made from configs/practice-<name>.json, with its ladders cut and, if asked, the steps
+    given."""
+    exp = json.loads(Path(f"configs/practice-{name}.json").read_text())
     exp["name"] += ("-given" if given else "") + ("-quick" if size is QUICK else "")
     if given:
         exp["purpose"], exp["settings"]["reveal"] = "diagnosis", "given"
     if size is QUICK:
         exp |= {"budgets_usd": [exp["main_budget_usd"]], "extra_runs": 0}
-    exp |= {"min_runs": size.real_runs, "cost_runs": max(size.real_runs, exp["cost_runs"] if size is FULL else 0),
+    exp |= {"min_runs": size.real_runs, "cost_runs": max(size.real_runs, exp["cost_runs"] if size is not QUICK else 0),
             "cost_steps": [s for s in exp["cost_steps"] if s <= most]}
     folder = BUILD / f"to-{most}-steps"
     folder.mkdir(parents=True, exist_ok=True)
@@ -185,10 +186,10 @@ def compare_with_sent(folder: Path) -> tuple[int, list[str]]:
     return checked, wrong
 
 
-def study_a(size: Size, real: list[str]) -> dict:
+def study_a(size: Size) -> dict:
     out, marks = {}, []
-    for name, given in [("practice-toy", False), *((f"practice-{d}", g) for d in real for g in (False, True))]:
-        folder = run.run_experiment(shorter(name, given, size), size.processes)
+    for name, given, most in size.real:
+        folder = run.run_experiment(shorter(name, given, most, size), size.processes)
         problems = audit.audit_experiment(folder)
         report.write(folder, score.score_experiment(folder))
         rows = [json.loads(line) for line in (folder / "results.jsonl").read_text().splitlines()]
@@ -316,7 +317,7 @@ def measure(pool, world: dict, size: Size) -> tuple[dict[str, Curve], dict[tuple
         table |= {(c.label, c.steps): rows for c, rows in zip(cells, pool.map(play, cells, chunksize=1))}
         around = [c.crossing(q) for c in curves().values() for q in (0.5, 0.8)]
         todo = sorted({s for at, state in around if state == "on" for a, b in zip(RUNGS, RUNGS[1:]) if a <= at <= b
-                       for s in range(a, b)} - {s for _, s in table}) if size is FULL else []
+                       for s in range(a, b)} - {s for _, s in table}) if size is not QUICK else []
     return curves(), table
 
 
@@ -466,7 +467,8 @@ def fall(curve: Curve) -> float | None:
 
 
 def marks_c(covers: list[dict], named: list[dict], costs: list[dict], size: Size) -> list[dict]:
-    on = [c for c in covers if c["state"] == "on"]
+    # The quick run measures the worlds at the rungs only, so there their true crossings are too rough to judge by.
+    on = [c for c in covers if c["state"] == "on" and (size is not QUICK or c["world"] == "exact curves")]
     worst = min(on, key=lambda c: c["held"] / c["trials"])
     held, trials = sum(c["held"] for c in on), sum(c["trials"] for c in on)
     marks = [mark("C", "95% interval of the crossing holds the truth at least 90% of the time on every curve",
@@ -560,9 +562,9 @@ def study_e(pool, size: Size, measured: dict) -> dict:
                              "needed": needed(size.repeats, chances)})
         say(f"  {slope} done")
     table, world = measured["plain"]
-    pools = {s: table["single", s] for s in RUNGS}
+    pools = {s: rows for (label, s), rows in table.items() if label == "single"}
     for rate in (0.5, 0.8, 0.95):
-        steps = min(RUNGS, key=lambda s: abs(pools[s][:, 0].mean() - rate))
+        steps = min(pools, key=lambda s: abs(pools[s][:, 0].mean() - rate))
         for ratio in (1.25, 1.5, 2):
             chances = []
             for n in size.cost_repeats:
@@ -643,7 +645,7 @@ def write_summary(out: Path, studies: dict, quick: bool) -> None:
     (out / "summary.md").write_text("\n".join(text).rstrip() + "\n")
 
 
-def main(quick: bool = False, studies: str = "ABCDE", real: tuple[str, ...] = ("code", "lean")) -> int:
+def main(quick: bool, studies: str = "ABCDE") -> int:
     """Exit code 0 if every mark is met."""
     size, done = QUICK if quick else FULL, {}
 
@@ -655,7 +657,7 @@ def main(quick: bool = False, studies: str = "ABCDE", real: tuple[str, ...] = ("
         if "B" in studies:
             say("B. against exact formulas"); keep("B", study_b(pool, size))
         if "A" in studies:
-            say("A. real tasks"); keep("A", study_a(size, list(real)))
+            say("A. real tasks"); keep("A", study_a(size))
         if "C" in studies:
             say("C. known winners")
             c, measured = study_c(pool, size)
