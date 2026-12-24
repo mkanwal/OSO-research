@@ -20,7 +20,7 @@ def main(argv: list[str] | None = None) -> int:
     c = commands.add_parser("score", help="audit, score and write the report")
     c.add_argument("folder", type=Path)
     c = commands.add_parser("attack", help="attack our own checkers")
-    c.add_argument("only", nargs="?", choices=["code", "lean", "meter"])
+    c.add_argument("--area", choices=["code", "lean", "meter"], help="only this one; without it, all three")
     c = commands.add_parser("practice", help="test the scoring with simulated agents")
     c.add_argument("--quick", action="store_true")
     a = parser.parse_args(argv)
@@ -43,8 +43,8 @@ def main(argv: list[str] | None = None) -> int:
         from orchbench import report, score
         print(report.write(a.folder, score.score_experiment(a.folder)))
     elif a.command == "attack":
-        from orchbench.attack.run import main as attack
-        return attack(a.only)
+        from orchbench.attack.table import main as attack
+        return attack(a.area)
     elif a.command == "practice":
         from orchbench.practice import main as practice
         return practice(a.quick)
