@@ -2,7 +2,7 @@
 
 **Owner:** Implementation Lead. Technical design, work packages, acceptance tests and build decisions. Escalate to the client (via the PM) only choices that change what he decided, what data means, or agreed scope.
 
-**State (2026-12-24):** plan for the overnight build of five parts (decision log, 2026-12-24), revised after review. Packages 0 to 5 are built and merged; section 3 ("After the build") lists where they differ from the first plan. The attacks (package 6) and the full practice run are still to come. "Tested" below means run on this machine tonight, either by the Lead while writing this plan or, where it says "design trial", by one of the three competing designs. Paths are relative to `orchestration-bench/`.
+**State (2026-12-24):** plan for the overnight build of five parts (decision log, 2026-12-24), revised after review. Packages 0 to 6 are built and merged; section 3 ("After the build", "After the attacks") lists where they differ from the first plan. The full practice run is still to come. "Tested" below means run on this machine tonight, either by the Lead while writing this plan or, where it says "design trial", by one of the three competing designs. Paths are relative to `orchestration-bench/`.
 
 **Read this first: questions 4 to 8 are settled.** The build brief calls them open, but the client answered all of them later the same day (decision log, section 1). This plan follows the log. Each answer is still a setting: the values sit in `configs/decided.json`, and a report names every setting that differs from them.
 
@@ -34,7 +34,7 @@ orchbench/
   lean/  families.py  domain.py  (Check.lean from package 0)                       package 3
   score.py report.py                                                              package 4
   sim.py practice.py                                                              package 5
-  attack/  code.py  lean.py  meter.py  run.py                                      package 6
+  attack/  table.py  code.py  lean.py  meter.py                                    package 6
 configs/       decided.json, smoke.json, practice-*.json, profiles.json
 ladders/       toy-loose, toy-tight, code-loose, code-tight, lean-loose, lean-tight (.json)
 prices/        sim-2026-12-24.json      invented prices, labelled as such
@@ -55,6 +55,7 @@ What a setup may use, and nothing else:
 class Stopped(Exception): ...               # no more work in this ctx
 class OverBudget(Stopped): ...
 class OutOfTime(Stopped): ...
+class TooLong(Stopped): ...                 # more than the model can read; clearing the memory may help
 class Enough(Stopped): ...                  # a sibling try already succeeded (best_of only)
 
 class Ctx:
@@ -80,7 +81,7 @@ async def together(*coros) -> list
     # waits for ALL. A Stopped comes back in place of its result; any other error is raised once all are done
 ```
 
-- **The answer always stands.** `propose` after every gain. When money or time runs out, the last answer is judged, so setups need no cut-off code.
+- **The answer always stands.** `propose` after every gain. When money or time runs out, the last answer is judged, so setups need no cut-off code. A piece that came back when no check could be paid any more is handed in unchecked, where no `ok` piece stands.
 - **Nothing is cancelled mid-call.** Time and money are tested before a call starts. A setup may stop waiting for a call or check (a timeout, or a `TaskGroup` in which another agent is refused), but what has begun goes on, keeps its slot, is paid and logged, and the run ends only after it.
 - `Ctx.check` logs `matched` but returns it **empty**: it would tell a setup which hidden steps it has found.
 - `Ctx` holds a closure over the visible check, never the `Task`. Setups are our own trusted code; only model output is untrusted.
@@ -91,11 +92,12 @@ async def together(*coros) -> list
 
 1. Raise `Enough` if `closed`, `OutOfTime` if the clock is past `wall_limit_s`.
 2. Take one of the run's `max_parallel` slots. **Slot first, then money**, so at most that many holds exist.
-3. Admit the call. The worst case is priced at the dearest input price, on the client's upper bound for input, plus all of `max_output`:
+3. Refuse a prompt that leaves less than `min_output` of what the model can read (`context` in the price sheet) with `TooLong`; `max_output` shrinks to what is left. Then admit the call. The worst case is priced at the dearest input price, on the client's upper bound for input, plus all of `max_output`:
    ```python
+   most = min(settings.max_output, prices.context[model] - inp)
    while True:
-       out = min(settings.max_output, prices.output_that_fits(model, inp, account.left()))
-       if out >= settings.max_output: break
+       out = min(most, prices.output_that_fits(model, inp, account.left()))
+       if out >= most: break
        if account.tightest().held: await account.changed.wait(); continue   # money may come back
        if out < settings.min_output: raise OverBudget
        break
@@ -107,7 +109,7 @@ async def together(*coros) -> list
 - **Child caps are ceilings, not transfers.** A hold is entered at every level up to the root, so no split of money can exceed the run's cap. Manager workers share the parent's cap; each separate try gets its own.
 - No usage reported: charge the full hold, flag `estimated`. Provider error: retry at most twice, each a new billed call, then `HarnessFault`.
 - Usage that is negative, not whole, above the input bound or above `max_output`, or nothing at all for a reply that says something: settle it, then `HarnessFault("meter breach")`. The run is void, with that as its `stop`.
-- After 50 refused calls in one ctx, or 10,000 in one run, raise `RunawaySetup(BaseException)`; status `failed`, stop `setup_error`.
+- After 50 refused calls in one ctx with none admitted between them, or 10,000 in one run, raise `RunawaySetup(BaseException)`; status `failed`, stop `setup_error`.
 - **A check takes a slot too**, never while its agent holds another. So at most `max_parallel` agents are asking or checking, and our boxes (`box.SLOTS` = 4) never add a queue of their own. A check past the time limit raises `OutOfTime`.
 - Checks cost `check_usd_per_second` × seconds. The hold is the domain's `check_limit_s`; the charge is the real time, never more than the hold.
 
@@ -137,10 +139,10 @@ async def work(ctx, agent, goals, files, *, whole: bool, tries: int | None, fres
 ```
 
 - **`evaluate`.** Reveal `given`: check each changed piece by its name and update `status`; if `whole` and every goal in `ctx.view.goals` is `ok`, also check `WHOLE`. A piece that is not one of the view's goals is dropped, and the report says so. Otherwise (`interfaces`, `hidden`): one check of `WHOLE`, which gives a status per piece.
-- **`work`.** First message from `first_message`, later ones from `next_message`. A piece whose status is `ok` is replaced only by another `ok` one. Every reply counts as one try; a reply without a usable piece gets a report saying so. With `whole=True` it proposes `files` after each check and ends when the whole answer passes. With `whole=False` it ends when every goal's piece is `ok`. **On `OverBudget` with a conversation longer than its first message, it calls `forget()` and asks once more from `first_message`;** it stops only if that is refused too. Long conversations are held at a far dearer price than they cost, and would otherwise strand a single agent's money (risk 6).
+- **`work`.** First message from `first_message`, later ones from `next_message`. A piece whose status is `ok` is replaced only by another `ok` one. Every reply counts as one try; a reply without a usable piece gets a report saying so. With `whole=True` it proposes `files` after each check and ends when the whole answer passes. With `whole=False` it ends when every goal's piece is `ok`. **On `OverBudget` or `TooLong` with a conversation longer than its first message, it calls `forget()` and asks once more from `first_message`;** it stops only if that is refused too. Long conversations are held at a far dearer price than they cost, and would otherwise strand a single agent's money (risk 6). When a check is refused, new pieces go into the answer where no `ok` one stands.
 - **Single.** One agent, `work(whole=True, tries=None)` over all of `view.goals`.
-- **Manager.** Loop, in rounds: the boss is asked to `plan` and sees all pieces and the last report. Every `assign` becomes an item. Names in `after` that are not items of this plan are ignored. An item waits for the items in its `after`, then gets a child ctx `r<round>-<item>` and a new worker in a fresh conversation, holding the pieces that are `ok` so far, **except the piece it is asked for**: an item naming a piece that exists means "do it again", and the new `ok` piece replaces the old one. If something it waits for failed, it is skipped this round. In `given`, items don't wait, because ancestors are assumed, and the statement is taken from the view. Good pieces are merged and proposed; then the whole is checked. Not passing: the boss plans again, told what is wrong. A plan with no usable item, or with a cycle, is reported back.
-- **Best of k.** Child cap = `cap*(1-pick_reserve)//k`. Each try runs `inner`. The pick uses only what agents can see: one try passing its visible check wins; several with different texts go to one `pick` call showing them as `choice` blocks; none passing, the most `ok` pieces wins. If the pick call fails or is refused, take the first candidate.
+- **Manager.** Loop, in rounds: the boss is asked to `plan` and sees all pieces and the last report. Every `assign` becomes an item. Names in `after` that are not items of this plan are ignored. An item waits for the items in its `after`, then gets a child ctx `r<round>-<item>` and a new worker in a fresh conversation, holding the pieces that are `ok` so far, **except the piece it is asked for**: an item naming a piece that exists means "do it again", and the new `ok` piece replaces the old one. If something it waits for failed, it is skipped this round. In `given`, items don't wait, because ancestors are assumed, and the statement is taken from the view. Good pieces are merged and proposed; then the whole is checked. Pieces that workers could not have checked any more join the last answer only where nothing better stands. Not passing: the boss plans again, told what is wrong. A plan with no usable item, or with a cycle, is reported back.
+- **Best of k.** Child cap = `cap*(1-pick_reserve)//k`. Each try runs `inner`. The pick uses only what agents can see: one try passing its visible check wins; several with different texts go to one `pick` call showing them as `choice` blocks; none passing, the most `ok` pieces wins, then the most pieces. If the pick call fails or is refused, take the first candidate.
 - **`stop_at_first` is false** in every ranking and practice file. When true, the other tries are `closed` as soon as one passes its visible check. In code that visible pass can be wrong, so stopping both lowers the ceiling and leaves the tries nothing to choose between, which makes the bar easier to beat. It is only for a separate, separately named setup, and scoring then gives no ceiling.
 
 **Where an OSO design plugs in:** a new class in `setups.py`. It has named agents, checks that say who made what and what it rested on, and child caps it may change while running (never the root's). `tests/test_plug.py` (about 10 lines) registers a `Setup` class defined outside `setups.py` by adding it to `SETUPS`, runs it on a toy task and finds it in the log. Nothing more is built.
@@ -160,14 +162,15 @@ def get_domain(name: str) -> Domain                              # imported only
 # config.py
 def load_experiment(path: Path) -> Experiment                    # strict: a missing or unknown key raises
 def differences(exp: Experiment) -> list[str]                    # against configs/decided.json
+def files_sha(path) -> str                                       # of the experiment file and all it names, for the log
 def seed_for(seed: int, run_id: str) -> int                      # first 8 bytes of sha256 of f"{seed}/{run_id}"
 # audit.py (must not import money.py)
 def audit_run(log: Path, prices: Path) -> list[str]              # problems; [] = clean
-def audit_experiment(folder: Path) -> list[str]                  # problems in runs that are not void
+def audit_experiment(folder: Path, choose=None) -> list[str]     # problems in runs, and in which runs there are
 # the commands in __main__.py call these; each import happens inside its command, and int = exit code
 score.score_experiment(folder: Path) -> dict                     # then report.write(folder, scores)
 report.write(folder: Path, scores: dict) -> Path                 # writes report.md
-attack.run.main(only: str | None) -> int                         # "code", "lean", "meter" or None = all
+attack.table.main(area: str | None) -> int                       # "code", "lean", "meter" or None = all
 practice.main(quick: bool) -> int
 ```
 
@@ -186,7 +189,7 @@ A `HarnessFault` in a check is retried once, then the run is `void` and is run a
 2. Until `extra_runs` more are done: asks `choose` for a rung, using all runs so far that are not void, and runs the next `batch` indexes there. It asks only when the batch before is complete, so `jobs` cannot change the choice.
 3. Makes any task that is missing, through `store`, as it is needed. `make-tasks` beforehand is optional.
 4. Sets `RunSpec.seed = seed_for(experiment seed, run_id)`. The run id holds the setup's label, so two copies of one setup draw differently.
-5. Skips run ids that are already done. A complete log whose result is missing gives the result; it is never run again. Refuses to go on with another version of our code, or with a task file that was changed. A resumed experiment repeats the same choices, because they follow from the finished runs. An index that is void three times stays empty and counts as used.
+5. Skips run ids that are already done. A complete log whose result is missing gives the result; it is never run again. Refuses to go on with another version of our code, with a task file that was changed, or when the prices, ladders or profiles have changed. One program at a time holds the folder (a lock), and its helpers end when it is killed. A resumed experiment repeats the same choices, because they follow from the finished runs. An index that is void three times stays empty and counts as used.
 
 **Experiment file.** Every key is required. `Experiment` is a dataclass with these same names. A copy is saved as `runs/<name>/experiment.json`, which is where scoring finds rungs, baselines and repeats.
 
@@ -227,15 +230,15 @@ Single steps must stay alike as the ladder rises, so both the joins and the extr
 
 **Task file.** `tasks/<ladder>/<task id>.json` is the whole `Task` as JSON, answers included; it is never mounted in the box. `made.json` beside it records seeds, generator file hash, and every rejected seed with its reason. Seed = first 8 bytes of sha256 of `"{ladder seed}/{kind}/{steps}/{index}/{attempt}"`.
 
-**Price sheet.** `{"as_of": "2026-12-24", "source": "INVENTED, for simulated models only", "models": {"sim-strong": {"fresh_in": "4", "cache_write": "5", "cache_read": "0.4", "output": "20"}, ...}}`. Dollars per million tokens, as text. Also `sim-cheap`, and `sim-flat` (input 0, output 20) for the exact tests. Its hash goes in every log.
+**Price sheet.** `{"as_of": "2026-12-24", "source": "INVENTED, for simulated models only", "models": {"sim-strong": {"fresh_in": "4", "cache_write": "5", "cache_read": "0.4", "output": "20", "context": 200000}, ...}}`. Dollars per million tokens, as text; `context` is how many tokens of prompt and reply the model can hold. Also `sim-cheap`, and `sim-flat` (input 0, output 20) for the exact tests. Its hash goes in every log.
 
 **Run log.** `runs/<name>/logs/<run_id>.jsonl`, one event per line, each with `n` (1, 2, ...) and `t` (seconds). Texts are stored once, under `runs/<name>/texts/<sha256>`.
 
 | `e` | Fields |
 |---|---|
-| `start` | the `RunSpec`, `price_sha`, `task_sha`, `graph` (`graph.measures`), `code_sha`, `check_limit_s` |
+| `start` | the `RunSpec` (with the hash of the experiment and the files it names), `price_sha`, `task_sha`, `graph` (`graph.measures`), `code_sha`, `check_limit_s` |
 | `call` | `call` (number), `agent`, `role`, `model`, `kind`, `fresh_in`, `cache_write`, `cache_read`, `output`, `cost`, `hold`, `max_output`, `t0`, `t1`, `stop`, `estimated`, `prompt_sha`, `reply_sha` |
-| `refused` | `agent`, `left`, `needed` |
+| `refused` | `agent`, `why` ("money": `left`, `needed`; "length": `tokens`, `context`) |
 | `check` | `by`, `goal`, `level`, `ok`, `why`, `pieces` {name: [sha, status]}, `used`, `matched`, `t0`, `t1`, `seconds`, `cost` |
 | `propose` | `ctx`, `pieces` {name: sha} |
 | `note` | anything; `by` if a setup wrote it |
@@ -244,9 +247,9 @@ Single steps must stay alike as the ladder rises, so both the joins and the extr
 
 `results.jsonl` holds one `RunResult` per line. Diagnosis reads the logs; ranking reads only this file and `experiment.json`.
 
-**Audit** recomputes money from the logged tokens with its own `Fraction` arithmetic. For finished and failed runs it checks: call numbers unique and gapless; each cost right; total = `spent` ≤ cap; every hold ≥ its cost; at most `max_parallel` calls and visible checks overlapping; texts present; nothing after `end`; models and `max_output` as the settings and the setup allow; every check held at the rate times `check_limit_s`; verdicts as their reasons say; one final check per answer; times that fit together. A void run breaks some of these by definition, so there it checks only that the log is complete and that the logged calls or checks show the cause recorded in `stop`. Over the whole folder: each run has the seed the experiment gives it, the task as it was made (`made.json` keeps each file's hash) and one version of our code; only a void run is done again, as `.r2`, then `.r3`; nothing in `stopped/` had ended. `audit FOLDER --again` also repeats every final check on the stored texts, the only guard against a log in which verdict and reason were both changed. So keep `tasks/` as long as the results. `score` refuses a folder with a problem in a run that is not void, and prints the voids by cause.
+**Audit** recomputes money from the logged tokens with its own `Fraction` arithmetic. For finished and failed runs it checks: call numbers unique and gapless; each cost right; total = `spent` ≤ cap; every hold ≥ its cost; at most `max_parallel` calls and visible checks overlapping; texts present; nothing after `end`; every agent one that the setup has, with its role and model; `max_output` as the settings and the model allow; tokens charged whenever they are known; what was spent and on hold together never above a cap, a try's included; every check held at the rate times the domain's own limit; verdicts as their reasons say; one final check per answer; every piece written by an agent, word for word, before it is checked or proposed; `result` lines as the checks say; times that fit together. A void run breaks some of these by definition, so there it checks only that the log is complete and that the logged calls or checks show the cause recorded in `stop`. Over the whole folder: each run has the seed the experiment gives it, the task as it was made (`made.json` keeps each file's hash), one version of our code, and the experiment, prices, ladders and profiles as they are now; the extra runs are where `score.next_rung` puts them; only a void run is done again, as `.r2`, then `.r3`; nothing in `stopped/` had ended. `audit FOLDER --again` also does every simulated run once more, which must give the same log line for line; with real models it repeats every final check on the stored texts. It is the only guard against a log that was changed throughout. So keep `tasks/`, and the prices, ladders and profiles, as long as the results. `score` refuses a folder with a problem in a run that is not void, and prints the voids by cause and how many runs were cut off and done again.
 
-**Commands:** `make-tasks LADDER --count N`, `run EXPERIMENT [--jobs N]`, `audit FOLDER [--again]`, `score FOLDER`, `attack [code|lean|meter]`, `practice [--quick]`.
+**Commands:** `make-tasks LADDER --count N`, `run EXPERIMENT [--jobs N]`, `audit FOLDER [--again]`, `score FOLDER`, `attack [--area code|lean|meter]`, `practice [--quick]`.
 
 **Toy domain** (`toy.py`): same graph; the right piece for a node is a fixed string derived from the seed; checks compare text. A node's statement is about 200 characters, like a real rule, so that plans cost what they should. `toy` reports a status per piece; `toy-quiet` calls every piece that is there `ok` and reports only whether the whole passes, as hidden code does. Each node has one broken version that fails visibly and one with `passes_visible=True`. It tests the harness without a sandbox and supplies the large simulated studies.
 
@@ -257,12 +260,16 @@ Single steps must stay alike as the ladder rises, so both the joins and the extr
 - No network, no `/home` or `/root`, read-only `/usr`, only its own processes visible.
 - A fork bomb stops at the process limit and nothing survives. A process that starts its own session (`setsid`) dies with the rest: we kill the box's first process, and the kernel then kills everything in the box. With a 3 s limit the call returned after 3.0 s.
 - Endless output, large files, memory and time are cut off. A symlink, folder or pipe left at a collected path is skipped.
+- `/w` is a file system in memory of fixed size: what we put in plus 4 times `out_mb`, and about 1,000 files. The code writes nothing to the machine's disk.
+- Each box has a memory group (cgroup) of its own. It caps the real memory of all its processes together, with files, shared memory, pipes and anything the code mounts itself, at `mem_mb` but never above 3,300 MB. It needs cgroup v1, as on this machine; without it the box does not start.
+- A box killed for lack of memory or processor time says so (-9), and is not taken for a checker that answered no.
+- Whatever the code leaves behind goes with the box, at any depth. Boxes of a program that was killed are cleared by the next one.
 - A new user namespace can still be opened inside, but it cannot remount or write anything outside `/w`.
-- Start-up costs about 0.07 s.
+- Start-up cost 0.13 s when last measured, with tests running beside it.
 
 Three rules: expected answers never enter the box; **text returned by a final check is always empty**, because agent code could smuggle hidden inputs out through an error message; and if the box cannot start, that is a `HarnessFault`. There is no fallback without it.
 
-Limits: code `Limits(10, 10, 512, 8, 2)`; Lean `Limits(300, 600, 16000, 64, 50)` with `lean -M 3000`, so four at once fit in this machine's 15 GB. `check_limit_s` is 10 for code, 600 for Lean and 1 for toy. Lean cannot start threads below about 16 GB of address space, so `-M` is the real memory limit.
+Limits: code `Limits(10, 10, 512, 8, 2)`; Lean `Limits(300, 600, 16000, 64, 50)` with `lean -M 3000`, and 3,300 MB of real memory, so four at once fit in this machine's 15 GB. `check_limit_s` is 10 for code, 600 for Lean and 1 for toy. Lean cannot start threads below about 16 GB of address space, so `-M` and the memory group are the real limits.
 
 ### 1.7 Coding tasks: `code/`
 
@@ -357,7 +364,7 @@ export P_n02 (n02)                             -- helper names never clash betwe
 theorem goal : T.S_n02 := n02                  -- or  theorem goal : T.Target := target
 ```
 
-A piece with a line starting `import` is `forbidden`. A `Solution.olean` that is not a regular file counts as not compiled, so `error`. **Only strict ancestors may be assumed**, or two nodes could prove each other. For a named goal the domain reads only `files[goal]`; the ancestors' own pieces, if present, are ignored, so `n01` never has two meanings.
+A piece with a line starting `import`, outside comments and strings, is `forbidden`. A piece's name may have up to 100 characters, and agents are told so. A `Solution.olean` that is not a regular file counts as not compiled, so `error`. **Only strict ancestors may be assumed**, or two nodes could prove each other. For a named goal the domain reads only `files[goal]`; the ancestors' own pieces, if present, are ignored, so `n01` never has two meanings.
 
 **Checking**, two boxes:
 
@@ -556,11 +563,22 @@ After the build (details in the packages' commits):
 - **Agents see a hash for a task id**, of the whole task. The real id tells the kind of ladder and the number of steps, and its own hash can be turned back by trying all ids.
 - **A setup cannot end the experiment or void its own run.** One that is not over an hour past the time limit, or leaves work that never ends, is `setup_error`; so is a `HarnessFault` it raises itself, or anything but text handed to a check or an agent. A client or checker that breaks its contract, or never answers, voids the run.
 - **A dropped call is waited for before the run ends**, so a setup that races agents saves neither the money nor all of the time.
-- **Lean, steps not given:** the check that writes feedback runs without our steps, so it cannot give them away; a second one, with them, fills `matched`. A broken answer may take more than 4 compiles; the 600 s limit still holds.
+- **Lean, steps not given:** the check that writes feedback runs without our steps, so it cannot give them away. Only a final check asks a second time, with them, to fill `matched`: on a setup's time it cost up to half as much again. So `matched` is null for a piece that is in no judged answer, as in code. A broken answer may take more than 4 compiles; the 600 s limit still holds.
 - **Tasks made by older code are refused**, not mixed with new ones: move the folder under `tasks/` away and they are made again.
 - **The bias marks of study C stay as they are, and may be missed on very steep curves** (over about 8 log-odds per rung: 0.21 to 0.22 rung measured at 5 runs per rung, with or without 40 placed) and on very shallow ones at 5 runs. There the rungs are too far apart to say more. The intervals still hold the truth. Report a miss as a miss, with the curve's slope.
 - **Intervals are too narrow for a setup that often fails whatever the steps** (at 30% random failure the 95% interval held the truth 68 to 83% of the time). The report warns beside such a setup.
 - **The two-minute limit for quick tests is per package.** All together take several minutes.
+
+After the attacks (two rounds; every case stays in `orchbench/attack/` and in the tests):
+
+- **No cheat scored.** The holes were elsewhere: the box did not cap a program's total memory and disk; the audit let doctored folders pass; the meter lost calls that a setup stopped waiting for; and some honest work was refused or lost.
+- **What a model can read is in the price sheet.** Without it, a run whose own conversation outgrew the model was void three times and then left the score: only struggling runs do that, so failures vanished. The size is compared with the client's upper bound, so a client that counts bytes refuses early. It should use the provider's token counter.
+- **Unchecked work counts.** An answer that arrives with the last money is judged like any other. The alternative was to throw away right answers, mostly in Lean, where a check holds far more than it costs.
+- **A run that is void three times still stays empty**, whatever the cause. The report lists such runs by setup, rung and cause; a cause that follows from the setup's own behaviour must be looked at before the ranking is trusted.
+- **A piece must stand word for word in an agent's reply.** The audit refuses anything else, so a setup may choose and combine whole pieces but not rewrite them.
+- **The audit has its own list of what agents each kind of setup has.** A new kind is let through unchecked until it is added to `_staff` in `audit.py`.
+- **The audit takes `next_rung` from the scoring**, and nothing else of ours: that rule is not about money.
+- **Rejected: a copy of prices, ladders and profiles in each results folder.** Their hash is in every log. After such a file is changed, old results can be audited only with the old file, which git has.
 
 ## 4. Settings left open for the client
 
@@ -587,8 +605,14 @@ Each is a setting with a practice value, not an answer.
 8. **Simulated agents cannot say how real agents fail.** Study E's repeat counts are a first estimate for a range of slopes, to be redone on real results.
 9. **A compiled Lean file made to attack the checker program** is not ruled out. It could print a false verdict without leaving the box. The second kernel makes this harder, not impossible. Ordinary cheating does not reach it.
 10. **Lean checks depend on machine load.** Limits are far above the reference's time; `timeout` is logged apart from `wrong`.
+11. **With real models, a careful forger of our own files is not stopped.** Tokens lowered everywhere, an invented reply, an invented fault of ours followed by a second try, or a run deleted with its log and done again leave nothing to compare with. Only the provider's receipts and a copy of the logs kept elsewhere would show it. Simulated runs are safe from this through `--again`. Agents cannot reach these files.
+12. **Whoever runs the program can stop it when a run looks lost.** The run is then done again, and a real model may do better. The report says how many runs of each setup were cut off, but not why. *The client should know this.*
+13. **Setups are trusted code.** One that cancels every task it finds, calls `sys.exit`, loops without waiting or reaches into the meter can still stop or distort an experiment. An OSO design has to be read before it is run.
+14. **A setup or client that hangs is ended only an hour after `wall_limit_s`**, 24 hours by default. A real client needs a timeout of its own. Usage that is tiny but not zero for a long reply is accepted.
 
 ## Appendix: package 0, final files
+
+A copy, brought up to date after the attacks. The files in `orchbench/` are the ones that count; the command below overwrites them.
 
 Extract from `orchestration-bench/` with:
 
@@ -767,6 +791,7 @@ class RunSpec:
     budget_usd: str
     settings: Settings
     seed: int                  # config.seed_for(experiment seed, run_id)
+    experiment: str = ""       # config.files_sha of the experiment file; "" outside an experiment
 
 
 @dataclass(frozen=True)
@@ -780,7 +805,7 @@ class RunResult:               # one line of results.jsonl; scoring reads these 
     steps: int
     task_id: str
     status: Literal["finished", "failed", "void"]
-    stop: str                  # done | money | time | gave_up | setup_error | <fault text>
+    stop: str                  # done | money | time | length | gave_up | setup_error | <fault text>
     ceiling: bool              # the answer of the root or of any ctx below it passes the final check
     spent: Money
     unspent_refused: Money     # money left when a call was last refused, else 0
@@ -854,7 +879,7 @@ def ancestors(deps: tuple[tuple[int, ...], ...], i: int) -> set[int]:
 #### `orchbench/money.py`
 
 ~~~python
-"""Prices and the hard cap. Money is a whole number of 1e-12 dollars, so sums are exact."""
+"""Prices, how much each model can read, and the hard cap. Money is a whole number of 1e-12 dollars, so sums are exact."""
 import asyncio
 import hashlib
 import json
@@ -881,11 +906,14 @@ class PriceSheet:
         self.sha256 = hashlib.sha256(raw).hexdigest()
         self.as_of: str = data["as_of"]
         self.models: dict[str, dict[str, Money]] = {}
+        self.context: dict[str, int] = {}               # the most tokens of prompt and reply together
         for m, row in data["models"].items():
-            if set(row) != set(COLUMNS):
-                raise ValueError(f"{m}: prices needed for exactly {COLUMNS}")
+            context = row.pop("context", None)
+            if set(row) != set(COLUMNS) or type(context) is not int or context < 1:
+                raise ValueError(f"{m}: needed are `context`, a number of tokens, and prices for exactly {COLUMNS}")
             if any(dollars(p) % 10**6 for p in row.values()):
                 raise ValueError(f"{m}: a price is finer than $0.000001 per million tokens")
+            self.context[m] = context
             self.models[m] = {c: dollars(p) // 10**6 for c, p in row.items()}      # money per token
 
     def cost(self, model: str, u: Usage) -> Money:
@@ -992,7 +1020,7 @@ from orchbench.types import Files, Goal, View
 
 HEAD = re.compile(r"^=== (goal|piece|report|assign|choice|pick)(?: (\w+))?(?: after ([\w,]+))? ===$")
 END = "=== end ==="
-NAME = re.compile(r"^[a-z]\w{0,30}$")            # what a piece may be called
+NAME = re.compile(r"^[a-z]\w{0,99}$")            # what a piece may be called
 
 ASK = {
     "solve": "ASK solve. Reply with one block per piece you add or replace: a line `=== piece NAME ===`, "
@@ -1073,13 +1101,17 @@ def next_message(last_report: str, ask: str) -> str:
 
 ~~~python
 """Runs untrusted code: no network, no view of the machine, one writable folder, hard limits."""
-import os, random, shutil, signal, stat, subprocess, tempfile, threading, time
+import os, random, secrets, shutil, signal, stat, subprocess, threading, time
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
 SCRIPT = Path(__file__).with_name("box.sh")
 SLOTS = 4                                # boxes running at once in this process
 _slots = threading.Semaphore(SLOTS)
+KILLED = b"unshare: sigprocmask unblock failed: Invalid argument\n"    # what unshare says, and leaves with 1, when
+                                         # the first process of the box was killed outright, as for lack of memory
+RAM_MB = 3300                            # the most real memory of one box, so that four fit in 15 GB
 
 
 class BoxError(Exception):
@@ -1090,9 +1122,10 @@ class BoxError(Exception):
 class Limits:
     wall_s: float
     cpu_s: int
-    mem_mb: int          # address space; Lean needs 16000 here plus its own `-M`
+    mem_mb: int          # address space per process; Lean needs 16000 here plus its own `-M`. Real memory of the
+                         # whole box, its files and shared memory included: the same, but at most RAM_MB
     procs: int = 8
-    out_mb: int = 2      # largest file and largest stdout
+    out_mb: int = 2      # largest file and largest stdout; what the code adds to /w is at most 4 times this
 
 
 @dataclass(frozen=True)
@@ -1112,29 +1145,82 @@ def run_box(work: dict[str, bytes], cmd: list[str], limits: Limits, stdin: bytes
     `ro`: folder shown read-only at /ro (its bin/ is on PATH)."""
     if os.geteuid() != 0:
         raise BoxError("the box needs root")
-    top = tempfile.mkdtemp(prefix="orchbox-", dir="/tmp")
-    try:
-        with _slots:
-            return _run(Path(top) / "w", work, cmd, limits, stdin, ro, links, collect)
-    finally:
-        shutil.rmtree(top, ignore_errors=True)
-
-
-def _run(w, work, cmd, limits, stdin, ro, links, collect):
-    w.mkdir()
-    uid = random.SystemRandom().randrange(10**5, 10**9)   # own id, so the process limit is per box
-    for name, data in work.items():
+    for name in work:
         if "/" in name or name.startswith("."):
             raise BoxError(f"bad file name {name!r}")
-        (w / name).write_bytes(data)
-    for name, src in links.items():
-        shutil.copy(src, w / name)
-    for p in (w, *w.iterdir()):
-        os.chown(p, uid, uid)
+    _clear_dead()
+    name = f"orchbox-{os.getpid()}-{secrets.token_hex(4)}"
+    w, group = Path("/tmp") / name, _own_group() / name
+    with _slots:
+        try:
+            uid = _prepare(w, group, work, limits, links)
+            return _run(w, group, uid, cmd, limits, stdin, ro, collect)
+        finally:
+            _clear(w, group)
+
+
+def _own_group() -> Path:
+    """This process's memory group. A box's group is made inside it, so a box can only get less than we have."""
+    for line in Path("/proc/self/cgroup").read_text().splitlines():
+        _, kinds, path = line.split(":", 2)
+        if "memory" in kinds.split(","):
+            return Path(f"/sys/fs/cgroup/memory{path}")
+    raise BoxError("the box needs the memory controller of cgroup v1 to limit memory")
+
+
+def _prepare(w, group, work, limits, links) -> int:
+    """Makes the memory group and /w, a file system in memory of fixed size, and fills it. Returns the box's user id."""
+    uid = random.SystemRandom().randrange(10**5, 10**9)   # own id, so the process limit is per box
+    try:
+        sizes = [len(data) for data in work.values()] + [os.path.getsize(src) for src in links.values()]
+        size = 4 * limits.out_mb * 1024 * 1024 + sum(n + 4096 for n in sizes)
+        group.mkdir()
+        (group / "memory.limit_in_bytes").write_text(str(min(limits.mem_mb, RAM_MB) * 1024 * 1024))
+        w.mkdir(0o700)
+        subprocess.run(["mount", "-t", "tmpfs", "-o", f"size={size},nr_inodes={1000 + len(sizes)},"
+                        f"mode=700,uid={uid},gid={uid},nosuid,nodev", "none", str(w)], check=True, capture_output=True)
+        for name, data in work.items():
+            (w / name).write_bytes(data)
+        for name, src in links.items():
+            shutil.copy(src, w / name)
+        for p in w.iterdir():
+            os.chown(p, uid, uid)
+    except (OSError, subprocess.CalledProcessError) as e:
+        raise BoxError(f"could not prepare the box: {e} {getattr(e, 'stderr', '')}") from e
+    return uid
+
+
+def _clear(w, group):
+    """Takes away the box's files, whatever their number or depth, and its group with anything left running in it."""
+    subprocess.run(["umount", "-l", str(w)], capture_output=True)
+    for _ in range(100):
+        try:
+            if w.exists():
+                w.rmdir()
+            if not group.exists():
+                return
+            for pid in (group / "cgroup.procs").read_text().split():
+                os.kill(int(pid), signal.SIGKILL)
+            group.rmdir()
+        except OSError:
+            time.sleep(0.05)
+    raise BoxError(f"could not clear {w} and {group}")
+
+
+@lru_cache
+def _clear_dead():
+    """Once per process: takes away boxes whose maker was killed before it could."""
+    for name in {p.name for folder in (Path("/tmp"), _own_group()) for p in folder.glob("orchbox-*-*")}:
+        maker = name.split("-")[1]
+        if maker.isdigit() and not Path("/proc", maker).exists():
+            _clear(Path("/tmp") / name, _own_group() / name)
+
+
+def _run(w, group, uid, cmd, limits, stdin, ro, collect):
     marker = b"box-ready\n"
     args = ["unshare", "-m", "-n", "-p", "-i", "-u", "-f", "--kill-child", "sh", str(SCRIPT), str(w), ro or "-",
             str(limits.cpu_s), str(limits.mem_mb), str(limits.procs), str(limits.out_mb), str(uid),
-            "sh", "-c", 'echo box-ready >&2; exec "$@"', "sh", *cmd]
+            str(group), "sh", "-c", 'echo box-ready >&2; exec "$@"', "sh", *cmd]
     cap = limits.out_mb * 1024 * 1024
     t0 = time.monotonic()
     p = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -1181,7 +1267,9 @@ def _run(w, work, cmd, limits, stdin, ro, links, collect):
     seconds = time.monotonic() - t0
     for t in ts[:2]:
         t.join(1)
-    err = bytes(bufs["e"])
+    code, err = p.returncode, bytes(bufs["e"])
+    if code == 1 and err.endswith(KILLED):
+        code, err = -signal.SIGKILL, err.removesuffix(KILLED)
     if marker not in err:
         raise BoxError(err.decode(errors="replace")[-500:] or "box did not start")
     files = {}
@@ -1195,7 +1283,7 @@ def _run(w, work, cmd, limits, stdin, ro, links, collect):
             continue
         with os.fdopen(fd, "rb") as f:
             files[name] = f.read(200 * 1024 * 1024)
-    return BoxResult(p.returncode, bytes(bufs["o"][:cap]), err.replace(marker, b"", 1), files,
+    return BoxResult(code, bytes(bufs["o"][:cap]), err.replace(marker, b"", 1), files,
                      seconds, timed_out, bool(big))
 ~~~
 
@@ -1203,10 +1291,12 @@ def _run(w, work, cmd, limits, stdin, ro, links, collect):
 
 ~~~sh
 #!/bin/sh
-# box.sh WORK RO CPU_S MEM_MB NPROC OUT_MB UID cmd...   Runs cmd with WORK as its only writable folder.
+# box.sh WORK RO CPU_S MEM_MB NPROC OUT_MB UID GROUP cmd...   Runs cmd with WORK as its only writable folder.
 # Must be started as root inside new namespaces: see box.py. RO is a read-only folder shown at /ro, or "-".
+# GROUP is the memory cgroup to run in: --as counts one process's address space, not memory held through files.
 set -eu
-W=$1 RO=$2 CPU=$3 MEM=$4 NPROC=$5 OUT=$6 ID=$7; shift 7
+W=$1 RO=$2 CPU=$3 MEM=$4 NPROC=$5 OUT=$6 ID=$7 GROUP=$8; shift 8
+echo 0 > "$GROUP/cgroup.procs"
 mount --make-rprivate /
 R=/mnt
 mount -t tmpfs -o size=16m,mode=755 none $R
