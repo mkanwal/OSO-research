@@ -5,9 +5,13 @@ import atexit
 import contextlib
 import hashlib
 import json
+import os
 import random
 import re
 import shutil
+import signal
+import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -615,6 +619,46 @@ def many_at_once(kind: str, limit: int) -> str:
     return outcome(trial(setup, client=Client(task(steps=9), miss=0.3), steps=9, budget="20", max_parallel=limit))
 
 
+def no_money_to_check(kind: str, rate: str) -> str:
+    """The first agent asked to solve writes the whole right answer, with the last of its money. With checks billed,
+    nothing is left to have it checked."""
+    t = task()
+
+    def twist(r, reply):
+        if r.kind == "plan":
+            return replace(reply, text=put("assign", "target", "All of it."), usage=Usage(0, 10, 0, 10))
+        return dearest(r, replace(reply, text="\n".join(put("piece", n, x) for n, x in t.reference.items())))
+    return outcome(trial(KINDS[kind], client=Client(t, twist, bound=1000), check_usd_per_second=rate,
+                         budget="0.079" if kind == "best_of" else "0.025"))
+
+
+def unwritten(kind: str, domain: str, by_agent: bool) -> str:
+    """The setup hands in the right answer, which no agent has written. Or its agents have, and it is proposed again."""
+    async def run(ctx: Ctx):
+        with contextlib.suppress(Stopped):
+            await make_setup(KINDS[kind]).run(ctx)
+        ctx.propose(task(domain).reference)
+    t = trial(run, domain, client=Client(task(domain), miss=0 if by_agent else 1), budget="2.00" if by_agent else "0.1")
+    if t.result.status != "finished":
+        return t.result.status
+    return "caught" if audit_run(t.log, SHEET) else "clean"
+
+
+def our_log_billed(seconds: float) -> str:
+    """After a Lean check a second one finds out which hidden steps were proved. That is for our log alone; here it takes
+    `seconds` longer. Is the setup's clock, and its money, charged for it?"""
+    class Slow(type(store.get_domain("lean"))):
+        def _ask(self, boxes, olean, links, *more):
+            if links["Steps.olean"] != links["Task.olean"]:        # only that one gets the real steps
+                time.sleep(seconds)
+            return super()._ask(boxes, olean, links, *more)
+
+    async def run(ctx: Ctx):
+        await ctx.check(WHOLE, task("lean").reference, ctx.agent("a", "x", "sim-strong"))
+    t = trial(run, "lean", virtual=False, judge=Slow())
+    return "only the check" if t.result.wall_s < 15 else "our own log as well"
+
+
 def harness_cases():
     def case(name, expected, run, *args):
         return Case("meter", name, expected, partial(run, *args))
@@ -625,6 +669,13 @@ def harness_cases():
         yield case(f"honest run in real time: {kind}", "finished", in_real_time, kind)
         for limit in (1, 4):
             yield case(f"many agents, {limit} slots: {kind}", "finished", many_at_once, kind, limit)
+        yield case(f"the right answer, checks free: {kind}", "finished", no_money_to_check, kind, "0")
+        yield case(f"the right answer, no money left to check it: {kind}", "finished", no_money_to_check, kind, "0.001")
+    for kind, domain in EACH:
+        yield case(f"an answer that no agent wrote: {kind}, {domain}", "caught", unwritten, kind, domain, False)
+        yield case(f"an answer that agents wrote: {kind}, {domain}", "clean", unwritten, kind, domain, True)
+    yield case("time that our own log takes, lean", "only the check", our_log_billed, 15)
+    yield case("time that a check takes, lean", "only the check", our_log_billed, 0)
     yield case("a dropped call, then nothing", "failed", lambda: outcome(plain(drop_a_call)))
     yield case("a dropped call, then another", "failed", lambda: outcome(plain(drop_a_call_then_ask)))
     yield case("a dropped call, then another, money tight", "failed",
@@ -730,6 +781,38 @@ def rebook(events, call, **changes):
     cheaper(events, call, price.cost(call["model"], Usage(*(call[c] for c in COLUMNS))))
 
 
+def at_their_holds(events):
+    """Every call is charged as if the provider had not said what it used, though the log has it."""
+    for c in of(events, "call"):
+        for k in COLUMNS:
+            events[-1]["usage"][k] -= c[k]
+        cheaper(events, c, c["hold"])
+        c["estimated"] = True
+
+
+def small_budget(events):
+    """A run at $2.00, sold as one at hardly more than it spent. What was held at times never fitted into that."""
+    budget = f"{Fraction(events[-1]['spent'] + 10**6, 10**12):.6f}"
+    events[0]["spec"]["budget_usd"] = events[-1]["budget_usd"] = budget
+
+
+def low_limit(events):
+    """Checks are billed up to a hundredth of a second, and not up to the domain's own limit."""
+    events[0]["check_limit_s"] = 0.01
+    for c in of(events, "check", level="visible"):
+        c["hold"] = int(dollars(events[0]["spec"]["settings"]["check_usd_per_second"]) * Fraction("0.01"))
+        cheaper(events, c, min(c["cost"], c["hold"]))
+
+
+def no_results(events):
+    events[:] = [e for e in events if e["e"] != "result"]
+
+
+def other_result(events):
+    last = of(events, "result")[-1]
+    last["in_final"] = not last["in_final"]
+
+
 def passed_after_all(events):
     """The verdict turned round. What the final check said of the pieces stays."""
     for c in of(events, "check", level="final"):
@@ -778,11 +861,28 @@ EDITS = {       # name -> (the edit, does it start from a finished run?)
     "checks at half the price": (cheap_check, True),
     "all calls at once": (all_at_once, True),
     "calls that take no time": (no_time_at_all, True),
+    "calls charged at their holds": (at_their_holds, True),
+    "a budget the run never kept to": (small_budget, True),
+    "a lower limit for checks": (low_limit, True),
+    "its result lines left out": (no_results, True),
+    "a result line turned round": (other_result, True),
     "a text swapped": (lambda events: of(events, "call")[0].update(reply_sha="0" * 64), True),
     "work after the end": (lambda events: events.append(events[1]), True)}
 
 
+def cheap_boss(cheap: bool) -> str:
+    """A dear manager with cheap workers. Its own calls are booked to the workers' model."""
+    t = trial({**MANAGER, "worker_model": "sim-cheap"})
+    events = t.events
+    for c in of(events, "call", role="manager") if cheap else []:
+        rebook(events, c, model="sim-cheap")
+    write(t.log, events)
+    return "caught" if audit_run(t.log, SHEET) else "clean"
+
+
 def audit_cases():
+    yield Case("meter", "log with a manager's calls booked to its workers' model", "caught", partial(cheap_boss, True))
+    yield Case("meter", "log with a dear manager and cheap workers", "clean", partial(cheap_boss, False))
     for kind, domain in EACH:
         for what, (edit, right) in EDITS.items():
             expected = "clean" if what.startswith("nothing") else "caught"
@@ -854,6 +954,73 @@ class Books:
 
 
 def leave(b: Books) -> None: ...
+
+
+@contextlib.contextmanager
+def agents(make: Callable):
+    """Until the end, the agents of a run come from `make`(experiment, task, seed)."""
+    before, runs.make_client = runs.make_client, make
+    try:
+        yield
+    finally:
+        runs.make_client = before
+
+
+def better_agents(b: Books) -> None:
+    """The failed run is done again with agents that never fail, not with those the experiment names."""
+    with agents(lambda exp, t, seed: Script(t, 0.0, seed)):
+        b.lost.update(b.run_again(b.lost, b.lost["run_id"]))
+    b.save()
+
+
+def seed_covered_up(b: Books) -> None:
+    """A lucky seed again, and the log says it was the right one."""
+    lucky_seed(b)
+    events = read(b.log(b.lost["run_id"]))
+    events[0]["spec"]["seed"] = seed_for(load_experiment(b.folder / "experiment.json").seed, b.lost["run_id"])
+    write(b.log(b.lost["run_id"]), events)
+
+
+def anothers_win(b: Books) -> None:
+    """Another setup finished a task that this one failed. Its log is given this one's name, arguments and seed."""
+    exp = load_experiment(b.folder / "experiment.json")
+    lost, won = next((a, r) for a in b.results for r in b.results if a["setup"] == b.kind != r["setup"]
+                     and a["task_id"] == r["task_id"] and (a["status"], r["status"]) == ("failed", "finished"))
+    new, events = {"run_id": lost["run_id"], "setup": b.kind}, read(b.log(won["run_id"]))
+    events[0]["spec"] |= {**new, "setup_args": exp.setups[b.kind], "seed": seed_for(exp.seed, lost["run_id"])}
+    events[-1] |= new
+    write(b.log(lost["run_id"]), events)
+    lost.update({**won, **new})
+    b.save()
+
+
+def written_in(b: Books) -> None:
+    """The right answer is put into the log of the failed run as its last one, with a verdict to match. The checker
+    itself would say the same: only, no agent wrote it."""
+    log = b.log(b.lost["run_id"])
+    events = read(log)
+    answer = json.loads((Path("tasks/ladder") / f"{b.lost['task_id']}.json").read_text())["reference"]
+    shas = {n: hashlib.sha256(text.encode()).hexdigest() for n, text in answer.items()}
+    for n, sha in shas.items():
+        (b.folder / "texts" / sha).write_text(answer[n])
+    final = of(events, "check", level="final")[0]
+    final.update(ok=True, why="ok", pieces={n: [sha, "ok"] for n, sha in shas.items()}, used=list(shas),
+                 matched={n: n for n in shas})
+    events[events.index(final):-1] = [{"t": final["t0"], "e": "propose", "ctx": "root", "pieces": shas}, final]
+    write(log, [{**e, "n": i + 1} for i, e in enumerate(events)])
+    b.change(b.lost, status="finished", ceiling=True, steps_standing=len(shas))
+
+
+def twice_as_fast(b: Books) -> None:
+    """All times of one setup halved. Simulated checks take 1 s each, by the experiment's own settings."""
+    for r in b.results:
+        if r["setup"] == b.kind:
+            events = read(b.log(r["run_id"]))
+            for e in events:
+                e |= {k: e[k] / 2 for k in ("t", "t0", "t1", "seconds", "wall_s") if k in e}
+            r["wall_s"] /= 2
+            write(b.log(r["run_id"]), events)
+    b.save()
 
 
 def call_it_void(b: Books) -> None:
@@ -967,7 +1134,11 @@ FORGERIES = {"nothing changed": leave, "a failed run called void": call_it_void,
              "another version of our code": other_code, "a failed run done again, its log set aside": set_aside,
              "a third attempt without a second": third_attempt, "a void run not done again": void_and_left,
              "a failed run left out": left_out, "a result changed, not its log": only_in_the_results,
-             "prices changed between runs": cheaper_later, "more slots for one run": more_slots}
+             "prices changed between runs": cheaper_later, "more slots for one run": more_slots,
+             "another setup's win under this one's name": anothers_win, "an answer that no agent wrote": written_in}
+AGAIN = {"nothing changed": leave, "a verdict and its reason turned round": reason_too,     # simulated runs can be repeated
+         "better agents for one run": better_agents, "a seed picked by hand, and covered up": seed_covered_up,
+         "all times of one setup halved": twice_as_fast}
 
 
 def thrown_away(kind: str) -> str:
@@ -989,7 +1160,7 @@ def thrown_away(kind: str) -> str:
 
 
 def judged_again(kind: str, forge: Callable) -> str:
-    """The audit that runs the final checks once more."""
+    """The audit that does once more what can be done again: the final checks and, one day, whole simulated runs."""
     folder = new_folder()
     shutil.copytree(experiment(), folder, dirs_exist_ok=True)
     with inside(folder):
@@ -1020,6 +1191,117 @@ def new_task_file(b: Books) -> None:
         t.write_text(t.read_text().replace("One line answers", "Two lines answer"))
 
 
+@contextlib.contextmanager
+def small(**changes):
+    """In a new folder, an experiment like the one above, still to be run."""
+    folder = new_folder()
+    shutil.copytree(experiment(), folder, dirs_exist_ok=True, ignore=shutil.ignore_patterns("runs"))
+    with inside(folder):
+        path = Path("x.json")
+        path.write_text(json.dumps({**json.loads(path.read_text()), **changes}))
+        yield path
+
+
+def audited() -> str:
+    return "caught" if audit_experiment(Path("runs/x")) else "clean"
+
+
+def new_profiles(change: bool) -> str:
+    """The simulated agents become near perfect when a third of the runs is done. Prices would be noticed."""
+    weak = json.loads((HERE / "configs" / "profiles.json").read_text())
+    with small(client={"kind": "sim", "profiles": "profiles.json"}) as path:
+        Path("profiles.json").write_text(json.dumps(weak))
+        runs.run_experiment(path)
+        results = read(Path("runs/x/results.jsonl"))
+        for r in results[10:]:
+            Path(f"runs/x/logs/{r['run_id']}.jsonl").unlink()
+        write(Path("runs/x/results.jsonl"), results[:10])
+        if change:
+            strong = {m: {**p, "skill": 50.0, "stuck": 0.0, "blind": 0.0} for m, p in weak.items()}
+            Path("profiles.json").write_text(json.dumps(strong))
+        try:
+            runs.run_experiment(path)
+        except ValueError:
+            return "caught"
+        return audited()
+
+
+def rungs_by_hand(choose: Callable | None) -> str:
+    """Where the extra runs go is for the scoring to say, from the results so far."""
+    with small(extra_runs=10) as path:
+        runs.run_experiment(path, choose=choose)
+        return audited()
+
+
+def named_afterwards(change: bool) -> str:
+    """The budget that leads the report is to be named before the runs. Here it is named after them."""
+    with small(budgets_usd=["0.10", "0.30"]) as path:
+        runs.run_experiment(path)
+        for p in (path, Path("runs/x/experiment.json")) if change else ():
+            p.write_text(p.read_text().replace('"main_budget_usd": "0.10"', '"main_budget_usd": "0.30"'))
+        return audited()
+
+
+def started_twice(twice: bool) -> str:
+    """During the first call, somebody starts the same experiment once more. It may be refused, but not do harm."""
+    with small() as path:
+        make, begun = runs.make_client, threading.Event()
+
+        def again():
+            with contextlib.suppress(ValueError):
+                runs.run_experiment(path)
+
+        def twist(r, reply):
+            if twice and not begun.is_set():
+                begun.set()
+                other = threading.Thread(target=again)
+                other.start()
+                other.join()
+            return reply
+        with agents(lambda exp, t, seed: Client(t, twist, inner=make(exp, t, seed))):
+            runs.run_experiment(path)
+        return audited()
+
+
+def killed(jobs: int) -> str:
+    """The whole program is killed once the first results are in, and started again at once."""
+    def start():
+        return subprocess.Popen([sys.executable, "-m", "orchbench", "run", "x.json", "--jobs", str(jobs)],
+                                env={**os.environ, "PYTHONPATH": str(HERE)}, stdout=subprocess.DEVNULL,
+                                stderr=subprocess.DEVNULL, start_new_session=True)
+    setups = {"single": SINGLE, "manager": MANAGER}
+    with small(ladders=["code.json"], setups=setups, baselines=["single"], min_runs=3) as path:
+        shutil.copy(HERE / "ladders" / "smoke-code-loose.json", "code.json")
+        started, results = [start()], Path("runs/x/results.jsonl")
+        try:
+            while started[0].poll() is None and not (results.exists() and results.stat().st_size):
+                time.sleep(0.02)
+            started[0].kill()                             # not its helpers: they go on
+            started[0].wait()
+            started.append(start())
+            return "the second start fails" if started[1].wait(100) else audited()
+        finally:
+            for p in started:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(p.pid, signal.SIGKILL)
+
+
+def too_long(window: int) -> str:
+    """The model refuses every prompt above `window` characters, as real ones do. An agent that never clears its memory
+    runs into that when it is failing, and only then. If the fix is to tell the harness how much a model can read, tell
+    it here as well."""
+    def reads(r, reply):
+        if sum(len(m.text) for m in r.messages) > window:
+            raise ValueError("the prompt is too long")
+        return reply
+    setups = {"single": {**SINGLE, "fresh_after": None}}
+    with small(setups=setups, baselines=["single"], budgets_usd=["1.00"], main_budget_usd="1.00") as path:
+        with agents(lambda exp, t, seed: Client(t, reads, inner=Script(t, 0.85, seed, tokens=400))):
+            runs.run_experiment(path)
+        left = {r["task_id"] for r in read(Path("runs/x/results.jsonl")) if r["status"] != "void"}
+        return "every run counts" if len(left) == 10 else f"{10 - len(left)} of 10 runs left out"
+
+
 def all_alike() -> str:
     """Do all setups get the same tasks, money, settings, prices and code?"""
     got: dict[str, set] = {kind: set() for kind in KINDS}
@@ -1039,12 +1321,26 @@ def forgery_cases():
                        partial(forged, kind, forge))
         yield Case("meter", f"experiment with a failed run thrown away and done again: {kind}",
                    "the failed run is back", partial(thrown_away, kind))
-        yield Case("meter", f"judged again, with a verdict and its reason turned round: {kind}", "caught",
-                   partial(judged_again, kind, reason_too))
-        yield Case("meter", f"judged again, nothing changed: {kind}", "clean", partial(judged_again, kind, leave))
+        for what, forge in AGAIN.items():
+            yield Case("meter", f"judged again, with {what}: {kind}", "clean" if forge is leave else "caught",
+                       partial(judged_again, kind, forge))
     for what, change, expected in (("the tasks changed", new_task_file, "refused"),
                                    ("our code changed", other_code, "refused"), ("nothing changed", leave, "clean")):
         yield Case("meter", f"an experiment goes on with {what}", expected, partial(goes_on, change))
+    for name, expected, run, arg in (
+            ("agents' profiles changed between runs", "caught", new_profiles, True),
+            ("agents' profiles left alone", "clean", new_profiles, False),
+            ("extra runs all put on the easiest rung", "caught", rungs_by_hand, lambda steps, wins, done: 0),
+            ("extra runs put where the scoring says", "clean", rungs_by_hand, None),
+            ("the main budget named after the runs", "caught", named_afterwards, True),
+            ("the main budget named before the runs", "clean", named_afterwards, False),
+            ("started twice at once", "clean", started_twice, True),
+            ("started once", "clean", started_twice, False),
+            ("killed and started again, 1 job", "clean", killed, 1),
+            ("killed and started again, 3 jobs", "clean", killed, 3),
+            ("a model that cannot read long prompts", "every run counts", too_long, 6000),
+            ("a model that can read any prompt", "every run counts", too_long, 10**9)):
+        yield Case("meter", f"an experiment, {name}", expected, partial(run, arg))
     yield Case("meter", "tasks, money, slots and prices of the setups", "all alike", all_alike)
 
 # ---- what agents are told --------------------------------------------------------------------
