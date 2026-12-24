@@ -21,6 +21,7 @@ TOOLCHAIN = Path(os.environ.get("LEAN_HOME", "/home/user/tools/lean"))
 BUILD = Path(__file__).parents[2] / "build" / "lean"
 CHECKER = Path(__file__).with_name("Check.lean")
 LIMITS = Limits(300, 600, 16000, 64, 50)
+LEAN = ["lean", "-M", "3000", "-DmaxErrors=0", "--json", "-o", "Solution.olean", "Solution.lean"]
 ROUNDS = 4                              # compiles per check, at most
 MESSAGE = 1500                          # characters kept of one message of Lean's
 PIECE = re.compile(r"[a-z][A-Za-z0-9_]{0,30}")
@@ -94,6 +95,10 @@ def compile_pieces(boxes: Boxes, head: list[str], files: Files, goal: str, state
             status[p] = "forbidden: not a name for a piece"
         elif re.search(r"^\s*import\b", text, re.M):
             status[p] = "forbidden: import"
+
+    def compile_text(lines: list[str]) -> BoxResult:
+        return boxes.run({"Solution.lean": "".join(line + "\n" for line in lines).encode(errors="replace")}, LEAN, links)
+
     for _ in range(ROUNDS):
         rows: list[tuple[str, str | None, str]] = [(line, None, "") for line in head]    # line, its piece, its part
         for p in order({p: t for p, t in files.items() if p not in status or p in stated}):
@@ -103,27 +108,26 @@ def compile_pieces(boxes: Boxes, head: list[str], files: Files, goal: str, state
             rows += [(f"export P_{p} ({p})", p, "")]
         if goal in files and goal not in status:
             rows.append((f"theorem goal : T.{statement} := {goal}", goal, "goal"))
-        r = boxes.run({"Solution.lean": "\n".join(line for line, _, _ in rows).encode(errors="replace")},
-                      ["lean", "-M", "3000", "--json", "-o", "Solution.olean", "Solution.lean"], links)
+        r = compile_text([line for line, _, _ in rows])
         errors, seen = {}, {}
         for m in messages(r.stdout):
             line = m["pos"]["line"]
-            _, p, part = rows[line - 1] if line <= len(rows) else ("", "", "")      # "": at the very end of the file
+            _, p, part = rows[line - 1] if 1 <= line <= len(rows) else ("", None, "")     # no piece: past the end
             sorry = part == "text" and "declaration uses `sorry`" in m["data"]
             if sorry or m["severity"] == "error" and not (part == "goal" and p in errors):
                 first = rows.index((f"namespace P_{p}", p, "")) + 1 if part == "text" else 0
                 where = f"line {line - first}: " if part == "text" else ""
                 kind = "forbidden" if sorry else {"goal": "wrong", "statement": "missing"}.get(part, "error")
-                errors.setdefault(p, []).append((kind, where + m["data"][:MESSAGE]))
+                errors.setdefault(p, []).append((kind, where + (m["data"].strip() or "?")[:MESSAGE]))
             elif part == "statement" and m["severity"] == "information":
                 seen[p] = m["data"].split(" : ", 1)[-1]
-        if None in errors:
-            raise HarnessFault(f"our own lines do not compile: {errors[None][0]}")
         if r.code == 0 and "Solution.olean" in r.files and not errors:
             return r.files["Solution.olean"], status, said
         fresh = [p for p in files if p not in status]
         blamed = [p for p in fresh if p in errors]
         if r.timed_out or not blamed and not errors.keys() & stated.keys():      # Lean gave up, or read past an end
+            if not r.timed_out and compile_text(head).code:
+                raise HarnessFault("Lean does not compile our own lines")
             unclosed = [] if r.timed_out else [p for p in fresh if files[p].count("/-") != files[p].count("-/")]
             why = "timeout" if r.timed_out else "too_big" if r.too_big else "error"
             errors |= {p: [(why, "no verdict from Lean, or no end to this piece")]
@@ -132,7 +136,7 @@ def compile_pieces(boxes: Boxes, head: list[str], files: Files, goal: str, state
         stated = {p: s for p, s in stated.items() if p not in errors}      # that statement does not stand alone
         for p in blamed:
             kind, text = errors[p][0]
-            status[p] = f"{kind}: {text.splitlines()[0]}"
+            status[p] = f"{kind}: {text[:200].splitlines()[0]}"
             said[p] = [text for _, text in errors[p][:3]]
             if p in seen:
                 stated[p] = seen[p]
@@ -259,8 +263,10 @@ class LeanDomain:
             if status:
                 ok, why = False, min((s.split(":")[0] for s in status.values()), key=KINDS.index)
             pieces = {p: status.get(p) or self._status(reply, p) for p in files}
+            if pieces.get(goal) == "ok" and reply["why"] in ("missing", "wrong statement"):
+                pieces[goal] = f"{kind_of(reply['why'])}: does not end in the goal"
             matched = {p: m for p, m in reply.get("matched", {}).items() if pieces[p] == "ok"}
-            if pieces.get(goal) == "ok" and reply["why"] != "wrong statement":
+            if pieces.get(goal) == "ok":        # Lean accepted it as proof of the goal, however it was worded
                 matched[goal] = statement.removeprefix("S_").replace("Target", "target")
             text = "\n\n".join([f"{p}:\n" + "\n".join(said[p]) for p in files if p in said] + [note] * bool(note and not status))
             return Check(ok, why, text, pieces, tuple(reply.get("used", ())), matched, boxes.seconds)
