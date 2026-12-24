@@ -70,6 +70,7 @@ One line each. The source and full wording are in `specs/decision-log.md`.
 - Same budget on every rung, run at two or three levels; amounts not set (chat 2026-12-24).
 - Ranking counts finished tasks only; checked partial progress is logged beside it, never ranked (chat 2026-12-24).
 - Main ladder hides the intermediate steps and alone ranks; a smaller steps-given set is diagnosis only (chat 2026-12-24).
+- Two kinds of task, loose and tight, each with its own ladder and reported separately (chat 2026-12-24).
 - Measures, under a fixed budget: hardest task achieved on a difficulty ladder, and efficiency at fixed difficulty; tokens, dollars and wall-clock all ranked; judged from a startup customer's view and for research truth (goals-2).
 - Domains: coding and math (proofs that need intermediate lemmas); both verifiable (chat 2026-12-14).
 - Overnight build approved 2026-12-24 (five parts, no real models, no model money, no pull request); scope and limits in the decision log (chat).

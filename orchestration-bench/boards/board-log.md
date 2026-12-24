@@ -22,3 +22,4 @@ The PM appends one line per change, newest last. Finished task rows move here fr
 - 2026-12-24: question 3 (ranking on finished tasks only, partial progress logged) settled.
 - 2026-12-24 12:18 UTC: overnight build approved and started; hourly restart check scheduled. Milestones: design, harness, generators, cheat-proofing, practice run, report page.
 - 2026-12-24: question 4, first half (steps hidden, given set for diagnosis) settled.
+- 2026-12-24: question 4, second half (loose and tight ladders, reported separately) settled.
