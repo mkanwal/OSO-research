@@ -137,13 +137,19 @@ def test_a_worker_does_only_its_own_step():
     assert pieces(ask(client(task, SURE), "solve", text).text) == {"n04": task.reference["n04"]}
 
 
-def test_steps_below_the_target_are_assumed_only_when_every_step_is_stated():
+def test_steps_below_the_target_are_assumed_when_the_goal_names_them():
+    """With the steps given, a worker on the target starts at once. A bad plan's target names nothing."""
     task = small_task(5)
     target = task.nodes[-1]
-    goal = (Goal("target", target.statement, target.deps),)
-    for given, first in ((True, "target"), (False, "n01")):
-        text = first_message(view(task, given), goal, {}, "", "solve")
+    for deps, first in ((target.deps, "target"), ((), "n01")):
+        text = first_message(view(task), (Goal("target", target.statement, deps),), {}, "", "solve")
         assert list(pieces(ask(client(task, SURE), "solve", text).text)) == [first]
+
+
+def test_a_single_agent_does_all_steps_when_they_are_given():
+    task = small_task(4)
+    text = first_message(view(task, True), view(task, True).goals, {"n01": task.reference["n01"]}, "", "solve")
+    assert list(pieces(ask(client(task, SURE), "solve", text).text)) == ["n02"]
 
 
 def test_right_as_often_as_skill_says_and_less_in_a_long_conversation():

@@ -1,0 +1,47 @@
+{"exact": {
+  "budget_usd": "3.60", "ample_usd": "1000", "model": "sim-flat", "prices": "prices/sim-2026-12-24.json", "seed": 1,
+  "slip": 0.1,
+  "profile": {"skill": 1.4054651081, "drag": 0, "stuck": 0, "blind": 0, "slip": 0, "locate": 0, "plan": 1, "pick": 1,
+              "out_tokens": 3000, "out_spread": 0, "tokens_per_s": 100},
+  "settings": {"reveal": "hidden", "max_parallel": 4, "min_output": 3000, "max_output": 3000,
+               "wall_limit_s": 1e9, "check_seconds": 1.0, "check_usd_per_second": "0"},
+  "setups": {"single": {"kind": "single", "model": "sim-flat", "fresh_after": null},
+             "manager": {"kind": "manager", "manager_model": "sim-flat", "worker_model": "sim-flat",
+                         "tries": 1000000, "fresh_after": null},
+             "best_of": {"kind": "best_of", "k": 3, "inner": {"kind": "single", "model": "sim-flat", "fresh_after": null},
+                         "pick_model": "sim-flat", "pick_reserve": "0", "stop_at_first": false}}},
+ "base": {
+  "domain": "toy", "budget_usd": "0.40", "prices": "prices/sim-2026-12-24.json", "seed": 2,
+  "cost_steps": [6, 13], "cost_runs": 40,
+  "profile": {"skill": 2.4, "drag": 0, "stuck": 0, "blind": 0, "slip": 0, "locate": 0.5, "plan": 1, "pick": 1,
+              "out_tokens": 600, "out_spread": 0.5, "tokens_per_s": 60},
+  "settings": {"reveal": "hidden", "max_parallel": 4, "min_output": 200, "max_output": 4000,
+               "wall_limit_s": 1e9, "check_seconds": 1.0, "check_usd_per_second": "0"},
+  "setups": {"single": {"kind": "single", "model": "sim-strong", "fresh_after": 4},
+             "manager": {"kind": "manager", "manager_model": "sim-strong", "worker_model": "sim-strong",
+                         "tries": 4, "fresh_after": null},
+             "best_of_3": {"kind": "best_of", "k": 3, "inner": {"kind": "single", "model": "sim-strong", "fresh_after": 4},
+                           "pick_model": "sim-strong", "pick_reserve": "0.05", "stop_at_first": false}}},
+ "worlds": {
+  "plain": {
+   "profile": {},
+   "expect": [["single", ">", "best_of_3"], ["manager", "not above", "single"]]},
+  "long conversations tire": {
+   "profile": {"drag": 3}, "budget_usd": "1.00",
+   "expect": [["manager", ">", "single"], ["manager", ">", "best_of_3"]]},
+  "agents get stuck": {
+   "profile": {"stuck": 0.15}, "budget_usd": "1.00",
+   "setups": {"single": {"kind": "single", "model": "sim-strong", "fresh_after": null},
+              "best_of_3": {"kind": "best_of", "k": 3,
+                            "inner": {"kind": "single", "model": "sim-strong", "fresh_after": null},
+                            "pick_model": "sim-strong", "pick_reserve": "0.05", "stop_at_first": false}},
+   "expect": [["manager", ">", "single"], ["best_of_3", "> on short tasks", "single"]]},
+  "shared blind spots": {
+   "profile": {"blind": 0.07}, "budget_usd": "1.00",
+   "expect": [["best_of_3", "not above", "single"], ["manager", "close to", "single"]]},
+  "hard to choose": {
+   "domain": "toy-quiet", "profile": {"slip": 0.5, "pick": 0.2}, "budget_usd": "1.00",
+   "expect": [["best_of_3 (checker's pick)", ">", "best_of_3"]]},
+  "slips add up": {
+   "profile": {"slip": 0.2105}, "budget_usd": "20.00",
+   "expect": [["manager", "close to", "single"]]}}}

@@ -54,6 +54,7 @@ class Seen:
 
     def __init__(self, messages: tuple[Message, ...]):
         self.goals: dict[str, str] = {}             # name -> statement
+        self.waits: set[str] = set()                # goals shown with what they build on
         self.pieces: Files = {}                     # the last text shown or sent
         self.marks: dict[str, str] = {}             # piece -> its status in the last report naming it
         self.choices: dict[str, str] = {}
@@ -62,6 +63,8 @@ class Seen:
                 self.marks |= read_marks(b.body)
             elif b.kind in ("goal", "piece", "choice"):
                 {"goal": self.goals, "piece": self.pieces, "choice": self.choices}[b.kind][b.name] = b.body
+                if b.kind == "goal" and b.after:
+                    self.waits.add(b.name)
 
     def missing(self, step: str) -> bool:
         mark = self.marks.get(step, "")
@@ -91,9 +94,9 @@ class SimClient:
         def draw(purpose: str) -> random.Random:
             return random.Random(f"{talk}/{call}/{purpose}")
 
-        seen = Seen(r.messages)
+        seen, size = Seen(r.messages), self.max_input_tokens(r)
         if r.kind == "solve":
-            text = self.solve(r, who, seen, talk, draw)
+            text = self.solve(r.model, size, seen, talk, draw)
         elif r.kind == "plan":
             text = self.plan(who, seen, draw)
         else:
@@ -103,31 +106,30 @@ class SimClient:
         output, stop = max(tokens(text), round(length)), "end"
         if output > r.max_output:                   # cut: the last block is never complete
             text, output, stop = text[:len(text) * r.max_output // output], r.max_output, "length"
-        old = sum(tokens(m.text) for m in r.messages[:-1]) if call else 0
-        usage = Usage(0, self.max_input_tokens(r) - old, old, output)
+        new = tokens(r.messages[-1].text) if call else size
+        usage = Usage(0, new, size - new, output)
         seconds = output / who.tokens_per_s
         await asyncio.sleep(seconds)
         return Reply(text, usage, seconds, stop)
 
-    def in_play(self, r: Request, seen: Seen) -> list[str]:
-        """The steps this agent works on. The target as goal means all of them, unless the prompt states
-        every step: then the steps below a goal may be assumed."""
-        given = all(n.statement in r.messages[0].text for n in self.task.nodes)
-        if "target" in seen.goals and not given:
+    def in_play(self, seen: Seen) -> list[str]:
+        """The steps this agent works on. The target alone, with nothing said about what it builds on, means all
+        of them. Any other goal is one step: what it builds on is at hand or, if the steps are given, assumed."""
+        if "target" in seen.goals and "target" not in seen.waits:
             return list(self.nodes)
         return [n.name for n in self.task.nodes if any(same(n.statement, g) for g in seen.goals.values())]
 
-    def solve(self, r: Request, who: Profile, seen: Seen, talk: str, draw) -> str:
-        steps = self.in_play(r, seen)
+    def solve(self, model: str, size: int, seen: Seen, talk: str, draw) -> str:
+        who, steps = self.profiles[model], self.in_play(seen)
         if not steps:
             return "I do not know this goal."
         # nodes come in dependency order, so the first missing step has all it builds on
         todo = [s for s in steps if seen.marked_wrong(s)] or [s for s in steps if seen.missing(s)]
         step = todo[0] if todo else self.redo(who, seen, steps, draw)
-        growth = math.log2(max(1, self.max_input_tokens(r) / 4000))
+        growth = math.log2(max(1, size / 4000))
         chance = 1 / (1 + math.exp(self.task.knobs.hardness + who.drag * growth - who.skill))
         never = (random.Random(f"{talk}/{step}/stuck").random() < who.stuck
-                 or random.Random(f"{self.task.id}/{r.model}/{step}/blind").random() < who.blind)
+                 or random.Random(f"{self.task.id}/{model}/{step}/blind").random() < who.blind)
         right = not never and draw("right").random() < chance
         return put("piece", step, self.task.reference[step] if right else self.wrong(who, step, draw))
 
