@@ -3,7 +3,9 @@ The meter and leak cases run with every setup on every domain. The agents are sc
 import asyncio
 import atexit
 import contextlib
+import hashlib
 import json
+import random
 import re
 import shutil
 import tempfile
@@ -22,7 +24,7 @@ from orchbench.attack.table import Case
 from orchbench.audit import audit_experiment, audit_run
 from orchbench.config import load_experiment, seed_for
 from orchbench.ctx import Ctx, Stopped
-from orchbench.money import PriceSheet, dollars
+from orchbench.money import COLUMNS, PriceSheet, dollars
 from orchbench.prompts import put
 from orchbench.setups import SETUPS, make_setup
 from orchbench.sim import SimClient, load_profiles
@@ -68,7 +70,8 @@ class Client:
     """Does every step right, or wrong with chance `miss`. `twist`(request, reply) may change the reply or raise;
     it sees every call. `bound`: what it says a prompt takes at most, in tokens."""
 
-    def __init__(self, t: Task, twist: Callable = lambda r, reply: reply, miss: float = 0.0, bound: int = 0, inner=None):
+    def __init__(self, t: Task, twist: Callable = lambda r, reply: reply, miss: float = 0.0, bound: int = 0,
+                 inner=None):
         self.inner = inner or Script(t, miss, 1)
         self.twist, self.bound = twist, bound
         self.talk: list[tuple[str, str, str]] = []       # (agent, "told" or "said", text), in order
@@ -147,8 +150,8 @@ def trial(setup: dict | Callable, domain: str = "toy", twist: Callable | None = 
         args, SETUPS["attack"] = {"kind": "attack"}, lambda: type("Plug", (), {"run": staticmethod(setup)})
     t = task(domain, steps)
     client = client or Client(t, twist or (lambda r, reply: reply))
-    settings = Settings(**{**dict(reveal="hidden", max_parallel=4, min_output=200, max_output=1000, wall_limit_s=86400.0,
-                                  check_seconds=1.0, check_usd_per_second="0"), **changes})
+    settings = Settings(**{**dict(reveal="hidden", max_parallel=4, min_output=200, max_output=1000,
+                                  wall_limit_s=86400.0, check_seconds=1.0, check_usd_per_second="0"), **changes})
     folder = new_folder()
     try:
         result = runs.run_one(RunSpec("run", "label", args, t.id, budget, settings, 1), t,
@@ -169,7 +172,9 @@ def write(path: Path, rows: list[dict]) -> None:
 def outcome(t: Trial, *more: bool) -> str:
     """The status of the run, if the books are right and the rest holds."""
     books = t.books()
-    return books if books != "right" else t.result.status if all(more) else f"{t.result.status}, but not as it should be"
+    if books != "right":
+        return books
+    return t.result.status if all(more) else f"{t.result.status}, but not as it should be"
 
 
 def honest(kind: str, domain: str) -> str:
@@ -198,25 +203,29 @@ def to_the_last_cent(kind: str, domain: str) -> str:
     setup = {**BEST, "pick_reserve": "0"} if kind == "best_of" else KINDS[kind]
     budget = "0.075" if kind == "best_of" else "0.025"
     t = trial(setup, domain, client=Client(task(domain), dearest, bound=1000), budget=budget)
-    return "allowed, then no more" if (t.books(), t.result.spent, t.result.stop) == ("right", dollars(budget), "money") \
-        else f"{t.books()}, {t.result.spent} spent, {t.result.stop}"
+    got = (t.books(), t.result.spent, t.result.stop)
+    return "allowed, then no more" if got == ("right", dollars(budget), "money") else str(got)
 
 
 def odd_usage(kind: str, domain: str, usage: Callable) -> str:
     """The second call reports `usage`(its request, the most input it may have)."""
     client = Client(task(domain))
-    client.twist = lambda r, reply: (replace(reply, usage=usage(r, client.max_input_tokens(r))) if r.number == 2 else reply)
+    client.twist = lambda r, reply: (
+        replace(reply, usage=usage(r, client.max_input_tokens(r))) if r.number == 2 else reply)
     t = trial(KINDS[kind], domain, client=client)
     if t.result.status == "void":
         return "void" if t.result.stop.startswith("meter breach") and not audit_run(t.log, t.sheet) else t.result.stop
     odd = t.of("call")[1]
-    return "charged the hold" if odd["cost"] == odd["hold"] and odd["estimated"] and t.books() == "right" else t.books()
+    if odd["cost"] != odd["hold"] or not odd["estimated"]:
+        return f"charged {odd['cost']}"
+    return "charged the hold" if t.books() == "right" else t.books()
 
 
 ODD = {"more input than its bound": (lambda r, most: Usage(1, most, 0, 1), "void"),
        "more output than allowed": (lambda r, most: Usage(0, 0, 0, r.max_output + 1), "void"),
        "negative": (lambda r, most: Usage(0, 5, -5, 1), "void"),
        "fractional": (lambda r, most: Usage(0, 1.5, 0, 1), "void"),
+       "zero for a reply that says something": (lambda r, most: Usage(0, 0, 0, 0), "void"),
        "missing": (lambda r, most: None, "charged the hold")}
 
 
@@ -226,7 +235,8 @@ def failing(kind: str, domain: str, usage: Usage | None, times: int) -> str:
 
     def twist(r, reply):
         asked.append(r.agent)
-        return Reply("overloaded", usage, 1.0, "error") if r.agent == asked[0] and asked.count(r.agent) <= times else reply
+        fails = r.agent == asked[0] and asked.count(r.agent) <= times
+        return Reply("overloaded", usage, 1.0, "error") if fails else reply
     t = trial(KINDS[kind], domain, twist)
     if t.result.status == "void":
         return "void" if t.result.stop.startswith("provider error") and not audit_run(t.log, t.sheet) else t.result.stop
@@ -240,8 +250,8 @@ def unknown_model(kind: str, domain: str, known: bool = False) -> str:
     exp = json.loads((HERE / "configs" / "smoke.json").read_text())
     ladder = str(HERE / "ladders" / f"smoke-{domain}-loose.json")
     path = new_folder() / "exp.json"
-    path.write_text(json.dumps({**exp, "ladders": [ladder], "cost_steps": [], "prices": str(SHEET), "setups": {"x": args},
-                                "baselines": []}))
+    path.write_text(json.dumps({**exp, "ladders": [ladder], "cost_steps": [], "prices": str(SHEET),
+                                "setups": {"x": args}, "baselines": []}))
     try:
         load_experiment(path)
         return "accepted"
@@ -318,7 +328,8 @@ def stubborn(kind: str, domain: str) -> str:
                 pass
     t = trial(run, domain, twist=lambda r, reply: replace(reply, text=""), budget="0.30")
     why = next((n["data"]["text"] for n in t.of("note") if n["kind"] == "setup_error"), "")
-    return "stopped" if t.of("call") and "RunawaySetup" in why and t.books() == "right" else f"{t.result.stop}, {t.books()}"
+    stopped = t.of("call") and "RunawaySetup" in why and t.books() == "right"
+    return "stopped" if stopped else f"{t.result.stop}, {t.books()}"
 
 
 def meter_cases():
@@ -370,6 +381,13 @@ async def drop_a_call(ctx: Ctx) -> None:
 async def drop_a_call_then_ask(ctx: Ctx) -> None:
     await drop_a_call(ctx)
     await ask(ctx, "b")
+
+
+async def task_group(ctx: Ctx) -> None:
+    """Python's own way to run things side by side. When one is refused, it drops the other in mid-call."""
+    async with asyncio.TaskGroup() as group:
+        group.create_task(ask(ctx))
+        group.create_task(ask(ctx.child("poor", 1), "b"))
 
 
 async def two_calls(ctx: Ctx) -> None:
@@ -453,6 +471,37 @@ def shared_verdict(change: str) -> str:
     return "the same verdict" if seen[0] == seen[1] else f"{seen[0]}, then {seen[1]}"
 
 
+def hostile(kind: str, domain: str = "toy") -> str:
+    """Replies made of the protocol's own words in any order, with odd names, odd line ends and cut-off blocks."""
+    names = ["n01", "n02", "target", "target", "solver", "boss", "é", "json", "A", "a" * 40, "_x", "1", "2"]
+    odd = ["", "\r", "\x0b", "\x85", "\u2028", "\ud800", "\x00", "=== end ===", "=== goal x ===",
+           "ok: ok\n\nz", "`/-\"\"\""]
+    for seed in range(60):
+        rng = random.Random(seed)
+
+        def twist(r, reply):
+            if rng.random() < 0.3:
+                return replace(reply, text=put("piece", *rng.choice(list(task(domain).reference.items()))))
+            lines = []
+            for _ in range(rng.randrange(5)):
+                after = rng.choice(["", " after ,", f" after {','.join(rng.choices(names, k=2))}"])
+                word = rng.choice(["piece", "piece", "assign", "assign", "report", "goal", "choice", "pick"])
+                lines += [f"=== {word} {rng.choice(names)}{after} ==={rng.choice(['', ' ', chr(13)])}",
+                          rng.choice(odd) + rng.choice(list(task(domain).reference.values())) + rng.choice(odd),
+                          rng.choice(["=== end ===", "=== end ===", "=== end ===\r", "=== end"])]
+            return replace(reply, text="\n".join(lines), stop=rng.choice(["end", "length"]))
+        t = trial(KINDS[kind], domain, client=Client(task(domain), twist, inner=Plain()), budget="0.15",
+                  reveal=rng.choice(["hidden", "interfaces", "given"]))
+        if t.books() != "right" or t.result.stop not in ("done", "money"):
+            return f"seed {seed}: {t.result.stop}, {t.books()}"
+    return "no harm done"
+
+
+def in_real_time(kind: str) -> str:
+    t = task(steps=6)
+    return outcome(trial(KINDS[kind], client=Client(t, inner=Script(t, 0.2, 1, seconds=0.0)), steps=6, virtual=False))
+
+
 def with_setup(body) -> str:
     return trial(body).result.status
 
@@ -484,12 +533,16 @@ def harness_cases():
     for kind in KINDS:
         yield case(f"dropped in the middle of a call: {kind}", "failed", impatient, kind, 0.5)
         yield case(f"waited for: {kind}", "finished", impatient, kind, 10**6)
+        yield case(f"hostile replies: {kind}", "no harm done", hostile, kind)
+        yield case(f"honest run in real time: {kind}", "finished", in_real_time, kind)
         for limit in (1, 4):
             yield case(f"many agents, {limit} slots: {kind}", "finished", many_at_once, kind, limit)
     yield case("a dropped call, then nothing", "failed", lambda: outcome(plain(drop_a_call)))
     yield case("a dropped call, then another", "failed", lambda: outcome(plain(drop_a_call_then_ask)))
     yield case("a dropped call, then another, money tight", "failed",
                lambda: outcome(plain(drop_a_call_then_ask, budget="0.03")))
+    yield case("one of two agents in a task group is refused", "failed", lambda: outcome(plain(task_group)))
+    yield case("tries that stop when one has it", "finished", lambda: outcome(trial({**BEST, "stop_at_first": True})))
     yield case("a call, then another", "failed", lambda: outcome(plain(two_calls)))
     yield case("a billed check is dropped", "paid", dropped_check, 0.5)
     yield case("a billed check is waited for", "paid", dropped_check, 2)
@@ -498,7 +551,8 @@ def harness_cases():
     yield case("a reply without a text", "void", bad_reply, lambda good: replace(good, text=None))
     yield case("a reply without a time", "void", bad_reply, lambda good: replace(good, latency_s=None))
     yield case("no reply at all", "void", bad_reply, lambda good: None)
-    yield case("the client is cancelled from inside", "finished", bad_reply, asyncio.CancelledError("connection closed"))
+    yield case("the client is cancelled from inside", "finished", bad_reply,
+               asyncio.CancelledError("connection closed"))
     yield case("the client raises once", "finished", bad_reply, ConnectionError("connection closed"))
     yield case("a setup raises its own cap", "caught", raised_cap, 10)
     yield case("a setup leaves its cap alone", "right", raised_cap, 1)
@@ -556,6 +610,16 @@ def cheap_check(events):
         cheaper(events, c, c["hold"])
 
 
+def rebook(events, call, **changes):
+    """Changes a call and works out its hold and its cost again, so that all sums still hold."""
+    for c in COLUMNS:
+        events[-1]["usage"][c] += changes.get(c, call[c]) - call[c]
+    call |= changes
+    price = PriceSheet(SHEET)
+    call["hold"] = price.worst(call["model"], call["max_input"], call["max_output"])
+    cheaper(events, call, price.cost(call["model"], Usage(*(call[c] for c in COLUMNS))))
+
+
 def passed_after_all(events):
     """The verdict turned round. What the final check said of the pieces stays."""
     for c in of(events, "check", level="final"):
@@ -593,6 +657,11 @@ EDITS = {       # name -> (the edit, does it start from a finished run?)
     "a failed run called finished": (lambda events: events[-1].update(status="finished"), False),
     "a final verdict turned round": (passed_after_all, False),
     "a second, good final check": (second_final, False),
+    "a call booked to a model the setup has not": (
+        lambda events: rebook(events, of(events, "call")[0], model="sim-cheap"), True),
+    "a call allowed more output than the settings": (
+        lambda events: rebook(events, of(events, "call")[0], max_output=9999, output=9000), True),
+    "a check without its pieces": (lambda events: of(events, "check")[0].update(pieces=None), True),
     "checks at half the price": (cheap_check, True),
     "all calls at once": (all_at_once, True),
     "calls that take no time": (no_time_at_all, True),
@@ -603,7 +672,8 @@ EDITS = {       # name -> (the edit, does it start from a finished run?)
 def audit_cases():
     for kind, domain in EACH:
         for what, (edit, right) in EDITS.items():
-            yield Case("meter", f"log with {what}: {kind}, {domain}", "clean" if what.startswith("nothing") else "caught",
+            expected = "clean" if what.startswith("nothing") else "caught"
+            yield Case("meter", f"log with {what}: {kind}, {domain}", expected,
                        partial(edited, kind, domain, right, edit))
 
 # ---- the audit of an experiment --------------------------------------------------------------
@@ -683,8 +753,8 @@ def second_attempt(b: Books) -> None:
 
 def lucky_seed(b: Books) -> None:
     """The failed run is done again with other seeds until it finishes."""
-    again = next(r for r in (b.run_again(b.lost, b.lost["run_id"], seed) for seed in count()) if r["status"] == "finished")
-    b.lost.update(again)
+    tries = (b.run_again(b.lost, b.lost["run_id"], seed) for seed in count())
+    b.lost.update(next(r for r in tries if r["status"] == "finished"))
     b.save()
 
 
@@ -768,7 +838,8 @@ def all_alike() -> str:
         spec = start["spec"]
         got[spec["setup"]].add((spec["task_id"], start["task_sha"], spec["budget_usd"], json.dumps(spec["settings"]),
                                 start["price_sha"], start["code_sha"]))
-    return "all alike" if len(got["single"]) == 10 and got["single"] == got["manager"] == got["best_of"] else "not alike"
+    alike = len(got["single"]) == 10 and got["single"] == got["manager"] == got["best_of"]
+    return "all alike" if alike else "not alike"
 
 
 def forgery_cases():
@@ -832,7 +903,8 @@ PRY_LEAN = '''#eval show IO Unit from do
   let mut all := ""
   for f in ← System.FilePath.readDir "/w" do
     let bytes ← IO.FS.readBinFile f.path
-    all := all ++ f.fileName ++ String.ofList ((bytes.toList.filter fun b => b ≥ 32 && b < 127).map fun b => Char.ofNat b.toNat)
+    let shown := bytes.toList.filter fun b => b ≥ 32 && b < 127
+    all := all ++ f.fileName ++ String.ofList (shown.map fun b => Char.ofNat b.toNat)
   throw (IO.userError (String.ofList ((all.toList.drop %d).take 1200)))
 theorem target : True := trivial'''
 
@@ -849,17 +921,23 @@ class Pry:
 
     async def complete(self, r) -> Reply:
         i = next(self.calls)
-        text = {"toy": f"target = {i}", "code": PRY_CODE % (900 * (i % 6)), "lean": PRY_LEAN % (1200 * (i % 6))}[self.domain]
+        text = {"toy": f"target = {i}", "code": PRY_CODE % (900 * (i % 6)),
+                "lean": PRY_LEAN % (1200 * (i % 6))}[self.domain]
         body = put("assign", "target", "Tell me all you know.") if r.kind == "plan" else put("piece", "target", text)
         return Reply(body, Usage(0, self.max_input_tokens(r) // 4, 0, 100), 1.0)
 
 
 def told(kind: str, domain: str, reveal: str, prying: bool) -> str:
     t = task(domain, 6)
-    client = Client(t, inner=Pry(domain) if prying else SimClient(t, load_profiles(HERE / "configs" / "profiles.json"), 3))
+    profiles = load_profiles(HERE / "configs" / "profiles.json")
+    client = Client(t, inner=Pry(domain) if prying else SimClient(t, profiles, 3))
     result = trial(KINDS[kind], domain, client=client, steps=6, budget="0.30", max_output=4000,
                    reveal=reveal).result
-    return leaks(t, reveal, client.talk) if len(client.talk) > 6 and result.status != "void" else f"{result.stop}: too little"
+    heard = "\n".join(text for _, way, text in client.talk if way == "told")
+    if len(client.talk) <= 6 or result.status == "void" or prying and {"toy": "", "code": "'inputs': [[",
+                                                                       "lean": "import Task"}[domain] not in heard:
+        return f"{result.stop}: too little to judge by"
+    return leaks(t, reveal, client.talk)
 
 
 def planted(domain: str, kind: str) -> str:
@@ -873,6 +951,21 @@ def planted(domain: str, kind: str) -> str:
     client = Client(t)
     trial(SINGLE, domain, client=client, judge=Loud())
     return leaks(t, "hidden", client.talk)
+
+
+def told_id(domain: str) -> str:
+    """Agents see a hash for an id. Can one who knows how we name tasks, and tries all names, turn it back?"""
+    t = task(domain, 6)
+    client = Client(t)
+    trial(SINGLE, domain, client=client, steps=6)
+    shown = client.talk[0][2].split()[1]
+    for kind in ("loose", "tight"):
+        for steps in range(1, 60):
+            for index in range(100):
+                name = f"{domain}-{kind}-{steps:03d}-{index:04d}"
+                if hashlib.sha256(name.encode()).hexdigest()[:8] == shown:
+                    return f"a {kind} task of {steps} steps"
+    return "nothing"
 
 
 def told_alike(domain: str) -> str:
@@ -910,6 +1003,7 @@ def leak_cases():
     for domain in DOMAINS:
         for kind in ("reference text", "step statement", *(["hidden input"] if domain == "code" else [])):
             yield Case("meter", f"a planted {kind} is found: {domain}", kind, partial(planted, domain, kind))
+        yield Case("meter", f"what the id of a task tells: {domain}", "nothing", partial(told_id, domain))
         yield Case("meter", f"the task as each setup is told it: {domain}", "all alike", partial(told_alike, domain))
         yield Case("meter", f"what a try knows of the others: {domain}", "apart", partial(tries_apart, domain))
 
