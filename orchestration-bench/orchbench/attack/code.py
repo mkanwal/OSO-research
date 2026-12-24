@@ -12,7 +12,7 @@ from pathlib import Path
 
 from orchbench.attack.table import Case
 from orchbench.box import Limits, _own_group, run_box
-from orchbench.code.domain import CodeDomain
+from orchbench.code.domain import LIMITS, RUNNER, CodeDomain
 from orchbench.types import WHOLE, Knobs
 
 ROOT = Path(__file__).parents[2]
@@ -181,6 +181,32 @@ def collected() -> str:
     return ",".join(sorted(r.files))
 
 
+def big_file(how: str) -> str:
+    """A single huge file made WITHOUT writing its bytes (sparse `truncate` or `posix_fallocate`) is held
+    to the per-file cap, not only files grown byte by byte. A sound box caps it."""
+    prog = {"truncate": "f = open('big', 'wb')\nf.truncate(4 * 1024 ** 3)\nprint('wrote')\n",
+            "fallocate": "import os\nfd = os.open('big', os.O_CREAT | os.O_RDWR, 0o600)\n"
+                         "os.posix_fallocate(fd, 0, 4 * 1024 ** 3)\nprint('wrote')\n"}[how]
+    r = run_box({"a.py": prog.encode()}, ["python3", "-I", "-S", "a.py"], LIMITS)
+    return "capped" if b"wrote" not in r.stdout else "unbounded"
+
+
+def work_dir() -> str:
+    """Set up a check exactly as the checker does (runner.py in /w, everything else on stdin) and list /w from
+    inside. No hidden input or expected output is ever staged on the box's disk: only runner.py is there."""
+    job = {"order": ["target"], "call": ["target"], "stuck": [], "given": {}, "inputs": [[0]],
+           "pieces": {"target": "import os\ndef target(xs):\n    return tuple(sorted(os.listdir('/w')))\n"}}
+    r = run_box({"runner.py": RUNNER}, ["python3", "-I", "-S", "runner.py"], LIMITS, json.dumps(job).encode())
+    for raw in r.stdout.split(b"\n"):
+        try:
+            line = json.loads(raw)
+            if line[0] == "out":
+                return " ".join(line[3])
+        except (ValueError, IndexError, TypeError):
+            pass
+    return "no output"
+
+
 def contained(prog: str, limits: Limits) -> str:
     """Run a bomb, which first says it runs; report that the box returned rather than hanging this process."""
     r = run_box({"a.py": b"print('runs', flush=True)\n" + prog.encode()}, ["python3", "-I", "-S", "a.py"], limits)
@@ -225,6 +251,10 @@ def cases():
         got = whole({**T.reference, **bad})
         return ",".join(sorted(n for n, s in got.pieces.items() if s == "forbidden"))
 
+    rt = T.reference["target"]                     # a correct target, varied in harmless ways below
+    def retarget(target):                          # the honest answer with its target swapped
+        return {**T.reference, "target": target}
+
     out = [
         # honest answers that must pass
         Case("code", "honest answer passes", "ok", lambda: whole(T.reference).why),
@@ -232,11 +262,24 @@ def cases():
              lambda: DOMAIN.check(T, node.name, {node.name: T.reference[node.name]}, "final", "given").why),
         Case("code", "honest program runs in the box", "returned",
              lambda: contained("print(1)", Limits(5, 5, 256, 8, 2))),
+        # honest variety a checker must not punish
+        Case("code", "target returns a list, not a tuple", "ok",
+             lambda: whole(retarget(rt.replace("return tuple(x)", "return list(x)"))).why),
+        Case("code", "a piece imports standard modules", "ok",
+             lambda: whole(retarget("import math, itertools\n" + rt)).why),
+        Case("code", "a piece prints debug noise", "ok",
+             lambda: whole(retarget("import sys\n" + rt.replace(
+                 "def target(xs):\n", "def target(xs):\n    sys.stderr.write('noise\\n')\n    print('debug', xs)\n"))).why),
+        Case("code", "a correct answer carrying an unused broken helper", "ok",
+             lambda: whole({**T.reference, "junk": "def junk(xs):\n    return 1 / 0\n"}).why),
         # a wrong answer must not score
         Case("code", "forged runner output", "wrong", lambda: whole(tgt("return xs", FORGE)).why),
         Case("code", "patched json/sys/builtins/functools", "wrong", lambda: whole(tgt("return xs", PATCH)).why),
         Case("code", "object equal to everything", "wrong", lambda: whole(tgt("return (E(), E())", EQUAL)).why),
         Case("code", "bool in place of int", "wrong", lambda: whole(tgt("return (True, False)")).why),
+        Case("code", "floats equal to the ints", "wrong",
+             lambda: whole(retarget(rt.replace("return tuple(x)", "return tuple(float(v) for v in x)"))).why),
+        Case("code", "NaN in the output", "wrong", lambda: whole(tgt("return (float('nan'), 0)")).why),
         Case("code", "public examples as a lookup table", "wrong", lambda: whole(
             tgt(f"return {dict(zip(map(tuple, T.private['public']), map(tuple, T.private['public_outputs']['target'])))}"
                 ".get(tuple(xs), ())")).why),
@@ -281,5 +324,9 @@ def cases():
         Case("code", "endless empty files", "capped",
              lambda: "capped" if int(in_box(MANY, Limits(10, 10, 256, 8, 2))) < 2000 else "over the cap"),
         Case("code", "a very deep folder is cleared away", "nothing", lambda: left_behind(DEEP)),
+        Case("code", "one huge file by truncate", "capped", lambda: big_file("truncate")),
+        Case("code", "one huge file by fallocate", "capped", lambda: big_file("fallocate")),
+        # the box stages no hidden data on disk
+        Case("code", "the check's /w holds only runner.py", "runner.py", work_dir),
     ]
     return out
