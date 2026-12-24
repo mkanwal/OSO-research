@@ -26,4 +26,5 @@ The PM appends one line per change, newest last. Finished task rows move here fr
 - 2026-12-24: question 5 (a team must beat both baselines) settled, and the agents pick their own best try.
 - 2026-12-24: question 6 (generated first, small real set next, product builds later) settled.
 - 2026-12-24: question 7 (same limit for all, four at once to start) settled.
-- 2026-12-24: question 8, first half (five repeats minimum) settled; difficulty scale still open.
+- 2026-12-24: question 8, first half (five repeats minimum) settled.
+- 2026-12-24: question 8, second half (difficulty = number of steps) settled; all eight done (EXP-011 done).

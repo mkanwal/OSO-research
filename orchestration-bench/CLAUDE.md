@@ -75,6 +75,7 @@ One line each. The source and full wording are in `specs/decision-log.md`.
 - Generated tasks first; a small real set before any claim about real work; product builds later (chat 2026-12-24).
 - Every setup may run at most four agents at once, to start; a setting (chat 2026-12-24).
 - At least five repeats per reported result; the practice run sets the real number; no model spending until the client approves a priced plan (chat 2026-12-24).
+- Difficulty is the number of steps in our reference solution; the single agent checks that more steps really is harder (chat 2026-12-24).
 - Measures, under a fixed budget: hardest task achieved on a difficulty ladder, and efficiency at fixed difficulty; tokens, dollars and wall-clock all ranked; judged from a startup customer's view and for research truth (goals-2).
 - Domains: coding and math (proofs that need intermediate lemmas); both verifiable (chat 2026-12-14).
 - Overnight build approved 2026-12-24 (five parts, no real models, no model money, no pull request); scope and limits in the decision log (chat).
@@ -84,5 +85,5 @@ One line each. The source and full wording are in `specs/decision-log.md`.
 
 ## 7. Open with the client
 
-- The benchmark's design: agree what is being benchmarked and review the literature together before choosing (goals-2).
+- After the practice run: a priced plan for the first real-model comparison, with a model key and a spending limit from the client.
 - Budget, bar for a result, stop rule: deferred (goals-1).
