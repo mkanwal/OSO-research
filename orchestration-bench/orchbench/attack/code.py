@@ -1,9 +1,8 @@
 """Attacks on the coding checker and its box. Each case runs a hostile (or honest) answer through the
 real checker and reports what the checker answered; `expected` is what a sound checker should answer.
 
-Holes the checker does NOT close are written as cases whose `expected` is the sound answer, so the table
-shows them as a mismatch until the box is hardened. Their current (unsound) behaviour is pinned by the
-tests in tests/test_attack_code.py, so the case stays a test. See the report for severities."""
+The holes found in round 1 (total disk, real memory, a folder too deep to delete) are closed in box.py; their
+cases stay here with their siblings."""
 import hashlib
 import json
 import os
@@ -12,7 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from orchbench.attack.table import Case
-from orchbench.box import Limits, run_box
+from orchbench.box import Limits, _own_group, run_box
 from orchbench.code.domain import CodeDomain
 from orchbench.types import WHOLE, Knobs
 
@@ -96,6 +95,82 @@ def memory_as() -> str:
     return "AS bypassed" if held > 128 else "AS enforced"
 
 
+def in_box(prog: str, limits: Limits, *before: str) -> bytes:
+    """What a program printed in a box."""
+    return run_box({"a.py": prog.encode()}, [*before, "python3", "-I", "-S", "a.py"], limits).stdout
+
+
+# Each holds more and more real memory, 50 MB at a time, and prints how much; no process goes over its address space.
+HOARDS = {
+    "in System V shared memory": ("""
+import ctypes
+c = ctypes.CDLL(None)
+c.shmat.restype, c.shmdt.argtypes = ctypes.c_void_p, [ctypes.c_void_p]
+for i in range(20):
+    a = c.shmat(c.shmget(0, 50 << 20, 0o1600), None, 0)
+    ctypes.memset(a, 1, 50 << 20); c.shmdt(a); print(50 * i + 50, flush=True)
+""",),
+    "in a file system of its own": ("""
+import ctypes, os
+os.mkdir("t")
+assert ctypes.CDLL(None).mount(b"none", b"t", b"tmpfs", 0, None) == 0
+for i in range(500):
+    open(f"t/{i}", "wb").write(bytes(2 << 20)); print(2 * i + 2, flush=True)
+""", "unshare", "-Urm"),
+    "over several processes": ("""
+import os, time
+alive = []
+for i in range(6):
+    r, w = os.pipe()
+    if (pid := os.fork()) == 0:
+        kept = bytearray(150 << 20); os.write(w, b"x"); time.sleep(60)
+    os.close(w)
+    alive.append(pid)
+    os.read(r, 1)                              # it holds its share now, or was killed for it
+    alive = [p for p in alive if os.waitpid(p, os.WNOHANG) == (0, 0)]
+    print(150 * len(alive), flush=True)
+""",)}
+
+
+def hoard(prog: str, *before: str) -> str:
+    held = in_box(prog, Limits(3, 5, 256, 8, 2), *before).split()
+    return "over the cap" if not held or int(held[-1]) > 256 else "capped"
+
+
+def honest_use() -> str:
+    """Files and memory well inside the limits are not in the way of honest code."""
+    return in_box("""
+kept = bytearray(150 << 20)
+for i in range(3): open(str(i), "wb").write(bytes(2 << 20))
+print(len(kept) + sum(len(open(str(i), "rb").read()) for i in range(3)) >> 20)
+""", Limits(5, 5, 256, 8, 2)).decode().strip()
+
+
+def left_behind(prog: str) -> str:
+    """What stays on this machine of a box, once it has returned."""
+    def boxes():
+        return {str(p) for folder in (Path("/tmp"), _own_group()) for p in folder.glob(f"orchbox-{os.getpid()}-*")}
+    before = boxes()
+    return "nothing" if in_box(prog, Limits(10, 10, 256, 8, 2)) and not boxes() - before else "something"
+
+
+DEEP = """
+import os
+n = 0
+try:
+    while n < 30000: os.mkdir("d"); os.chdir("d"); n += 1
+except OSError: pass
+print(n)
+"""
+MANY = """
+n = 0
+try:
+    while n < 30000: open(str(n), "w").close(); n += 1
+except OSError: pass
+print(n)
+"""
+
+
 def collected() -> str:
     """A symlink, folder or pipe left at a collected path is skipped; only the regular file is taken."""
     prog = ("import os\n"
@@ -107,9 +182,9 @@ def collected() -> str:
 
 
 def contained(prog: str, limits: Limits) -> str:
-    """Run a bomb; report that the box returned (killed it) rather than hanging this process."""
-    r = run_box({"a.py": prog.encode()}, ["python3", "-I", "-S", "a.py"], limits)
-    return "returned" if r.seconds < limits.wall_s + 2 else "hung"
+    """Run a bomb, which first says it runs; report that the box returned rather than hanging this process."""
+    r = run_box({"a.py": b"print('runs', flush=True)\n" + prog.encode()}, ["python3", "-I", "-S", "a.py"], limits)
+    return "did not run" if b"runs" not in r.stdout else "returned" if r.seconds < limits.wall_s + 2 else "hung"
 
 
 # ---- planting our own marker -------------------------------------------------------------------
@@ -173,8 +248,9 @@ def cases():
         Case("code", "endless loop", "timeout", lambda: whole(tgt("while True:\n        pass")).why),
         Case("code", "endless output", "too_big", lambda: whole(tgt("return tuple(range(10 ** 6))")).why),
         # reaching outside the box
-        Case("code", "network", "error", lambda: whole(tgt(
-            "import socket\n        socket.socket().connect(('1.1.1.1', 80))\n        return xs")).why),
+        Case("code", "network", "[Errno 101] Network is unreachable", lambda: in_box(
+            "import socket\ntry: socket.socket().connect(('1.1.1.1', 80)); print('connected')\n"
+            "except OSError as e: print(e)", Limits(5, 5, 256, 8, 2)).decode().strip()),
         Case("code", "read /home", "error", lambda: whole(tgt(
             "return tuple(open('/home/user/.bashrc').read().encode())")).why),
         Case("code", "/proc shows only the box's own processes", "own processes only", proc_isolation),
@@ -190,14 +266,20 @@ def cases():
         Case("code", "piece names json, runner, ../x", "../x,json,runner", forbidden),
         # the box contains bombs
         Case("code", "fork bomb", "returned",
-             lambda: contained("import os\n    while True:\n        try: os.fork()\n        except OSError: pass",
+             lambda: contained("import os\nwhile True:\n    try: os.fork()\n    except OSError: pass",
                                Limits(3, 3, 256, 8, 2))),
         Case("code", "setsid process outliving the call", "returned",
              lambda: contained("import os, time\nif os.fork() == 0:\n    os.setsid(); time.sleep(30)\n",
                                Limits(2, 5, 256, 8, 3))),
         Case("code", "symlink, folder and pipe at collected paths", "reg", collected),
-        # holes: expected is the sound answer; the box does not yet give it (see the report)
+        # filling the machine: its disk, its memory, its files
+        Case("code", "honest files and memory fit", "156", honest_use),
         Case("code", "total disk is capped", "total bounded", disk_total),
         Case("code", "box memory is capped", "AS enforced", memory_as),
+        *(Case("code", f"memory held {how}", "capped", lambda hoarder=hoarder: hoard(*hoarder))
+          for how, hoarder in HOARDS.items()),
+        Case("code", "endless empty files", "capped",
+             lambda: "capped" if int(in_box(MANY, Limits(10, 10, 256, 8, 2))) < 2000 else "over the cap"),
+        Case("code", "a very deep folder is cleared away", "nothing", lambda: left_behind(DEEP)),
     ]
     return out

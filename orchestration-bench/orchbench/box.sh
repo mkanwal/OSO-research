@@ -1,8 +1,10 @@
 #!/bin/sh
-# box.sh WORK RO CPU_S MEM_MB NPROC OUT_MB UID cmd...   Runs cmd with WORK as its only writable folder.
+# box.sh WORK RO CPU_S MEM_MB NPROC OUT_MB UID GROUP cmd...   Runs cmd with WORK as its only writable folder.
 # Must be started as root inside new namespaces: see box.py. RO is a read-only folder shown at /ro, or "-".
+# GROUP is the memory cgroup to run in: --as counts one process's address space, not memory held through files.
 set -eu
-W=$1 RO=$2 CPU=$3 MEM=$4 NPROC=$5 OUT=$6 ID=$7; shift 7
+W=$1 RO=$2 CPU=$3 MEM=$4 NPROC=$5 OUT=$6 ID=$7 GROUP=$8; shift 8
+echo 0 > "$GROUP/cgroup.procs"
 mount --make-rprivate /
 R=/mnt
 mount -t tmpfs -o size=16m,mode=755 none $R
