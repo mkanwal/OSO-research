@@ -73,6 +73,7 @@ One line each. The source and full wording are in `specs/decision-log.md`.
 - Two kinds of task, loose and tight, each with its own ladder and reported separately (chat 2026-12-24).
 - The bar: a team must beat both a full-budget single agent and best of several separate tries, at the same budget, clear of random variation; the tries' own pick is the bar, the checker's pick is shown as a ceiling (chat 2026-12-24).
 - Generated tasks first; a small real set before any claim about real work; product builds later (chat 2026-12-24).
+- Every setup may run at most four agents at once, to start; a setting (chat 2026-12-24).
 - Measures, under a fixed budget: hardest task achieved on a difficulty ladder, and efficiency at fixed difficulty; tokens, dollars and wall-clock all ranked; judged from a startup customer's view and for research truth (goals-2).
 - Domains: coding and math (proofs that need intermediate lemmas); both verifiable (chat 2026-12-14).
 - Overnight build approved 2026-12-24 (five parts, no real models, no model money, no pull request); scope and limits in the decision log (chat).
