@@ -1,8 +1,10 @@
 """Checks a run's log on its own: this file recomputes the money and shares no code with money.py."""
 import hashlib
 import json
+import re
 from collections import Counter
 from fractions import Fraction
+from itertools import product
 from pathlib import Path
 
 COLUMNS = ("fresh_in", "cache_write", "cache_read", "output")
@@ -26,15 +28,22 @@ def _problems(log: Path, prices: Path) -> list[str]:
     if Counter(e["e"] for e in events)["end"] > 1:
         return ["the log goes on after its end"]
     spec, end = events[0]["spec"], events[-1]
-    calls, checks = ([e for e in events if e["e"] == kind] for kind in ("call", "check"))
+    calls, checks, refused, notes = ([e for e in events if e["e"] == kind]
+                                     for kind in ("call", "check", "refused", "note"))
     if end["status"] == "void":
-        return [] if _shows(end["stop"], calls, checks) else [f"the log does not show the cause: {end['stop']}"]
+        return [] if _shows(end["stop"], calls, checks, notes) else [f"the log does not show the cause: {end['stop']}"]
 
     raw = prices.read_bytes()
     if hashlib.sha256(raw).hexdigest() != events[0]["price_sha"]:
         return ["the price sheet is not the one the run used"]
     sheet = json.loads(raw)["models"]
     bad = []
+    told = {**{k: spec[k] for k in ("run_id", "setup", "budget_usd", "task_id")}, "reveal": spec["settings"]["reveal"]}
+    bad += [f"`{k}` is not what the run was started with" for k, v in told.items() if end[k] != v]
+    if spec["run_id"] != log.stem:
+        bad.append("the log is of another run than its name says")
+    if not re.fullmatch(re.escape(f"{end['domain']}-{end['kind']}-{end['steps']:03d}-") + r"\d+", end["task_id"]):
+        bad.append("domain, kind and steps are not those in the task id")
     if sorted(c["call"] for c in calls) != list(range(1, len(calls) + 1)):
         bad.append("call numbers are not 1, 2, 3, ...")
     for c in calls:
@@ -67,8 +76,20 @@ def _problems(log: Path, prices: Path) -> list[str]:
     judged = [c for c in finals if {n: sha for n, (sha, _) in c["pieces"].items()} == last]
     if not judged or (end["status"] == "finished") != (judged[0]["ok"] and end["stop"] != "setup_error"):
         bad.append("the status is not what the final check of the last answer says")
+    elif end["steps_standing"] != len(set(judged[0]["matched"].values())):
+        bad.append("`steps_standing` is not what the final check of the last answer says")
     if end["ceiling"] != any(c["ok"] for c in finals):
         bad.append("`ceiling` is not what the final checks say")
+    if end["unspent_refused"] != (refused[-1]["left"] if refused else 0):
+        bad.append("`unspent_refused` is not what the last refusal says")
+    ended = next((i for i, e in enumerate(events) if e["e"] == "check" and e["level"] == "final"), len(events) - 1)
+    if not max(e["t"] for e in events[:ended]) <= end["wall_s"] <= events[ended].get("t0", events[ended]["t"]):
+        bad.append("`wall_s` does not lie between the last work and the first final check")
+    broke = any(n["kind"] == "setup_error" for n in notes)
+    shown = {"setup_error": broke, "done": any(c["ok"] for c in visible if c["goal"] == "*"), "money": bool(refused),
+             "time": end["wall_s"] >= spec["settings"]["wall_limit_s"], "gave_up": not refused}
+    if not shown.get(end["stop"]) or broke != (end["stop"] == "setup_error"):
+        bad.append("`stop` is not what the log shows")
 
     texts = log.parent.parent / "texts"
     shas = {c[k] for c in calls for k in ("prompt_sha", "reply_sha")} | {e["sha"] for e in events if e["e"] == "result"}
@@ -88,7 +109,9 @@ def _breach(call: dict) -> bool:
             or call["output"] > call["max_output"])
 
 
-def _shows(stop: str, calls: list[dict], checks: list[dict]) -> bool:
+def _shows(stop: str, calls: list[dict], checks: list[dict], notes: list[dict]) -> bool:
+    if stop.startswith("our side broke"):
+        return any(n["kind"] == "fault" for n in notes)
     if stop.startswith("meter breach"):
         return any(_breach(c) for c in calls)
     if stop.startswith("provider error"):
@@ -110,9 +133,10 @@ def _most_at_once(work: list[dict]) -> int:
 
 
 def audit_experiment(folder: Path) -> list[str]:
-    """Problems in runs that are not void."""
+    """Problems in runs that are not void, and runs that are missing."""
     folder = Path(folder)
-    prices = Path(json.loads((folder / "experiment.json").read_text())["prices"])
+    exp = json.loads((folder / "experiment.json").read_text())
+    prices = Path(exp["prices"])
     results = [json.loads(line) for line in (folder / "results.jsonl").read_text().splitlines()]
     seen = Counter(r["run_id"] for r in results)
     bad = [f"{run_id}: {n} results" for run_id, n in seen.items() if n > 1]
@@ -120,13 +144,39 @@ def audit_experiment(folder: Path) -> list[str]:
         log = folder / "logs" / f"{r['run_id']}.jsonl"
         problems = [] if r["status"] == "void" else audit_run(log, prices)
         try:
-            end = json.loads(log.read_text().splitlines()[-1])
+            lines = log.read_text().splitlines()
+            spec, end = json.loads(lines[0])["spec"], json.loads(lines[-1])
             if {k: end.get(k) for k in r} != r:
                 problems.append("the result is not the one in the log")
-        except (OSError, ValueError, IndexError):
+            name = f"{r['setup']}__{r['budget_usd']}__{r['task_id']}"
+            if (r["run_id"].removesuffix(".r2").removesuffix(".r3") != name or spec["settings"] != exp["settings"]
+                    or spec["setup_args"] != exp["setups"].get(r["setup"])):
+                problems.append("not a run of this experiment")
+        except (OSError, ValueError, IndexError, KeyError):
             problems = problems or ["no complete log"]
         bad += [f"{r['run_id']}: {p}" for p in problems]
     for log in sorted((folder / "logs").glob("*.jsonl")):
         if log.stem not in seen:
             bad.append(f"{log.stem}: a log without a result; run the experiment again to complete it")
+    return bad + _missing(exp, results)
+
+
+def _missing(exp: dict, results: list[dict]) -> list[str]:
+    """Every setup, ladder and budget must have its full number of tasks, numbered from 0 on each rung."""
+    bad = []
+    for path, budget, setup in product(exp["ladders"], exp["budgets_usd"], exp["setups"]):
+        ladder = json.loads(Path(path).read_text())
+        kind = f"{ladder['domain']}-{ladder['kind']}"
+        ids = {r["task_id"] for r in results if (r["setup"], r["budget_usd"], f"{r['domain']}-{r['kind']}")
+               == (setup, budget, kind)}
+        rungs = [rung["nodes"] for rung in ladder["rungs"]]
+        least = {s: max(exp["min_runs"], exp["cost_runs"] if s in exp["cost_steps"] else 0) for s in rungs}
+        due = sum(least.values()) + exp["extra_runs"]
+        have = {s: sum(i.startswith(f"{kind}-{s:03d}-") for i in ids) for s in rungs}
+        if len(ids) != due:
+            bad.append(f"{setup} on {kind} at ${budget}: {len(ids)} tasks, not {due}; "
+                       f"run the experiment again to complete it")
+        elif (any(have[s] < least[s] for s in rungs)
+              or ids != {f"{kind}-{s:03d}-{i:04d}" for s in rungs for i in range(have[s])}):
+            bad.append(f"{setup} on {kind} at ${budget}: not the tasks the experiment asks for")
     return bad

@@ -1,4 +1,6 @@
 """The three setups, with scripted clients on toy tasks."""
+from dataclasses import replace
+
 import pytest
 from toy_run import (BEST, KINDS, MANAGER, SHEET, SINGLE, Client, assign, events, of, right, run, task, wrong)
 
@@ -136,6 +138,76 @@ def test_only_what_the_checks_said_is_in_the_result_lines(tmp_path):
     assert got == [("n01", None, False, False), ("n01", "n01", True, True)] + [
         (n, n, True, True) for n in ("n02", "n03", "target")]
 
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_a_broken_helper_blocks_no_setup(tmp_path, kind):
+    """The first reply holds a helper that is wrong and that nothing needs, and it is never sent again."""
+    t = task(4)
+    def say(r, n):
+        if r.kind == "plan":
+            return assign(t, "target")
+        return put("piece", "helper", "junk") + "\n" + right(t, "n01") if n == 0 else right(t, *t.reference)
+    r, log = run(KINDS[kind], t, Client(say), budget="0.2", folder=tmp_path)
+    assert (r.status, r.stop) == ("finished", "done") and "helper" not in of(log, "propose")[-1]["pieces"]
+    assert audit_run(tmp_path / "logs" / "run.jsonl", SHEET) == []
+
+
+def test_a_right_answer_with_a_spoilt_copy_of_a_good_piece_is_seen():
+    t = task(4)
+    replies = [right(t, "n01"), wrong(t, "n01") + "\n" + right(t, "n02", "n03", "target")]
+    r, _ = run(SINGLE, t, Client(lambda r, n: replies[n]))
+    assert r.status == "finished"
+
+
+def test_a_piece_the_target_does_not_need_is_taken_out_and_the_agent_hears_of_it():
+    t = task(4)
+    replies = [put("piece", "helper", "junk") + "\n" + right(t, "n01", "n02", "target"), right(t, "n03")]
+    client = Client(lambda r, n: replies[n])
+    r, _ = run(SINGLE, t, client)
+    said = client.requests[1].messages[-1].text
+    assert r.status == "finished" and "helper was taken out (wrong)" in said and "helper" not in status(client.requests[1])
+
+
+class Assumes(ToyDomain):
+    """As in Lean, a piece `TEXT by NAME` is `ok` while NAME is there, even if NAME itself is wrong. The piece
+    `helper` is right if it says `good`."""
+
+    def check(self, task, goal, files, level, reveal):
+        c = super().check(task, goal, {n: t.split(" by ")[0] for n, t in files.items() if n != "helper"}, level, reveal)
+        status = {**c.pieces, **({"helper": "ok" if files["helper"] == "good" else "wrong"} if "helper" in files else {})}
+        status |= {n: "error" for n, t in files.items() if " by " in t and t.split(" by ")[1] not in files}
+        ok = c.ok and set(status.values()) == {"ok"}
+        return Check(ok, "ok" if ok else "wrong", "", status, matched=c.matched)
+
+
+def resting(t, name, on):
+    return put("piece", name, f"{t.reference[name]} by {on}")
+
+
+def test_a_wrong_piece_that_the_target_rests_on_is_not_taken_out(tmp_path):
+    t = task(4)
+    replies = ["\n".join([right(t, "n01", "n03"), resting(t, "n02", "helper"), resting(t, "target", "n02"),
+                          put("piece", "helper", "bad")]), put("piece", "helper", "good")]
+    client = Client(lambda r, n: replies[n])
+    r, log = run(SINGLE, t, client, domain=Assumes(), folder=tmp_path)
+    assert r.status == "finished" and [c["level"] for c in of(log, "check")] == ["visible", "visible", "final"]
+    assert status(client.requests[1]) == {**dict.fromkeys(t.reference, "ok"), "helper": "wrong"}
+
+
+@pytest.mark.parametrize("tries,agents", [(4, ["r1-n02"] * 2), (1, ["r1-n02"])])
+def test_an_item_is_not_finished_or_merged_while_what_it_rests_on_is_wrong(tries, agents):
+    t = task(4)
+    def solve(goal, r, n):
+        if goal != "n02" or "r2" in r.agent:
+            return right(t, goal)
+        return put("piece", "helper", "good") if n else resting(t, "n02", "helper") + "\n" + put("piece", "helper", "bad")
+    client = team([assign(t, *t.reference), assign(t, "n02", "target")], solve)
+    r, _ = run({**MANAGER, "tries": tries}, t, client, domain=Assumes())
+    assert r.status == "finished" and [q.agent.split("/")[1] for q in client.requests if "r1-n02" in q.agent] == agents
+    if tries == 1:
+        assert shown(client.requests[-3], "piece").keys() == {"n01", "n03"}
+
 # ---- manager ---------------------------------------------------------------------------------
 
 
@@ -222,6 +294,42 @@ def test_names_in_after_that_are_not_items_are_ignored():
     plan = "\n".join(put("assign", n, "x", ("nowhere",)) for n in t.reference)
     r, _ = run(MANAGER, t, team([plan], lambda goal, r, n: right(t, goal)))
     assert r.status == "finished"
+
+
+class Loads(ToyDomain):
+    """As in hidden code, every piece that loads is `ok`: here, all but the text `junk`."""
+
+    def check(self, task, goal, files, level, reveal):
+        c = super().check(task, goal, files, level, reveal)
+        return c if level == "final" else replace(c, pieces={n: "wrong" if t == "junk" else "ok" for n, t in files.items()})
+
+
+def test_two_helpers_of_one_name_are_not_mixed_up_in_silence():
+    """n01 and n02 are made side by side, each with its own `aux`. The first to come in stays."""
+    t = task(4)
+    def solve(goal, r, n):
+        return right(t, goal) + ("\n" + put("piece", "aux", f"for {goal}") if goal in ("n01", "n02") else "")
+    client = team([assign(t, "n01", "n02")] * 2, solve)
+    run(MANAGER, t, client, domain=Loads(), budget="0.05")
+    again = next(q for q in client.requests if q.agent == "root/boss" and q is not client.requests[0]).messages[0].text
+    assert "Items not finished: n02." in again and "n02 came with its own aux" in again
+    assert put("piece", "aux", "for n01") in again and put("piece", "n02", t.reference["n02"]) in again
+
+
+def test_a_worker_that_solves_the_whole_is_not_held_up_by_a_name():
+    """n01 loads but is wrong. The target's worker makes all pieces, n01 too, and its set passes."""
+    t = task(4)
+    client = team([assign(t, "n01") + "\n" + put("assign", "target", "all of it")],
+                  lambda goal, r, n: wrong(t, "n01") if goal == "n01" else right(t, *t.reference))
+    r, _ = run(MANAGER, t, client, domain=Loads())
+    assert r.status == "finished" and len(client.requests) == 3
+
+
+@pytest.mark.parametrize("inner", [SINGLE, MANAGER])
+def test_many_tries_at_the_cap_are_not_a_runaway(tmp_path, inner):
+    t = task(13)
+    r, log = run({**BEST, "k": 30, "inner": inner}, t, Script(t, 0.2, 1), budget="0.4", folder=tmp_path)
+    assert len(of(log, "refused")) > 50 and r.stop in ("done", "money")
 
 
 def test_a_long_plan_at_the_cap_is_out_of_money_not_a_runaway(tmp_path):

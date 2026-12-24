@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from toy_run import HERE, SINGLE, Client, events, task
 
-from orchbench import run, store
+from orchbench import config, run, store
 from orchbench.__main__ import main
 from orchbench.audit import audit_experiment
 from orchbench.config import differences, load_experiment, load_ladder, seed_for
@@ -121,6 +121,65 @@ def test_a_void_run_is_done_again_and_its_folder_is_clean(lab, monkeypatch, caps
     assert (folder / "results.jsonl").stat().st_size == size
 
 
+def test_logs_left_by_a_stop_are_set_aside_when_the_run_is_done_again(lab, monkeypatch):
+    """Attempt 1 was void, attempt 2 was under way when we were stopped, and this time attempt 1 is fine."""
+    logs = run.RUNS / "lab" / "logs"
+    logs.mkdir(parents=True)
+    first = "single__0.05__toy-loose-003-0001"
+    for name in (first, first + ".r2"):
+        (logs / f"{name}.jsonl").write_text(f"what {name} had spent")
+    folder = run.run_experiment(lab())
+    assert audit_experiment(folder) == [] and len(list(logs.iterdir())) == 6
+    assert sorted(f.read_text() for f in (folder / "stopped").iterdir()) == [
+        f"what {first} had spent", f"what {first}.r2 had spent"]
+
+
+def edit_run(folder, run_id, start=lambda e: None, **end):
+    """Changes the log and its result line alike."""
+    log = folder / "logs" / f"{run_id}.jsonl"
+    log_lines = events(log)
+    start(log_lines[0])
+    log_lines[-1] |= end
+    log.write_text("".join(json.dumps(e) + "\n" for e in log_lines))
+    rows = [{**r, **end} if r["run_id"] == run_id else r for r in lines(folder)]
+    (folder / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def test_a_run_counted_in_the_wrong_cell_or_left_out_is_caught(lab):
+    path = lab(setups={"single": SINGLE, "other": {**SINGLE, "fresh_after": 9}}, cost_steps=[4], cost_runs=3)
+    folder = run.run_experiment(path)
+    assert audit_experiment(folder) == []
+    good = {f: f.read_text() for f in [*folder.glob("*.jsonl"), *folder.glob("logs/*")]}
+    gone = "single__0.05__toy-loose-004-0002"
+
+    edit_run(folder, gone, lambda e: e["spec"].update(setup="other"), setup="other")
+    assert any("not a run of this experiment" in p for p in audit_experiment(folder))
+    for f, text in good.items():
+        f.write_text(text)
+    edit_run(folder, gone, lambda e: e["spec"]["setup_args"].update(fresh_after=9))
+    assert audit_experiment(folder) == [f"{gone}: not a run of this experiment"]
+    for f, text in good.items():
+        f.write_text(text)
+    (folder / "logs" / f"{gone}.jsonl").unlink()
+    (folder / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in lines(folder) if r["run_id"] != gone))
+    assert audit_experiment(folder) == [
+        "single on toy-loose at $0.05: 6 tasks, not 7; run the experiment again to complete it"]
+    run.run_experiment(path)
+    assert audit_experiment(folder) == []
+
+
+def test_agents_never_see_what_the_task_id_tells(lab, monkeypatch):
+    seen = []
+    class Spy(Script):
+        async def complete(self, r):
+            seen.append(r.messages[0].text)
+            return await super().complete(r)
+    monkeypatch.setattr(run, "make_client", lambda exp, t, seed: Spy(t, 0.0, seed))
+    folder = run.run_experiment(lab(setups={"single": SINGLE, "manager": BASE["setups"]["manager"]}))
+    assert seen and not any("toy-" in text or "loose" in text for text in seen)
+    assert len({text.split("\n")[0] for text in seen}) == len({r["task_id"] for r in lines(folder)}) == 6
+
+
 def test_a_folder_with_a_void_run_can_be_scored(lab, monkeypatch):
     score = pytest.importorskip("orchbench.score", reason="package 4 is not here yet")
     monkeypatch.setattr(run, "make_client", breaching("003-0001", 1))
@@ -145,7 +204,8 @@ def test_another_experiment_of_the_same_name_is_refused(lab):
         run.run_experiment(lab(seed=2))
 
 
-def test_real_models_are_refused_more_than_our_own_boxes_can_serve(lab):
+def test_real_models_are_refused_more_than_our_own_boxes_can_serve(lab, monkeypatch):
+    monkeypatch.setitem(config.CLIENTS, "real", {})                   # there is none yet
     with pytest.raises(ValueError, match="jobs 1"):
         run.run_experiment(lab(client={"kind": "real"}), jobs=2)
     with pytest.raises(ValueError, match="max_parallel up to 4"):
@@ -192,7 +252,10 @@ def _write(exp):
     {"baselines": ["other"]}, {"cost_steps": [5]}, {"name": "a/b"}, {"setups": {"a__b": SINGLE}, "baselines": []},
     {"setups": {"a": {**SINGLE, "model": "unknown"}}, "baselines": []}, {"ladders": ["ladder.json", "ladder.json"]},
     {"settings": {**BASE["settings"], "reveal": "some"}}, {"settings": {**BASE["settings"], "min_output": 5000}},
-    {"settings": {**BASE["settings"], "check_usd_per_second": 0}}, {"batch": True}])
+    {"settings": {**BASE["settings"], "check_usd_per_second": 0}}, {"batch": True},
+    {"budgets_usd": ["0.05", "0.050"]}, {"client": {}}, {"client": {"kind": "nope"}}, {"client": {"kind": "sim"}},
+    {"client": {"kind": "sim", "profiles": 3}}, {"client": {"kind": "sim", "profiles": "p.json", "typo": 1}},
+    {"client": {"kind": "script", "miss": 0.2}}, {"client": {**BASE["client"], "typo": 1}}])
 def test_a_bad_value_is_refused(lab, change):
     with pytest.raises(ValueError):
         load_experiment(lab(**change))
@@ -206,6 +269,19 @@ def test_differences_from_the_client_are_named(lab):
         "reveal is given, decided hidden", "max_parallel is 8, decided 4", "min_runs is 3, decided 5",
         "kinds is ['loose'], decided ['loose', 'tight']", "baselines is ['best_of'], decided ['single', 'best_of']"]
     assert "min_runs" not in str(differences(replace(exp, min_runs=9)))
+
+
+def test_two_domains_or_two_sizes_of_best_of_are_no_difference(lab):
+    lab()
+    ladders = []
+    for domain in ("toy", "toy-quiet"):
+        for kind in ("loose", "tight"):
+            ladders.append(f"{domain}-{kind}.json")
+            Path(ladders[-1]).write_text(json.dumps({**LADDER, "domain": domain, "kind": kind}))
+    best = BASE["setups"]["best_of_3"]
+    exp = load_experiment(lab(ladders=ladders, min_runs=5, setups={"single": SINGLE, "b3": best, "b5": {**best, "k": 5}},
+                              baselines=["single", "b3", "b5"]))
+    assert differences(exp) == []
 
 
 def test_seeds_are_as_the_plan_says():

@@ -11,6 +11,7 @@ from orchbench.money import PriceSheet, dollars
 from orchbench.types import Knobs, Settings
 
 DECIDED = Path(__file__).resolve().parent.parent / "configs" / "decided.json"
+CLIENTS = {"script": {"miss": float, "tokens": int, "seconds": float}, "sim": {"profiles": str}}      # kind -> keys
 LABEL = re.compile(r"[A-Za-z0-9][\w.-]*")         # what may stand in a file name
 
 
@@ -87,7 +88,8 @@ def load_experiment(path: str | Path) -> Experiment:
     exp = strict(Experiment, json.loads(Path(path).read_text()), str(path))
     need(all(LABEL.fullmatch(n) and "__" not in n for n in (exp.name, *exp.setups)), "names must fit in a file name")
     need(bool(exp.setups and exp.ladders and exp.budgets_usd), "at least one setup, ladder and budget is needed")
-    need(all(len(set(x)) == len(x) for x in (exp.ladders, exp.budgets_usd, exp.cost_steps)), "something is listed twice")
+    need(all(len(set(x)) == len(x) for x in (exp.ladders, list(map(dollars, exp.budgets_usd)), exp.cost_steps)),
+         "something is listed twice")
     need(all(dollars(b) > 0 for b in exp.budgets_usd), "a budget must be above 0")
     need(exp.main_budget_usd in exp.budgets_usd, "main_budget_usd is not one of budgets_usd")
     need(set(exp.baselines) <= set(exp.setups), "a baseline is not among the setups")
@@ -96,6 +98,11 @@ def load_experiment(path: str | Path) -> Experiment:
     need(s.max_parallel >= 1 and 1 <= s.min_output <= s.max_output and s.wall_limit_s > 0 and s.check_seconds >= 0,
          "bad settings")
     dollars(s.check_usd_per_second)
+    kind, args = exp.client.get("kind"), {k: v for k, v in exp.client.items() if k != "kind"}
+    need(kind in CLIENTS, f"no client of kind {kind!r}")
+    need(args.keys() == CLIENTS[kind].keys(), f"client {kind}: its keys must be {sorted(CLIENTS[kind])}")
+    for k, v in args.items():
+        strict(CLIENTS[kind][k], v, f"client.{k}")
     ladders = [load_ladder(p) for p in exp.ladders]
     need(len({(ladder.domain, ladder.kind) for ladder in ladders}) == len(ladders),
          "two ladders with one domain and kind")
@@ -120,8 +127,8 @@ def differences(exp: Experiment) -> list[str]:
     decided = json.loads(DECIDED.read_text())
     ours = {"reveal": exp.settings.reveal, "max_parallel": exp.settings.max_parallel,
             "min_runs": min(exp.min_runs, decided["min_runs"]),      # five is a minimum
-            "kinds": sorted(load_ladder(p).kind for p in exp.ladders),
-            "baselines": sorted(exp.setups[b]["kind"] for b in exp.baselines)}
+            "kinds": sorted({load_ladder(p).kind for p in exp.ladders}),
+            "baselines": sorted({exp.setups[b]["kind"] for b in exp.baselines})}
     return [f"{k} is {ours[k]}, decided {v}" for k, v in decided.items()
             if ours[k] != (sorted(v) if isinstance(v, list) else v)]
 

@@ -69,11 +69,28 @@ def swap_answer(events):
     (change("call", "reply_sha", "0" * 64), "is missing"), (change("start", "price_sha", "0"), "price sheet"),
     (change("end", "usage", lambda u: {**u, "output": 1}), "tokens do not add up"),
     (lambda e: e[0]["spec"].update(budget_usd="0.001"), "more than the budget"),
+    (change("end", "wall_s", 0.0), "wall_s"), (change("end", "wall_s", lambda s: s + 1), "wall_s"),
+    (change("end", "setup", "other"), "`setup`"), (change("end", "budget_usd", "9"), "`budget_usd`"),
+    (change("end", "task_id", "x"), "`task_id`"), (change("end", "reveal", "given"), "`reveal`"),
+    (change("end", "run_id", "x"), "`run_id`"), (change("end", "steps", 40), "domain, kind and steps"),
+    (change("end", "kind", "tight"), "domain, kind and steps"), (change("end", "domain", "code"), "domain, kind and steps"),
+    (change("end", "steps_standing", 99), "`steps_standing`"), (change("end", "unspent_refused", -1), "`unspent_refused`"),
+    (change("end", "stop", "money"), "`stop`"), (change("end", "stop", "time"), "`stop`"),
+    (change("end", "stop", "setup_error"), "`stop`"), (change("end", "stop", "tired"), "`stop`"),
+    (lambda e: e[-1].update(status="void", stop="our side broke: x"), "does not show the cause"),
     (lambda e: e[-1].update(status="void", stop="meter breach: none"), "does not show the cause"),
     (lambda e: e[-1].update(status="void", stop="bad luck"), "does not show the cause"),
     (lambda e: first(e, "call").pop("hold"), "cannot read")])
 def test_an_edited_log_is_caught(logged, edit, problem):
     assert any(problem in p for p in logged(edit))
+
+
+def test_a_run_that_stopped_short_is_not_done(tmp_path):
+    run(MANAGER, task(40), budget="0.05", folder=tmp_path)
+    path = tmp_path / "logs" / "run.jsonl"
+    assert audit_run(path, SHEET) == []
+    path.write_text(path.read_text().replace('"stop": "money"', '"stop": "done"'))
+    assert audit_run(path, SHEET) == ["`stop` is not what the log shows"]
 
 
 def test_an_edited_text_is_caught(tmp_path):
