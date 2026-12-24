@@ -189,7 +189,7 @@ def compile_pieces(boxes: Boxes, head: list[str], found: Found, goal: str, state
             return olean
         errors.pop(None, None)
         if ended and r.code and not errors:
-            own = Boxes(60).run(text_of(head), LEAN, links)        # not billed, and with time of its own
+            own = Boxes(60).run(text_of(head), LEAN, links)        # not in `seconds`, and with time of its own
             if own.code and not own.timed_out:
                 raise HarnessFault("Lean does not compile our own lines")
         late = [p for p in found.placed if p not in passed]
@@ -371,7 +371,7 @@ class LeanDomain:
                 break
             for p, said in faults.items():          # compile again with their bare statements, for the others' sake
                 found.blame(p, "forbidden", [said])
-        if not given and "pieces" in reply:         # which steps they are is for our log alone, and not billed
+        if not given and "pieces" in reply:         # which steps they are is for our log alone, and not in `seconds`
             reply["matched"] = self._ask(Boxes(self.check_limit_s), olean, links, statement, found,
                                          assumed).get("matched", {})
         if not reply["ok"]:

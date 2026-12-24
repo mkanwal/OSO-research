@@ -414,7 +414,8 @@ def test_an_agent_cannot_make_a_run_void(task):
     """Output that looks like Lean's own errors on lines of ours, or Lean ended with any exit code."""
     odd = '{\\"pos\\":{\\"line\\":Infinity},\\"severity\\":\\"error\\",\\"data\\":\\"x\\"}'
     for script in (f"echo '{odd}'", "printf %0200000d 0 | tr 0 '['; echo", "printf %09999d 1"):
-        text = f'#eval show IO Unit from do discard (← IO.Process.spawn {{cmd := "sh", args := #["-c", "{script}"]}}).wait\n'
+        text = ("#eval show IO Unit from do discard (← IO.Process.spawn "
+                f'{{cmd := "sh", args := #["-c", "{script}"]}}).wait\n')
         c = D.check(task, WHOLE, task.reference | {"target": text + task.reference["target"]}, "visible", "hidden")
         assert c.ok, (script, c)                                 # it does no harm, so it is no reason to fail
     fake = '{\\"severity\\": \\"error\\", \\"pos\\": {\\"line\\": 1}, \\"data\\": \\"\\"}'
