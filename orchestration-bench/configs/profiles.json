@@ -1,0 +1,6 @@
+{"sim-strong": {"skill": 3.4, "drag": 0.3, "stuck": 0.05, "blind": 0.01, "slip": 0.1, "locate": 0.5,
+                "plan": 0.9, "pick": 0.7, "out_tokens": 600, "out_spread": 0.5, "tokens_per_s": 60},
+ "sim-cheap": {"skill": 2.6, "drag": 0.5, "stuck": 0.1, "blind": 0.02, "slip": 0.15, "locate": 0.3,
+               "plan": 0.7, "pick": 0.6, "out_tokens": 600, "out_spread": 0.5, "tokens_per_s": 120},
+ "sim-flat": {"skill": 2.4, "drag": 0, "stuck": 0, "blind": 0, "slip": 0, "locate": 0,
+              "plan": 1, "pick": 1, "out_tokens": 3000, "out_spread": 0, "tokens_per_s": 100}}
