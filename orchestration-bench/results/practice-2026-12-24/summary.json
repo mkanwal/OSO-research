@@ -3104,5 +3104,4321 @@
     "met": true
    }
   ]
+ },
+ "C": {
+  "worlds": {
+   "plain": {
+    "rates": {
+     "single": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.9985,
+      0.83425,
+      0.012,
+      0.0
+     ],
+     "manager": [
+      1.0,
+      1.0,
+      1.0,
+      0.99975,
+      0.99725,
+      0.624,
+      0.0,
+      0.0
+     ],
+     "best_of_3": [
+      1.0,
+      0.99975,
+      0.98975,
+      0.34875,
+      0.00075,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "best_of_3 (checker's pick)": [
+      1.0,
+      0.99975,
+      0.98975,
+      0.34875,
+      0.00075,
+      0.0,
+      0.0,
+      0.0
+     ]
+    },
+    "crossings": {
+     "single": {
+      "0.5": [
+       21.78298611111111,
+       "on"
+      ],
+      "0.8": [
+       19.392550143266476,
+       "on"
+      ]
+     },
+     "manager": {
+      "0.5": [
+       19.761904761904763,
+       "on"
+      ],
+      "0.8": [
+       17.70175438596491,
+       "on"
+      ]
+     },
+     "best_of_3": {
+      "0.5": [
+       8.520602218700475,
+       "on"
+      ],
+      "0.8": [
+       7.44535240040858,
+       "on"
+      ]
+     },
+     "best_of_3 (checker's pick)": {
+      "0.5": [
+       8.520602218700475,
+       "on"
+      ],
+      "0.8": [
+       7.44535240040858,
+       "on"
+      ]
+     }
+    },
+    "fall_per_rung": {
+     "single": 4.724857177374597,
+     "manager": 4.955540399192103,
+     "best_of_3": 3.1893949004336544,
+     "best_of_3 (checker's pick)": 3.1893949004336544
+    },
+    "note": "Changed after a first look: skill, here and in all worlds but `long conversations tire`, from 2.4 to 3.4.",
+    "expected": [
+     [
+      "single > best_of_3 (gap +2.54 rungs)",
+      true
+     ],
+     [
+      "manager not above single (gap -0.26 rungs)",
+      true
+     ]
+    ]
+   },
+   "long conversations tire": {
+    "rates": {
+     "single": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.95675,
+      0.08475,
+      0.0
+     ],
+     "manager": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.99875,
+      0.74625,
+      0.00525
+     ],
+     "best_of_3": [
+      1.0,
+      1.0,
+      1.0,
+      0.99075,
+      0.55125,
+      0.0035,
+      0.0,
+      0.0
+     ],
+     "best_of_3 (checker's pick)": [
+      1.0,
+      1.0,
+      1.0,
+      0.99075,
+      0.55125,
+      0.0035,
+      0.0,
+      0.0
+     ],
+     "single_clears_memory": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.9995,
+      0.8865,
+      0.02475
+     ]
+    },
+    "crossings": {
+     "single": {
+      "0.5": [
+       23.94756554307116,
+       "on"
+      ],
+      "0.8": [
+       21.474747474747474,
+       "on"
+      ]
+     },
+     "manager": {
+      "0.5": [
+       30.444444444444443,
+       "on"
+      ],
+      "0.8": [
+       27.15354330708661,
+       "on"
+      ]
+     },
+     "best_of_3": {
+      "0.5": [
+       13.230855855855856,
+       "on"
+      ],
+      "0.8": [
+       11.55151515151515,
+       "on"
+      ]
+     },
+     "best_of_3 (checker's pick)": {
+      "0.5": [
+       13.230855855855856,
+       "on"
+      ],
+      "0.8": [
+       11.55151515151515,
+       "on"
+      ]
+     },
+     "single_clears_memory": {
+      "0.5": [
+       32.442622950819676,
+       "on"
+      ],
+      "0.8": [
+       29.29885057471264,
+       "on"
+      ]
+     }
+    },
+    "fall_per_rung": {
+     "single": 4.914604199231754,
+     "manager": 5.041562835448899,
+     "best_of_3": 4.0193160802612535,
+     "best_of_3 (checker's pick)": 4.0193160802612535,
+     "single_clears_memory": 5.061427535825226
+    },
+    "note": "Changed after a first look, until the expected order appeared: drag from 3 to 6, skill from 2.4 to 2.0, and the memory clearing of the single agent and of the separate tries switched off. With the first settings no conversation grew long enough to tire. So an order that is as expected confirms nothing here. The manager's win rests on the memory clearing being off: `single_clears_memory` is the single agent as it is set in the plain world and in the experiment files.",
+    "expected": [
+     [
+      "manager > single (gap +0.65 rungs)",
+      true
+     ],
+     [
+      "manager > best_of_3 (gap +2.25 rungs)",
+      true
+     ]
+    ]
+   },
+   "agents get stuck": {
+    "rates": {
+     "single": [
+      0.70475,
+      0.611,
+      0.43825,
+      0.287,
+      0.1425,
+      0.05775,
+      0.01025,
+      0.00175
+     ],
+     "manager": [
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      1.0,
+      0.98825,
+      0.6855,
+      0.019
+     ],
+     "best_of_3": [
+      0.94925,
+      0.9,
+      0.77275,
+      0.559,
+      0.3275,
+      0.03625,
+      0.0,
+      0.0
+     ],
+     "best_of_3 (checker's pick)": [
+      0.94925,
+      0.9,
+      0.77275,
+      0.559,
+      0.3275,
+      0.03625,
+      0.0,
+      0.0
+     ]
+    },
+    "crossings": {
+     "single": {
+      "0.5": [
+       5.117857142857143,
+       "on"
+      ],
+      "0.8": [
+       3,
+       "below"
+      ]
+     },
+     "manager": {
+      "0.5": [
+       30.37202380952381,
+       "on"
+      ],
+      "0.8": [
+       26.05448717948718,
+       "on"
+      ]
+     },
+     "best_of_3": {
+      "0.5": [
+       9.839857651245552,
+       "on"
+      ],
+      "0.8": [
+       5.555102040816326,
+       "on"
+      ]
+     },
+     "best_of_3 (checker's pick)": {
+      "0.5": [
+       9.839857651245552,
+       "on"
+      ],
+      "0.8": [
+       5.555102040816326,
+       "on"
+      ]
+     }
+    },
+    "fall_per_rung": {
+     "single": 0.5956188783383566,
+     "manager": 3.635858846545555,
+     "best_of_3": 0.95198513741746,
+     "best_of_3 (checker's pick)": 0.95198513741746
+    },
+    "note": "",
+    "expected": [
+     [
+      "manager > single (gap +4.81 rungs)",
+      true
+     ],
+     [
+      "best_of_3 finishes 3 to 6 steps more often than single (0.87 against 0.58)",
+      true
+     ]
+    ]
+   },
+   "shared blind spots": {
+    "rates": {
+     "single": [
+      0.798,
+      0.74725,
+      0.6545,
+      0.506,
+      0.39775,
+      0.256,
+      0.1295,
+      0.0575
+     ],
+     "manager": [
+      0.798,
+      0.74725,
+      0.6545,
+      0.506,
+      0.39775,
+      0.256,
+      0.1295,
+      0.054
+     ],
+     "best_of_3": [
+      0.798,
+      0.74725,
+      0.6545,
+      0.506,
+      0.39775,
+      0.148,
+      0.0,
+      0.0
+     ],
+     "best_of_3 (checker's pick)": [
+      0.798,
+      0.74725,
+      0.6545,
+      0.506,
+      0.39775,
+      0.148,
+      0.0,
+      0.0
+     ]
+    },
+    "crossings": {
+     "single": {
+      "0.5": [
+       9.888888888888893,
+       "on"
+      ],
+      "0.8": [
+       3,
+       "below"
+      ]
+     },
+     "manager": {
+      "0.5": [
+       9.888888888888893,
+       "on"
+      ],
+      "0.8": [
+       3,
+       "below"
+      ]
+     },
+     "best_of_3": {
+      "0.5": [
+       9.888888888888893,
+       "on"
+      ],
+      "0.8": [
+       3,
+       "below"
+      ]
+     },
+     "best_of_3 (checker's pick)": {
+      "0.5": [
+       9.888888888888893,
+       "on"
+      ],
+      "0.8": [
+       3,
+       "below"
+      ]
+     }
+    },
+    "fall_per_rung": {
+     "single": 0.5106108404585668,
+     "manager": 0.5106108404585668,
+     "best_of_3": 0.5609797323897036,
+     "best_of_3 (checker's pick)": 0.5609797323897036
+    },
+    "note": "",
+    "expected": [
+     [
+      "best_of_3 not above single (gap +0.00 rungs)",
+      true
+     ],
+     [
+      "manager close to single (gap +0.00 rungs)",
+      true
+     ]
+    ]
+   },
+   "hard to choose": {
+    "rates": {
+     "single": [
+      0.8175,
+      0.7765,
+      0.72175,
+      0.672,
+      0.65075,
+      0.62425,
+      0.599625,
+      0.399
+     ],
+     "manager": [
+      0.82325,
+      0.7855,
+      0.7395,
+      0.668,
+      0.62275,
+      0.583,
+      0.33075,
+      0.019
+     ],
+     "best_of_3": [
+      0.65725,
+      0.58625,
+      0.511,
+      0.443,
+      0.43425,
+      0.19375,
+      0.0,
+      0.0
+     ],
+     "best_of_3 (checker's pick)": [
+      0.9945,
+      0.99025,
+      0.97725,
+      0.959,
+      0.861,
+      0.2285,
+      0.0,
+      0.0
+     ]
+    },
+    "crossings": {
+     "single": {
+      "0.5": [
+       36.449275362318836,
+       "on"
+      ],
+      "0.8": [
+       3.4268292682926815,
+       "on"
+      ]
+     },
+     "manager": {
+      "0.5": [
+       23.11111111111111,
+       "on"
+      ],
+      "0.8": [
+       3.6158940397350983,
+       "on"
+      ]
+     },
+     "best_of_3": {
+      "0.5": [
+       6.251428571428572,
+       "on"
+      ],
+      "0.8": [
+       3,
+       "below"
+      ]
+     },
+     "best_of_3 (checker's pick)": {
+      "0.5": [
+       16.868312757201647,
+       "on"
+      ],
+      "0.8": [
+       13.983870967741936,
+       "on"
+      ]
+     }
+    },
+    "fall_per_rung": {
+     "single": null,
+     "manager": 0.4686783792763732,
+     "best_of_3": null,
+     "best_of_3 (checker's pick)": 3.2261212531862147
+    },
+    "note": "Changed after a first look: slip from 0.5 to 0.3, to bring the crossings onto the ladder.",
+    "expected": [
+     [
+      "best_of_3 (checker's pick) > best_of_3 (gap +2.68 rungs)",
+      true
+     ]
+    ]
+   },
+   "slips add up": {
+    "rates": {
+     "single": [
+      0.8605,
+      0.822,
+      0.73175,
+      0.6265,
+      0.5185,
+      0.364,
+      0.2445,
+      0.135
+     ],
+     "manager": [
+      0.85175,
+      0.8195,
+      0.727,
+      0.64125,
+      0.5125,
+      0.386,
+      0.23925,
+      0.12775
+     ],
+     "best_of_3": [
+      0.998,
+      0.9915,
+      0.9795,
+      0.95325,
+      0.888,
+      0.77275,
+      0.55825,
+      0.3535
+     ],
+     "best_of_3 (checker's pick)": [
+      0.99825,
+      0.9915,
+      0.9795,
+      0.95325,
+      0.888,
+      0.77275,
+      0.55825,
+      0.3535
+     ]
+    },
+    "crossings": {
+     "single": {
+      "0.5": [
+       13.41340782122905,
+       "on"
+      ],
+      "0.8": [
+       4.425120772946858,
+       "on"
+      ]
+     },
+     "manager": {
+      "0.5": [
+       13.735294117647058,
+       "on"
+      ],
+      "0.8": [
+       4.52,
+       "on"
+      ]
+     },
+     "best_of_3": {
+      "0.5": [
+       30.472868217054263,
+       "on"
+      ],
+      "0.8": [
+       17.628959276018097,
+       "on"
+      ]
+     },
+     "best_of_3 (checker's pick)": {
+      "0.5": [
+       30.472868217054263,
+       "on"
+      ],
+      "0.8": [
+       17.63470319634703,
+       "on"
+      ]
+     }
+    },
+    "fall_per_rung": {
+     "single": 0.5063980330251588,
+     "manager": 0.5010700777773536,
+     "best_of_3": null,
+     "best_of_3 (checker's pick)": null
+    },
+    "note": "",
+    "expected": [
+     [
+      "manager close to single (gap +0.06 rungs)",
+      true
+     ]
+    ]
+   },
+   "exact curves": {
+    "rates": {
+     "0.9^steps": [
+      0.7290000000000001,
+      0.6561,
+      0.531441,
+      0.3874204890000001,
+      0.2541865828329001,
+      0.13508517176729928,
+      0.05233476330273609,
+      0.014780882941434608
+     ],
+     "0.95^steps": [
+      0.8573749999999999,
+      0.8145062499999999,
+      0.7350918906249998,
+      0.6302494097246091,
+      0.5133420832795048,
+      0.37735360253530725,
+      0.23782688525533216,
+      0.12851215656510312
+     ]
+    },
+    "crossings": {
+     "0.9^steps": {
+      "0.5": [
+       6.591617884205397,
+       "on"
+      ],
+      "0.8": [
+       3,
+       "below"
+      ]
+     },
+     "0.95^steps": {
+      "0.5": [
+       13.519812566087253,
+       "on"
+      ],
+      "0.8": [
+       4.356197389522789,
+       "on"
+      ]
+     }
+    },
+    "fall_per_rung": {
+     "0.9^steps": 0.5165304451373732,
+     "0.95^steps": 0.5153954872685502
+    },
+    "note": "",
+    "expected": []
+   }
+  },
+  "coverage": [
+   {
+    "world": "plain",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 21.78298611111111,
+    "state": "on",
+    "trials": 1000,
+    "held": 996,
+    "bias": 0.006035423153612695,
+    "width": 1.042925605336083
+   },
+   {
+    "world": "plain",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 19.392550143266476,
+    "state": "on",
+    "trials": 1000,
+    "held": 976,
+    "bias": -0.09840109238888235,
+    "width": 1.4008256089019668
+   },
+   {
+    "world": "plain",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 19.761904761904763,
+    "state": "on",
+    "trials": 1000,
+    "held": 987,
+    "bias": 0.035880227708832035,
+    "width": 1.092763778619004
+   },
+   {
+    "world": "plain",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 17.70175438596491,
+    "state": "on",
+    "trials": 1000,
+    "held": 983,
+    "bias": -0.12425265796967008,
+    "width": 1.4479210455658995
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 8.520602218700475,
+    "state": "on",
+    "trials": 1000,
+    "held": 989,
+    "bias": -0.011398086169991543,
+    "width": 1.0897000433609771
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 7.44535240040858,
+    "state": "on",
+    "trials": 1000,
+    "held": 994,
+    "bias": -0.13655319339506355,
+    "width": 1.5214824633957797
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 8.520602218700475,
+    "state": "on",
+    "trials": 1000,
+    "held": 991,
+    "bias": 0.00263688349078021,
+    "width": 1.0936898586983632
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 7.44535240040858,
+    "state": "on",
+    "trials": 1000,
+    "held": 993,
+    "bias": -0.1170444188960474,
+    "width": 1.5214824633957797
+   },
+   {
+    "world": "plain",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 21.78298611111111,
+    "state": "on",
+    "trials": 1000,
+    "held": 999,
+    "bias": 0.02632948677586272,
+    "width": 0.5500000000000005
+   },
+   {
+    "world": "plain",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 19.392550143266476,
+    "state": "on",
+    "trials": 1000,
+    "held": 970,
+    "bias": -0.015064092600088674,
+    "width": 0.5120509293971421
+   },
+   {
+    "world": "plain",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 19.761904761904763,
+    "state": "on",
+    "trials": 1000,
+    "held": 964,
+    "bias": 0.05451858974182025,
+    "width": 0.534000284212585
+   },
+   {
+    "world": "plain",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 17.70175438596491,
+    "state": "on",
+    "trials": 1000,
+    "held": 998,
+    "bias": -0.12741345490651906,
+    "width": 0.8340629948678548
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 8.520602218700475,
+    "state": "on",
+    "trials": 1000,
+    "held": 993,
+    "bias": -0.00014189100004799094,
+    "width": 0.4595688658147508
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 7.44535240040858,
+    "state": "on",
+    "trials": 1000,
+    "held": 999,
+    "bias": -0.09343378422849748,
+    "width": 1.0950218517576014
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 8.520602218700475,
+    "state": "on",
+    "trials": 1000,
+    "held": 985,
+    "bias": -0.006854254384030958,
+    "width": 0.4595688658147508
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 7.44535240040858,
+    "state": "on",
+    "trials": 1000,
+    "held": 999,
+    "bias": -0.0944207291084623,
+    "width": 1.0950218517576014
+   },
+   {
+    "world": "plain",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 21.78298611111111,
+    "state": "on",
+    "trials": 1000,
+    "held": 988,
+    "bias": -0.033426194462659056,
+    "width": 0.3249999999999986
+   },
+   {
+    "world": "plain",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 19.392550143266476,
+    "state": "on",
+    "trials": 1000,
+    "held": 956,
+    "bias": -0.005251182804539014,
+    "width": 0.23977177718219309
+   },
+   {
+    "world": "plain",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 19.761904761904763,
+    "state": "on",
+    "trials": 1000,
+    "held": 963,
+    "bias": -0.012807719616342104,
+    "width": 0.20000000000000023
+   },
+   {
+    "world": "plain",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 17.70175438596491,
+    "state": "on",
+    "trials": 1000,
+    "held": 969,
+    "bias": 0.027581161810427614,
+    "width": 0.23093569597384186
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 8.520602218700475,
+    "state": "on",
+    "trials": 1000,
+    "held": 865,
+    "bias": 0.03639968269807071,
+    "width": 0.17500000000000035
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 7.44535240040858,
+    "state": "on",
+    "trials": 1000,
+    "held": 797,
+    "bias": 0.11499104329547571,
+    "width": 0.31488538778720515
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 8.520602218700475,
+    "state": "on",
+    "trials": 1000,
+    "held": 866,
+    "bias": 0.03624787067669308,
+    "width": 0.17500000000000035
+   },
+   {
+    "world": "plain",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 7.44535240040858,
+    "state": "on",
+    "trials": 1000,
+    "held": 812,
+    "bias": 0.11122570350656485,
+    "width": 0.3139583136138403
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 23.94756554307116,
+    "state": "on",
+    "trials": 1000,
+    "held": 997,
+    "bias": -0.03682796797335456,
+    "width": 0.9249999999999962
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 21.474747474747474,
+    "state": "on",
+    "trials": 1000,
+    "held": 988,
+    "bias": -0.1527870380701543,
+    "width": 1.2615372730418148
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 30.444444444444443,
+    "state": "on",
+    "trials": 1000,
+    "held": 1000,
+    "bias": 0.03539395780564175,
+    "width": 1.1249999999999942
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 27.15354330708661,
+    "state": "on",
+    "trials": 1000,
+    "held": 982,
+    "bias": -0.09820653735468941,
+    "width": 1.4191206008077568
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 13.230855855855856,
+    "state": "on",
+    "trials": 1000,
+    "held": 934,
+    "bias": 0.028101956140682262,
+    "width": 1.0749999999999962
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 11.55151515151515,
+    "state": "on",
+    "trials": 1000,
+    "held": 981,
+    "bias": -0.08366208357786445,
+    "width": 1.4523047181577837
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 13.230855855855856,
+    "state": "on",
+    "trials": 1000,
+    "held": 926,
+    "bias": 0.024505016522486933,
+    "width": 1.0749999999999962
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 11.55151515151515,
+    "state": "on",
+    "trials": 1000,
+    "held": 978,
+    "bias": -0.08428457048597449,
+    "width": 1.4523047181577837
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single_clears_memory",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 32.442622950819676,
+    "state": "on",
+    "trials": 1000,
+    "held": 997,
+    "bias": 0.01818254419127442,
+    "width": 1.1249999999999942
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single_clears_memory",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 29.29885057471264,
+    "state": "on",
+    "trials": 1000,
+    "held": 988,
+    "bias": -0.11324344308114583,
+    "width": 1.4191206008077568
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 23.94756554307116,
+    "state": "on",
+    "trials": 1000,
+    "held": 1000,
+    "bias": -0.0075068732214451225,
+    "width": 0.5606422642911527
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 21.474747474747474,
+    "state": "on",
+    "trials": 1000,
+    "held": 994,
+    "bias": -0.010884769239549712,
+    "width": 0.7092231577057568
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 30.444444444444443,
+    "state": "on",
+    "trials": 1000,
+    "held": 997,
+    "bias": 0.04071638152809091,
+    "width": 0.48699178693618217
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 27.15354330708661,
+    "state": "on",
+    "trials": 1000,
+    "held": 967,
+    "bias": -0.023202570507404305,
+    "width": 0.5501028067876936
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 13.230855855855856,
+    "state": "on",
+    "trials": 1000,
+    "held": 952,
+    "bias": 0.027705640421986758,
+    "width": 0.4999999999999983
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 11.55151515151515,
+    "state": "on",
+    "trials": 1000,
+    "held": 998,
+    "bias": -0.08717717713894019,
+    "width": 0.915077584911275
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 13.230855855855856,
+    "state": "on",
+    "trials": 1000,
+    "held": 962,
+    "bias": 0.019875936027737757,
+    "width": 0.4999999999999977
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 11.55151515151515,
+    "state": "on",
+    "trials": 1000,
+    "held": 996,
+    "bias": -0.09297397229520547,
+    "width": 0.915077584911275
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single_clears_memory",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 32.442622950819676,
+    "state": "on",
+    "trials": 1000,
+    "held": 994,
+    "bias": 0.03818696374532869,
+    "width": 0.5272965932182132
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single_clears_memory",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 29.29885057471264,
+    "state": "on",
+    "trials": 1000,
+    "held": 981,
+    "bias": 0.009346423638109584,
+    "width": 0.46542995891354755
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 23.94756554307116,
+    "state": "on",
+    "trials": 1000,
+    "held": 987,
+    "bias": 0.015728026238321532,
+    "width": 0.2749999999999999
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 21.474747474747474,
+    "state": "on",
+    "trials": 1000,
+    "held": 962,
+    "bias": 0.03295748527837914,
+    "width": 0.32013184993147176
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 30.444444444444443,
+    "state": "on",
+    "trials": 1000,
+    "held": 985,
+    "bias": -0.02420332495233869,
+    "width": 0.25000000000000067
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 27.15354330708661,
+    "state": "on",
+    "trials": 1000,
+    "held": 950,
+    "bias": 0.02340953469587464,
+    "width": 0.20122144010886867
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 13.230855855855856,
+    "state": "on",
+    "trials": 1000,
+    "held": 948,
+    "bias": -0.0008700852922080451,
+    "width": 0.17499999999999977
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 11.55151515151515,
+    "state": "on",
+    "trials": 1000,
+    "held": 855,
+    "bias": 0.06858922165653958,
+    "width": 0.24786347855351237
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 13.230855855855856,
+    "state": "on",
+    "trials": 1000,
+    "held": 933,
+    "bias": -0.002695085292208013,
+    "width": 0.17499999999999977
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 11.55151515151515,
+    "state": "on",
+    "trials": 1000,
+    "held": 845,
+    "bias": 0.06866830103961706,
+    "width": 0.24880707178795541
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single_clears_memory",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 32.442622950819676,
+    "state": "on",
+    "trials": 1000,
+    "held": 998,
+    "bias": 0.004804794820804668,
+    "width": 0.2999999999999994
+   },
+   {
+    "world": "long conversations tire",
+    "curve": "single_clears_memory",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 29.29885057471264,
+    "state": "on",
+    "trials": 1000,
+    "held": 983,
+    "bias": 0.011305554517775705,
+    "width": 0.2526577586522794
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 5.117857142857143,
+    "state": "on",
+    "trials": 1000,
+    "held": 946,
+    "bias": 0.07793803483108822,
+    "width": 2.9270962283033333
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 709
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 30.37202380952381,
+    "state": "on",
+    "trials": 1000,
+    "held": 977,
+    "bias": -0.00339392086613389,
+    "width": 1.1249999999999947
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 26.05448717948718,
+    "state": "on",
+    "trials": 1000,
+    "held": 985,
+    "bias": -0.07620097009179244,
+    "width": 1.4727139736586352
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 9.839857651245552,
+    "state": "on",
+    "trials": 1000,
+    "held": 944,
+    "bias": -0.03948178784933208,
+    "width": 1.7424619902523057
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 5.555102040816326,
+    "state": "on",
+    "trials": 1000,
+    "held": 945,
+    "bias": 0.26128071014630777,
+    "width": 2.794103150591907
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 9.839857651245552,
+    "state": "on",
+    "trials": 1000,
+    "held": 944,
+    "bias": -0.04144669938579285,
+    "width": 1.7752436635048938
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 5.555102040816326,
+    "state": "on",
+    "trials": 1000,
+    "held": 949,
+    "bias": 0.25436243448589746,
+    "width": 2.856720310524352
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 5.117857142857143,
+    "state": "on",
+    "trials": 1000,
+    "held": 948,
+    "bias": 0.04270179758131212,
+    "width": 1.7817748164330411
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 865
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 30.37202380952381,
+    "state": "on",
+    "trials": 1000,
+    "held": 988,
+    "bias": -0.010940448719123311,
+    "width": 0.4750000000000004
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 26.05448717948718,
+    "state": "on",
+    "trials": 1000,
+    "held": 976,
+    "bias": -0.01961078650145912,
+    "width": 0.6792055209470141
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 9.839857651245552,
+    "state": "on",
+    "trials": 1000,
+    "held": 931,
+    "bias": -0.03380191129418333,
+    "width": 1.085205318270783
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 5.555102040816326,
+    "state": "on",
+    "trials": 1000,
+    "held": 936,
+    "bias": 0.183010910630338,
+    "width": 1.872864005988912
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 9.839857651245552,
+    "state": "on",
+    "trials": 1000,
+    "held": 928,
+    "bias": -0.017308294139540603,
+    "width": 1.1081348471107069
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 5.555102040816326,
+    "state": "on",
+    "trials": 1000,
+    "held": 928,
+    "bias": 0.18331556005066474,
+    "width": 1.9297237558926927
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 5.117857142857143,
+    "state": "on",
+    "trials": 1000,
+    "held": 900,
+    "bias": 0.10533979595019352,
+    "width": 0.6782947386191448
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 999
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 30.37202380952381,
+    "state": "on",
+    "trials": 1000,
+    "held": 943,
+    "bias": -0.01926719488044359,
+    "width": 0.24999999999999736
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 26.05448717948718,
+    "state": "on",
+    "trials": 1000,
+    "held": 927,
+    "bias": 0.03430783589467192,
+    "width": 0.25194644837974445
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 9.839857651245552,
+    "state": "on",
+    "trials": 1000,
+    "held": 958,
+    "bias": 0.025245406924749338,
+    "width": 0.3960505649011886
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 5.555102040816326,
+    "state": "on",
+    "trials": 1000,
+    "held": 832,
+    "bias": 0.16790432357583557,
+    "width": 0.6344616227413515
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 9.839857651245552,
+    "state": "on",
+    "trials": 1000,
+    "held": 945,
+    "bias": 0.023391527233147986,
+    "width": 0.39528633070129215
+   },
+   {
+    "world": "agents get stuck",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 5.555102040816326,
+    "state": "on",
+    "trials": 1000,
+    "held": 826,
+    "bias": 0.16713413774455568,
+    "width": 0.6303750618882289
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 934,
+    "bias": -0.14098029045776606,
+    "width": 2.9365576486049765
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 341
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 940,
+    "bias": -0.10968832918909065,
+    "width": 2.9349861200176632
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 328
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 894,
+    "bias": -0.37215405799295026,
+    "width": 2.49096265255806
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 228
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 899,
+    "bias": -0.37193981175533575,
+    "width": 2.500831388698357
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 222
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 941,
+    "bias": -0.16771990666590963,
+    "width": 2.0498952177366014
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 374
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 923,
+    "bias": -0.16693854912826203,
+    "width": 2.0135492734351232
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 353
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 867,
+    "bias": -0.32006970837404314,
+    "width": 1.6970186014383364
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 211
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 888,
+    "bias": -0.30229215639417084,
+    "width": 1.6862254947078572
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 212
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 912,
+    "bias": -0.13224836791071767,
+    "width": 0.7478844495654151
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 441
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 917,
+    "bias": -0.1278041912419377,
+    "width": 0.7420871297807201
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 419
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 881,
+    "bias": -0.10112312708258721,
+    "width": 0.7575686823783445
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 342
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 9.888888888888893,
+    "state": "on",
+    "trials": 1000,
+    "held": 865,
+    "bias": -0.10695015030437278,
+    "width": 0.7423320271770436
+   },
+   {
+    "world": "shared blind spots",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 298
+   },
+   {
+    "world": "hard to choose",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 36.449275362318836,
+    "state": "on",
+    "trials": 1000,
+    "held": 876,
+    "bias": -0.7918953441717572,
+    "width": 4.150598709151379
+   },
+   {
+    "world": "hard to choose",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 3.4268292682926815,
+    "state": "on",
+    "trials": 1000,
+    "held": 841,
+    "bias": 1.8388281614537194,
+    "width": 6.47174982987207
+   },
+   {
+    "world": "hard to choose",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 23.11111111111111,
+    "state": "on",
+    "trials": 1000,
+    "held": 759,
+    "bias": -0.9586362389035525,
+    "width": 2.924297292923851
+   },
+   {
+    "world": "hard to choose",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 3.6158940397350983,
+    "state": "on",
+    "trials": 1000,
+    "held": 854,
+    "bias": 1.4088137598396717,
+    "width": 5.417725519635877
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 6.251428571428572,
+    "state": "on",
+    "trials": 1000,
+    "held": 910,
+    "bias": 0.23348452423000743,
+    "width": 3.2803426012661125
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 692
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 16.868312757201647,
+    "state": "on",
+    "trials": 1000,
+    "held": 952,
+    "bias": -0.10225801163836326,
+    "width": 1.2196178487606064
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 13.983870967741936,
+    "state": "on",
+    "trials": 1000,
+    "held": 930,
+    "bias": -0.20802013878694056,
+    "width": 1.6548033258142667
+   },
+   {
+    "world": "hard to choose",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 36.449275362318836,
+    "state": "on",
+    "trials": 1000,
+    "held": 851,
+    "bias": -0.7490019016741368,
+    "width": 3.345670302914734
+   },
+   {
+    "world": "hard to choose",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 3.4268292682926815,
+    "state": "on",
+    "trials": 1000,
+    "held": 886,
+    "bias": 1.1642525601062725,
+    "width": 5.892295571821209
+   },
+   {
+    "world": "hard to choose",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 23.11111111111111,
+    "state": "on",
+    "trials": 1000,
+    "held": 640,
+    "bias": -0.8421160779040133,
+    "width": 2.1548518907435494
+   },
+   {
+    "world": "hard to choose",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 3.6158940397350983,
+    "state": "on",
+    "trials": 1000,
+    "held": 829,
+    "bias": 1.1676453863981289,
+    "width": 5.089052937311037
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 6.251428571428572,
+    "state": "on",
+    "trials": 1000,
+    "held": 897,
+    "bias": 0.1732349244121849,
+    "width": 2.362289861898369
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 843
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 16.868312757201647,
+    "state": "on",
+    "trials": 1000,
+    "held": 953,
+    "bias": -0.0570060289920219,
+    "width": 0.5441752401621408
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 13.983870967741936,
+    "state": "on",
+    "trials": 1000,
+    "held": 938,
+    "bias": -0.08952109754200079,
+    "width": 0.9536962573714742
+   },
+   {
+    "world": "hard to choose",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 36.449275362318836,
+    "state": "on",
+    "trials": 1000,
+    "held": 754,
+    "bias": -0.46325958355624697,
+    "width": 1.3817562911872647
+   },
+   {
+    "world": "hard to choose",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 3.4268292682926815,
+    "state": "on",
+    "trials": 1000,
+    "held": 937,
+    "bias": -0.2739393942401184,
+    "width": 3.9269940420246856
+   },
+   {
+    "world": "hard to choose",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 23.11111111111111,
+    "state": "on",
+    "trials": 1000,
+    "held": 637,
+    "bias": -0.3005477345119702,
+    "width": 0.7475942681478505
+   },
+   {
+    "world": "hard to choose",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 3.6158940397350983,
+    "state": "on",
+    "trials": 1000,
+    "held": 539,
+    "bias": -2.3515446934385826,
+    "width": 4.173634645435939
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 6.251428571428572,
+    "state": "on",
+    "trials": 1000,
+    "held": 559,
+    "bias": -0.3040297888710679,
+    "width": 1.4450545592474495
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 1000
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 16.868312757201647,
+    "state": "on",
+    "trials": 1000,
+    "held": 929,
+    "bias": -0.02982474826464096,
+    "width": 0.25389587438802047
+   },
+   {
+    "world": "hard to choose",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 13.983870967741936,
+    "state": "on",
+    "trials": 1000,
+    "held": 863,
+    "bias": -0.06450777466094648,
+    "width": 0.4132466850492612
+   },
+   {
+    "world": "slips add up",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 13.41340782122905,
+    "state": "on",
+    "trials": 1000,
+    "held": 938,
+    "bias": 0.056887231271929274,
+    "width": 2.976168309330519
+   },
+   {
+    "world": "slips add up",
+    "curve": "single",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 4.425120772946858,
+    "state": "on",
+    "trials": 1000,
+    "held": 953,
+    "bias": 0.33594450215903754,
+    "width": 4.826562705865815
+   },
+   {
+    "world": "slips add up",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 13.735294117647058,
+    "state": "on",
+    "trials": 1000,
+    "held": 937,
+    "bias": -0.02666361439982607,
+    "width": 2.9596215423596557
+   },
+   {
+    "world": "slips add up",
+    "curve": "manager",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 4.52,
+    "state": "on",
+    "trials": 1000,
+    "held": 944,
+    "bias": 0.2753792818674188,
+    "width": 4.86985379517748
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 30.472868217054263,
+    "state": "on",
+    "trials": 1000,
+    "held": 927,
+    "bias": 0.23980087324318652,
+    "width": 2.8512350887820634
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 17.628959276018097,
+    "state": "on",
+    "trials": 1000,
+    "held": 946,
+    "bias": 0.2454494972967101,
+    "width": 2.7997786521953825
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 30.472868217054263,
+    "state": "on",
+    "trials": 1000,
+    "held": 915,
+    "bias": 0.24812036391321668,
+    "width": 2.8783691104116906
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 17.63470319634703,
+    "state": "on",
+    "trials": 1000,
+    "held": 954,
+    "bias": 0.2501514426651552,
+    "width": 2.8004868490292743
+   },
+   {
+    "world": "slips add up",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 13.41340782122905,
+    "state": "on",
+    "trials": 1000,
+    "held": 938,
+    "bias": 0.018780163697684416,
+    "width": 2.110158430597998
+   },
+   {
+    "world": "slips add up",
+    "curve": "single",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 4.425120772946858,
+    "state": "on",
+    "trials": 1000,
+    "held": 941,
+    "bias": 0.19711671335660333,
+    "width": 3.8354741903586174
+   },
+   {
+    "world": "slips add up",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 13.735294117647058,
+    "state": "on",
+    "trials": 1000,
+    "held": 937,
+    "bias": -0.059590373623570045,
+    "width": 2.0999999999999934
+   },
+   {
+    "world": "slips add up",
+    "curve": "manager",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 4.52,
+    "state": "on",
+    "trials": 1000,
+    "held": 949,
+    "bias": 0.1172469690454031,
+    "width": 3.911466871491702
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 30.472868217054263,
+    "state": "on",
+    "trials": 1000,
+    "held": 900,
+    "bias": 0.17091325446255046,
+    "width": 1.536466864354507
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 17.628959276018097,
+    "state": "on",
+    "trials": 1000,
+    "held": 957,
+    "bias": 0.07671178043876606,
+    "width": 1.9349881758138634
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 30.472868217054263,
+    "state": "on",
+    "trials": 1000,
+    "held": 898,
+    "bias": 0.17510348392729969,
+    "width": 1.5127880566852634
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 17.63470319634703,
+    "state": "on",
+    "trials": 1000,
+    "held": 958,
+    "bias": 0.09347100496211634,
+    "width": 1.926210643871284
+   },
+   {
+    "world": "slips add up",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 13.41340782122905,
+    "state": "on",
+    "trials": 1000,
+    "held": 963,
+    "bias": -0.03110563548590846,
+    "width": 0.7494426925246502
+   },
+   {
+    "world": "slips add up",
+    "curve": "single",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 4.425120772946858,
+    "state": "on",
+    "trials": 1000,
+    "held": 956,
+    "bias": 0.015170073931914309,
+    "width": 1.2566515492563042
+   },
+   {
+    "world": "slips add up",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 13.735294117647058,
+    "state": "on",
+    "trials": 1000,
+    "held": 964,
+    "bias": -0.0518138305392938,
+    "width": 0.749528589985051
+   },
+   {
+    "world": "slips add up",
+    "curve": "manager",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 4.52,
+    "state": "on",
+    "trials": 1000,
+    "held": 946,
+    "bias": -0.06908838009407818,
+    "width": 1.3043386228480593
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 30.472868217054263,
+    "state": "on",
+    "trials": 1000,
+    "held": 911,
+    "bias": 0.0823869395106347,
+    "width": 0.5499999999999966
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 17.628959276018097,
+    "state": "on",
+    "trials": 1000,
+    "held": 951,
+    "bias": 0.03907253243499898,
+    "width": 0.5903398895935796
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 30.472868217054263,
+    "state": "on",
+    "trials": 1000,
+    "held": 922,
+    "bias": 0.08596585760410255,
+    "width": 0.5499999999999966
+   },
+   {
+    "world": "slips add up",
+    "curve": "best_of_3 (checker's pick)",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 17.63470319634703,
+    "state": "on",
+    "trials": 1000,
+    "held": 959,
+    "bias": 0.03315109080294899,
+    "width": 0.5903608974956384
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.9^steps",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 6.591617884205397,
+    "state": "on",
+    "trials": 1000,
+    "held": 943,
+    "bias": -0.008987465722243442,
+    "width": 2.9822534399525624
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.9^steps",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 608
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.95^steps",
+    "design": "5 per rung",
+    "q": 0.5,
+    "truth": 13.519812566087253,
+    "state": "on",
+    "trials": 1000,
+    "held": 930,
+    "bias": 0.00438714469324306,
+    "width": 2.9951588720748106
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.95^steps",
+    "design": "5 per rung",
+    "q": 0.8,
+    "truth": 4.356197389522789,
+    "state": "on",
+    "trials": 1000,
+    "held": 942,
+    "bias": 0.34942855693257047,
+    "width": 4.929746245865243
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.9^steps",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 6.591617884205397,
+    "state": "on",
+    "trials": 1000,
+    "held": 940,
+    "bias": -0.045586028327035504,
+    "width": 1.9629689457673365
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.9^steps",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 736
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.95^steps",
+    "design": "5 per rung + 40 placed",
+    "q": 0.5,
+    "truth": 13.519812566087253,
+    "state": "on",
+    "trials": 1000,
+    "held": 950,
+    "bias": -0.0053144365626257165,
+    "width": 2.085716054191502
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.95^steps",
+    "design": "5 per rung + 40 placed",
+    "q": 0.8,
+    "truth": 4.356197389522789,
+    "state": "on",
+    "trials": 1000,
+    "held": 946,
+    "bias": 0.255487006079358,
+    "width": 3.8063094026744144
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.9^steps",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 6.591617884205397,
+    "state": "on",
+    "trials": 1000,
+    "held": 947,
+    "bias": -0.019913708788393755,
+    "width": 0.7329719387302036
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.9^steps",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 3,
+    "state": "below",
+    "trials": 1000,
+    "state_right": 993
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.95^steps",
+    "design": "100 per rung",
+    "q": 0.5,
+    "truth": 13.519812566087253,
+    "state": "on",
+    "trials": 1000,
+    "held": 969,
+    "bias": -0.0421290241101669,
+    "width": 0.7478415008352142
+   },
+   {
+    "world": "exact curves",
+    "curve": "0.95^steps",
+    "design": "100 per rung",
+    "q": 0.8,
+    "truth": 4.356197389522789,
+    "state": "on",
+    "trials": 1000,
+    "held": 959,
+    "bias": 0.03366950108292987,
+    "width": 1.2849599765931652
+   }
+  ],
+  "winners": [
+   {
+    "world": "plain",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung",
+    "gap": -0.263143474846316,
+    "trials": 1000,
+    "right": 14,
+    "wrong": 0,
+    "not_resolved": 986
+   },
+   {
+    "world": "plain",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": 2.273465651374916,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "plain",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": 2.536609126221233,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "plain",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": -0.263143474846316,
+    "trials": 1000,
+    "right": 44,
+    "wrong": 0,
+    "not_resolved": 956
+   },
+   {
+    "world": "plain",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 2.273465651374916,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "plain",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 2.536609126221233,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "plain",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "100 per rung",
+    "gap": -0.263143474846316,
+    "trials": 1000,
+    "right": 562,
+    "wrong": 0,
+    "not_resolved": 438
+   },
+   {
+    "world": "plain",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": 2.273465651374916,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "plain",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": 2.536609126221233,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "long conversations tire",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung",
+    "gap": 0.6486813511906582,
+    "trials": 1000,
+    "right": 421,
+    "wrong": 0,
+    "not_resolved": 579
+   },
+   {
+    "world": "long conversations tire",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": 2.2520700239548868,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "long conversations tire",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": 1.6033886727642284,
+    "trials": 1000,
+    "right": 996,
+    "wrong": 0,
+    "not_resolved": 4
+   },
+   {
+    "world": "long conversations tire",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 0.6486813511906582,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "long conversations tire",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 2.2520700239548868,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "long conversations tire",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 1.6033886727642284,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "long conversations tire",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "100 per rung",
+    "gap": 0.6486813511906582,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "long conversations tire",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": 2.2520700239548868,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "long conversations tire",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": 1.6033886727642284,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "agents get stuck",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung",
+    "gap": 4.812438964073894,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "agents get stuck",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": 3.045849787177626,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "agents get stuck",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": -1.7665891768962678,
+    "trials": 1000,
+    "right": 435,
+    "wrong": 0,
+    "not_resolved": 565
+   },
+   {
+    "world": "agents get stuck",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 4.812438964073894,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "agents get stuck",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 3.045849787177626,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "agents get stuck",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": -1.7665891768962678,
+    "trials": 1000,
+    "right": 859,
+    "wrong": 0,
+    "not_resolved": 141
+   },
+   {
+    "world": "agents get stuck",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "100 per rung",
+    "gap": 4.812438964073894,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "agents get stuck",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": 3.045849787177626,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "agents get stuck",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": -1.7665891768962678,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "shared blind spots",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung",
+    "gap": 0.0,
+    "trials": 1000,
+    "right": 0,
+    "wrong": 32,
+    "not_resolved": 968
+   },
+   {
+    "world": "shared blind spots",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": 0.0,
+    "trials": 1000,
+    "right": 0,
+    "wrong": 39,
+    "not_resolved": 961
+   },
+   {
+    "world": "shared blind spots",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": 0.0,
+    "trials": 1000,
+    "right": 0,
+    "wrong": 42,
+    "not_resolved": 958
+   },
+   {
+    "world": "shared blind spots",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 0.0,
+    "trials": 1000,
+    "right": 0,
+    "wrong": 16,
+    "not_resolved": 984
+   },
+   {
+    "world": "shared blind spots",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 0.0,
+    "trials": 1000,
+    "right": 0,
+    "wrong": 45,
+    "not_resolved": 955
+   },
+   {
+    "world": "shared blind spots",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 0.0,
+    "trials": 1000,
+    "right": 0,
+    "wrong": 31,
+    "not_resolved": 969
+   },
+   {
+    "world": "shared blind spots",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "100 per rung",
+    "gap": 0.0,
+    "trials": 1000,
+    "right": 0,
+    "wrong": 24,
+    "not_resolved": 976
+   },
+   {
+    "world": "shared blind spots",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": 0.0,
+    "trials": 1000,
+    "right": 0,
+    "wrong": 30,
+    "not_resolved": 970
+   },
+   {
+    "world": "shared blind spots",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": 0.0,
+    "trials": 1000,
+    "right": 0,
+    "wrong": 39,
+    "not_resolved": 961
+   },
+   {
+    "world": "hard to choose",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung",
+    "gap": -1.2312461708757556,
+    "trials": 1000,
+    "right": 135,
+    "wrong": 0,
+    "not_resolved": 865
+   },
+   {
+    "world": "hard to choose",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": 3.533428742502516,
+    "trials": 1000,
+    "right": 471,
+    "wrong": 0,
+    "not_resolved": 529
+   },
+   {
+    "world": "hard to choose",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": 4.764674913378272,
+    "trials": 1000,
+    "right": 776,
+    "wrong": 0,
+    "not_resolved": 224
+   },
+   {
+    "world": "hard to choose",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": -1.2312461708757556,
+    "trials": 1000,
+    "right": 208,
+    "wrong": 1,
+    "not_resolved": 791
+   },
+   {
+    "world": "hard to choose",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 3.533428742502516,
+    "trials": 1000,
+    "right": 779,
+    "wrong": 0,
+    "not_resolved": 221
+   },
+   {
+    "world": "hard to choose",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 4.764674913378272,
+    "trials": 1000,
+    "right": 956,
+    "wrong": 0,
+    "not_resolved": 44
+   },
+   {
+    "world": "hard to choose",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "100 per rung",
+    "gap": -1.2312461708757556,
+    "trials": 1000,
+    "right": 712,
+    "wrong": 0,
+    "not_resolved": 288
+   },
+   {
+    "world": "hard to choose",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": 3.533428742502516,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "hard to choose",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": 4.764674913378272,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "slips add up",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung",
+    "gap": 0.06408512639934291,
+    "trials": 1000,
+    "right": 13,
+    "wrong": 9,
+    "not_resolved": 978
+   },
+   {
+    "world": "slips add up",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": -2.1534751281503777,
+    "trials": 1000,
+    "right": 612,
+    "wrong": 0,
+    "not_resolved": 388
+   },
+   {
+    "world": "slips add up",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung",
+    "gap": -2.2175602545497206,
+    "trials": 1000,
+    "right": 609,
+    "wrong": 0,
+    "not_resolved": 391
+   },
+   {
+    "world": "slips add up",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": 0.06408512639934291,
+    "trials": 1000,
+    "right": 18,
+    "wrong": 11,
+    "not_resolved": 971
+   },
+   {
+    "world": "slips add up",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": -2.1534751281503777,
+    "trials": 1000,
+    "right": 912,
+    "wrong": 0,
+    "not_resolved": 88
+   },
+   {
+    "world": "slips add up",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": -2.2175602545497206,
+    "trials": 1000,
+    "right": 913,
+    "wrong": 0,
+    "not_resolved": 87
+   },
+   {
+    "world": "slips add up",
+    "pair": [
+     "manager",
+     "single"
+    ],
+    "design": "100 per rung",
+    "gap": 0.06408512639934291,
+    "trials": 1000,
+    "right": 17,
+    "wrong": 10,
+    "not_resolved": 973
+   },
+   {
+    "world": "slips add up",
+    "pair": [
+     "manager",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": -2.1534751281503777,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "slips add up",
+    "pair": [
+     "single",
+     "best_of_3"
+    ],
+    "design": "100 per rung",
+    "gap": -2.2175602545497206,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   },
+   {
+    "world": "exact curves",
+    "pair": [
+     "0.9^steps",
+     "0.95^steps"
+    ],
+    "design": "5 per rung",
+    "gap": -1.941306188875712,
+    "trials": 1000,
+    "right": 377,
+    "wrong": 0,
+    "not_resolved": 623
+   },
+   {
+    "world": "exact curves",
+    "pair": [
+     "0.9^steps",
+     "0.95^steps"
+    ],
+    "design": "5 per rung + 40 placed",
+    "gap": -1.941306188875712,
+    "trials": 1000,
+    "right": 715,
+    "wrong": 0,
+    "not_resolved": 285
+   },
+   {
+    "world": "exact curves",
+    "pair": [
+     "0.9^steps",
+     "0.95^steps"
+    ],
+    "design": "100 per rung",
+    "gap": -1.941306188875712,
+    "trials": 1000,
+    "right": 1000,
+    "wrong": 0,
+    "not_resolved": 0
+   }
+  ],
+  "costs": [
+   {
+    "world": "plain",
+    "setup": "single",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.10692233175,
+    "trials": 1000,
+    "held": 935
+   },
+   {
+    "world": "plain",
+    "setup": "single",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 93.263979167,
+    "trials": 1000,
+    "held": 935
+   },
+   {
+    "world": "plain",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.12297208775,
+    "trials": 1000,
+    "held": 931
+   },
+   {
+    "world": "plain",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 68.7472374945,
+    "trials": 1000,
+    "held": 951
+   },
+   {
+    "world": "plain",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 0.98975,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.30537683945440763,
+    "trials": 1000,
+    "held": 947
+   },
+   {
+    "world": "plain",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 0.98975,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 102.08512670825966,
+    "trials": 1000,
+    "held": 950
+   },
+   {
+    "world": "plain",
+    "setup": "single",
+    "steps": 13,
+    "rate": 0.9985,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.23252186499749625,
+    "trials": 1000,
+    "held": 954
+   },
+   {
+    "world": "plain",
+    "setup": "single",
+    "steps": 13,
+    "rate": 0.9985,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 200.07886829694542,
+    "trials": 1000,
+    "held": 953
+   },
+   {
+    "world": "plain",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 0.99725,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.26039442657307593,
+    "trials": 1000,
+    "held": 946
+   },
+   {
+    "world": "plain",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 0.99725,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 100.95304168989723,
+    "trials": 1000,
+    "held": 954
+   },
+   {
+    "world": "plain",
+    "setup": "best_of_3",
+    "steps": 13,
+    "rate": 0.00075,
+    "judged": false
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "single",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.17020397305,
+    "trials": 1000,
+    "held": 930
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "single",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 147.87803750600003,
+    "trials": 1000,
+    "held": 927
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.19208361345,
+    "trials": 1000,
+    "held": 913
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 112.94544582799999,
+    "trials": 1000,
+    "held": 926
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.510878051,
+    "trials": 1000,
+    "held": 941
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 187.96995833025,
+    "trials": 1000,
+    "held": 942
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "single_clears_memory",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.16844876465,
+    "trials": 1000,
+    "held": 924
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "single_clears_memory",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 146.52115416175,
+    "trials": 1000,
+    "held": 927
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "single",
+    "steps": 13,
+    "rate": 1.0,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.37541875825,
+    "trials": 1000,
+    "held": 933
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "single",
+    "steps": 13,
+    "rate": 1.0,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 319.510841661,
+    "trials": 1000,
+    "held": 933
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 1.0,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.41180566935,
+    "trials": 1000,
+    "held": 940
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 1.0,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 166.26073750025003,
+    "trials": 1000,
+    "held": 950
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "best_of_3",
+    "steps": 13,
+    "rate": 0.55125,
+    "judged": true,
+    "column": "dollars",
+    "truth": 1.6664379571882084,
+    "trials": 1000,
+    "held": 944
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "best_of_3",
+    "steps": 13,
+    "rate": 0.55125,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 487.6515570739229,
+    "trials": 1000,
+    "held": 948
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "single_clears_memory",
+    "steps": 13,
+    "rate": 1.0,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.37387257695,
+    "trials": 1000,
+    "held": 941
+   },
+   {
+    "world": "long conversations tire",
+    "setup": "single_clears_memory",
+    "steps": 13,
+    "rate": 1.0,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 319.9376791665,
+    "trials": 1000,
+    "held": 940
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "single",
+    "steps": 6,
+    "rate": 0.43825,
+    "judged": true,
+    "column": "dollars",
+    "truth": 1.5194295899600683,
+    "trials": 1000,
+    "held": 959
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "single",
+    "steps": 6,
+    "rate": 0.43825,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 1253.534588320023,
+    "trials": 1000,
+    "held": 959
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.1976217328,
+    "trials": 1000,
+    "held": 939
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 1.0,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 123.64147916775,
+    "trials": 1000,
+    "held": 944
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 0.77275,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.9217107175024264,
+    "trials": 1000,
+    "held": 952
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 0.77275,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 339.5761080812035,
+    "trials": 1000,
+    "held": 948
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "single",
+    "steps": 13,
+    "rate": 0.1425,
+    "judged": true,
+    "column": "dollars",
+    "truth": 6.3516974452631585,
+    "trials": 996,
+    "held": 944
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "single",
+    "steps": 13,
+    "rate": 0.1425,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 5200.408128677193,
+    "trials": 996,
+    "held": 944
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 1.0,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.41509295325,
+    "trials": 1000,
+    "held": 948
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 1.0,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 181.83447916975,
+    "trials": 1000,
+    "held": 946
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "best_of_3",
+    "steps": 13,
+    "rate": 0.3275,
+    "judged": true,
+    "column": "dollars",
+    "truth": 2.80004994259542,
+    "trials": 1000,
+    "held": 949
+   },
+   {
+    "world": "agents get stuck",
+    "setup": "best_of_3",
+    "steps": 13,
+    "rate": 0.3275,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 823.9071120122137,
+    "trials": 1000,
+    "held": 949
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "single",
+    "steps": 6,
+    "rate": 0.6545,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.6330823143621085,
+    "trials": 1000,
+    "held": 947
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "single",
+    "steps": 6,
+    "rate": 0.6545,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 548.59775273644,
+    "trials": 1000,
+    "held": 946
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 0.6545,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.6504411114591292,
+    "trials": 1000,
+    "held": 944
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 0.6545,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 480.3779602658517,
+    "trials": 1000,
+    "held": 954
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 0.6545,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.8148287956455309,
+    "trials": 1000,
+    "held": 951
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 0.6545,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 256.86023683613445,
+    "trials": 1000,
+    "held": 953
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "single",
+    "steps": 13,
+    "rate": 0.39775,
+    "judged": true,
+    "column": "dollars",
+    "truth": 1.7432731543683218,
+    "trials": 1000,
+    "held": 953
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "single",
+    "steps": 13,
+    "rate": 0.39775,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 1490.0655457787554,
+    "trials": 1000,
+    "held": 953
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 0.39775,
+    "judged": true,
+    "column": "dollars",
+    "truth": 1.7724091953488372,
+    "trials": 1000,
+    "held": 953
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 0.39775,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 1044.6865912532999,
+    "trials": 1000,
+    "held": 946
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "best_of_3",
+    "steps": 13,
+    "rate": 0.39775,
+    "judged": true,
+    "column": "dollars",
+    "truth": 2.1202950382149592,
+    "trials": 1000,
+    "held": 948
+   },
+   {
+    "world": "shared blind spots",
+    "setup": "best_of_3",
+    "steps": 13,
+    "rate": 0.39775,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 635.1023988893777,
+    "trials": 1000,
+    "held": 948
+   },
+   {
+    "world": "hard to choose",
+    "setup": "single",
+    "steps": 6,
+    "rate": 0.72175,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.15755185826117077,
+    "trials": 1000,
+    "held": 952
+   },
+   {
+    "world": "hard to choose",
+    "setup": "single",
+    "steps": 6,
+    "rate": 0.72175,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 137.18280221233115,
+    "trials": 1000,
+    "held": 953
+   },
+   {
+    "world": "hard to choose",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 0.7395,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.21646253272481406,
+    "trials": 1000,
+    "held": 945
+   },
+   {
+    "world": "hard to choose",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 0.7395,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 139.96484110987154,
+    "trials": 1000,
+    "held": 944
+   },
+   {
+    "world": "hard to choose",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 0.511,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.6836046838551859,
+    "trials": 1000,
+    "held": 940
+   },
+   {
+    "world": "hard to choose",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 0.511,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 268.16326647162424,
+    "trials": 1000,
+    "held": 944
+   },
+   {
+    "world": "hard to choose",
+    "setup": "single",
+    "steps": 13,
+    "rate": 0.65075,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.4075467687283903,
+    "trials": 1000,
+    "held": 944
+   },
+   {
+    "world": "hard to choose",
+    "setup": "single",
+    "steps": 13,
+    "rate": 0.65075,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 348.73951850134455,
+    "trials": 1000,
+    "held": 944
+   },
+   {
+    "world": "hard to choose",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 0.62275,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.6096968802890406,
+    "trials": 1000,
+    "held": 955
+   },
+   {
+    "world": "hard to choose",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 0.62275,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 327.60258931955036,
+    "trials": 1000,
+    "held": 952
+   },
+   {
+    "world": "hard to choose",
+    "setup": "best_of_3",
+    "steps": 13,
+    "rate": 0.43425,
+    "judged": true,
+    "column": "dollars",
+    "truth": 1.7491808254461716,
+    "trials": 1000,
+    "held": 945
+   },
+   {
+    "world": "hard to choose",
+    "setup": "best_of_3",
+    "steps": 13,
+    "rate": 0.43425,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 590.4167049982728,
+    "trials": 1000,
+    "held": 943
+   },
+   {
+    "world": "slips add up",
+    "setup": "single",
+    "steps": 6,
+    "rate": 0.73175,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.13740182514519986,
+    "trials": 1000,
+    "held": 936
+   },
+   {
+    "world": "slips add up",
+    "setup": "single",
+    "steps": 6,
+    "rate": 0.73175,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 119.88558250085414,
+    "trials": 1000,
+    "held": 937
+   },
+   {
+    "world": "slips add up",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 0.727,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.16179120103163688,
+    "trials": 1000,
+    "held": 950
+   },
+   {
+    "world": "slips add up",
+    "setup": "manager",
+    "steps": 6,
+    "rate": 0.727,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 89.81288973349382,
+    "trials": 1000,
+    "held": 946
+   },
+   {
+    "world": "slips add up",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 0.9795,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.317028695150587,
+    "trials": 1000,
+    "held": 924
+   },
+   {
+    "world": "slips add up",
+    "setup": "best_of_3",
+    "steps": 6,
+    "rate": 0.9795,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 115.26455249617152,
+    "trials": 1000,
+    "held": 938
+   },
+   {
+    "world": "slips add up",
+    "setup": "single",
+    "steps": 13,
+    "rate": 0.5185,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.42493795978784954,
+    "trials": 1000,
+    "held": 935
+   },
+   {
+    "world": "slips add up",
+    "setup": "single",
+    "steps": 13,
+    "rate": 0.5185,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 365.9563966615236,
+    "trials": 1000,
+    "held": 935
+   },
+   {
+    "world": "slips add up",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 0.5125,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.48489465853658537,
+    "trials": 1000,
+    "held": 939
+   },
+   {
+    "world": "slips add up",
+    "setup": "manager",
+    "steps": 13,
+    "rate": 0.5125,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 174.7177316902439,
+    "trials": 1000,
+    "held": 942
+   },
+   {
+    "world": "slips add up",
+    "setup": "best_of_3",
+    "steps": 13,
+    "rate": 0.888,
+    "judged": true,
+    "column": "dollars",
+    "truth": 0.7615386018018018,
+    "trials": 1000,
+    "held": 947
+   },
+   {
+    "world": "slips add up",
+    "setup": "best_of_3",
+    "steps": 13,
+    "rate": 0.888,
+    "judged": true,
+    "column": "wall_s",
+    "truth": 255.1894941821509,
+    "trials": 1000,
+    "held": 953
+   }
+  ],
+  "marks": [
+   {
+    "study": "C",
+    "mark": "95% interval of the crossing holds the truth at least 90% of the time on every curve",
+    "got": "lowest 53.9% (hard to choose, manager, 100 per rung, 80%)",
+    "met": false
+   },
+   {
+    "study": "C",
+    "mark": "... and at least 93% on average",
+    "got": "92.9%",
+    "met": false
+   },
+   {
+    "study": "C",
+    "mark": "bias of the 50% crossing at most 0.2 rung, 5 per rung",
+    "got": "largest -0.96 (hard to choose, manager)",
+    "met": false
+   },
+   {
+    "study": "C",
+    "mark": "bias of the 50% crossing at most 0.15 rung, 5 per rung + 40 placed",
+    "got": "largest -0.84 (hard to choose, manager)",
+    "met": false
+   },
+   {
+    "study": "C",
+    "mark": "bias of the 50% crossing at most 0.15 rung, 100 per rung",
+    "got": "largest -0.46 (hard to choose, single)",
+    "met": false
+   },
+   {
+    "study": "C",
+    "mark": "wrong winner at most 1% where the true gap is at least 0.5 rung",
+    "got": "highest 0.1% (hard to choose, manager against single, 5 per rung + 40 placed)",
+    "met": true
+   },
+   {
+    "study": "C",
+    "mark": "wrong winner at most 3% where the true gap is under 0.5 rung",
+    "got": "highest 4.5% (shared blind spots, manager against best_of_3, 5 per rung + 40 placed)",
+    "met": false
+   },
+   {
+    "study": "C",
+    "mark": "cost interval holds the truth at least 90% of the time",
+    "got": "lowest 91.3% (long conversations tire, manager, 6 steps, dollars, finish rate 1.00)",
+    "met": true
+   }
+  ]
+ },
+ "D": {
+  "rungs": [
+   [
+    3,
+    1.0,
+    1.0,
+    0.0521797775,
+    0.0526647188,
+    true
+   ],
+   [
+    4,
+    1.0,
+    1.0,
+    0.07029574335,
+    0.07040369405,
+    true
+   ],
+   [
+    6,
+    1.0,
+    1.0,
+    0.10692233175,
+    0.1052175341,
+    true
+   ],
+   [
+    9,
+    1.0,
+    1.0,
+    0.1594733368,
+    0.1588828344,
+    true
+   ],
+   [
+    13,
+    0.9985,
+    0.9985,
+    0.2321730822,
+    0.2326361159,
+    true
+   ],
+   [
+    19,
+    0.83425,
+    0.83475,
+    0.33922468285,
+    0.3394556522,
+    true
+   ],
+   [
+    28,
+    0.012,
+    0.0115,
+    0.39882341325,
+    0.39882336545,
+    true
+   ],
+   [
+    40,
+    0.0,
+    0.0,
+    0.398942621,
+    0.39900064265,
+    true
+   ]
+  ],
+  "named": [
+   [
+    "crossing, 5 per rung",
+    4,
+    1000
+   ],
+   [
+    "crossing, 5 per rung + 40 placed",
+    0,
+    1000
+   ],
+   [
+    "crossing, 100 per rung",
+    2,
+    1000
+   ],
+   [
+    "cost at 6 steps, 40 runs",
+    0,
+    1000
+   ],
+   [
+    "cost at 13 steps, 40 runs",
+    8,
+    1000
+   ]
+  ],
+  "marks": [
+   {
+    "study": "D",
+    "mark": "finish rate and mean spend of the two copies agree on every rung, within 3 standard errors",
+    "got": "8 of 8 rungs",
+    "met": true
+   },
+   {
+    "study": "D",
+    "mark": "a winner named between two copies at most 7% of the time",
+    "got": "highest 0.8% (cost at 13 steps, 40 runs)",
+    "met": true
+   }
+  ]
  }
 }
