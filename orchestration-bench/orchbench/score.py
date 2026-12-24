@@ -58,7 +58,8 @@ def _grid(steps: tuple[int, ...]):
     p = (1 - lam) * np.where(even, 1 / (1 + np.exp(s * gap)),
                              np.exp(-np.log(2) * np.exp(np.minimum(0.72 * s * gap, 50))))
     p = np.clip(p, 1e-12, 1 - 1e-12)
-    return log[0], unit, len(steps) - 1, even, d, s, lam, prior, p, np.log(p), np.log1p(-p)
+    fast = (a.astype(np.float32) for a in (prior, p, np.log(p), np.log1p(-p)))       # studies fit many thousands
+    return log[0], unit, len(steps) - 1, even, d, s, lam, *fast
 
 
 @lru_cache(maxsize=32)
@@ -73,7 +74,7 @@ def _crossings(steps: tuple[int, ...], q: float):
 
 
 def _quantile(values, order, weight, q):
-    total = np.cumsum(weight[order])
+    total = np.cumsum(weight[order], dtype=float)
     return values[order[np.minimum(np.searchsorted(total, np.asarray(q) * total[-1]), len(order) - 1)]]
 
 
@@ -82,7 +83,7 @@ class Fit:
 
     def __init__(self, steps: Sequence[int], wins: Sequence[int], runs: Sequence[int]):
         self.steps = tuple(int(n) for n in steps)
-        wins, runs = np.asarray(wins, float), np.asarray(runs, float)
+        wins, runs = np.asarray(wins, np.float32), np.asarray(runs, np.float32)
         if not len(self.steps) == len(wins) == len(runs) or (wins < 0).any() or (wins > runs).any():
             raise ValueError("one count of wins, within its runs, is needed per rung")
         *_, prior, self._p, log_p, log_not_p = _grid(self.steps)
