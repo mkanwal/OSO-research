@@ -62,6 +62,15 @@ def test_a_wrong_piece_nobody_marks_can_still_be_put_right(setup):
     assert {r.status for r in ends} == {"finished"}
 
 
+def test_the_pick_reads_the_answers_as_the_harness_shows_them():
+    """With `pick` 1 a right answer on offer is always chosen, with 0 never while a wrong one is there too."""
+    slippery = replace(STRONG, slip=0.5, stuck=0, blind=0)
+    for sure, own in ((1, 1), (0, 0)):
+        ends = [toy_run("best_of_3", replace(slippery, pick=sure), steps=4, budget="20", index=i) for i in range(40)]
+        won, possible = sum(r.status == "finished" for r in ends), sum(r.ceiling for r in ends)
+        assert possible > 30 and (won == possible if own else won < possible / 2)
+
+
 def test_curves():
     assert never_rising([0.9, 0.95, 0.5, 0.6, 0.1]) == pytest.approx((0.925, 0.925, 0.55, 0.55, 0.1))
     c = Curve((3, 4, 5, 6), (0.9, 0.7, 0.3, 0.1))
