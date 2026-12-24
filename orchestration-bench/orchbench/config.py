@@ -133,5 +133,12 @@ def differences(exp: Experiment) -> list[str]:
             if ours[k] != (sorted(v) if isinstance(v, list) else v)]
 
 
+def files_sha(path: str | Path) -> str:
+    """Of an experiment file and every file it names: prices, ladders and the agents' profiles."""
+    exp = json.loads(Path(path).read_text())
+    files = [path, exp["prices"], *exp["ladders"], *filter(None, [exp["client"].get("profiles")])]
+    return hashlib.sha256("".join(hashlib.sha256(Path(f).read_bytes()).hexdigest() for f in files).encode()).hexdigest()
+
+
 def seed_for(seed: int, run_id: str) -> int:
     return int.from_bytes(hashlib.sha256(f"{seed}/{run_id}".encode()).digest()[:8], "big")

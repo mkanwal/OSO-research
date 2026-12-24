@@ -1,10 +1,13 @@
 """The audit finds what was changed in a log."""
+import hashlib
 import json
 
 import pytest
 from toy_run import BEST, MANAGER, SHEET, run, task
 
-from orchbench.audit import audit_run
+from orchbench.audit import CHECK_LIMIT_S, _unwritten, audit_run
+from orchbench.prompts import pieces, put
+from orchbench.store import get_domain
 
 
 @pytest.fixture
@@ -101,5 +104,29 @@ def test_an_edited_text_is_caught(tmp_path):
 
 
 def test_the_audit_shares_no_code_with_the_meter():
+    """All it takes from us is the rule that places the extra runs, which has nothing to do with money."""
     import orchbench.audit
-    assert "orchbench" not in "".join(line for line in open(orchbench.audit.__file__) if "import " in line)
+    ours = [line.strip() for line in open(orchbench.audit.__file__) if "import" in line and "orchbench" in line]
+    assert ours == ["from orchbench.score import next_rung as choose"]
+
+
+def test_the_audit_knows_how_long_each_domain_lets_a_check_take():
+    assert CHECK_LIMIT_S == {name: get_domain(name).check_limit_s for name in ("code", "lean", "toy", "toy-quiet")}
+
+
+def test_a_piece_is_written_when_an_agent_gave_it_whole_under_its_name(tmp_path):
+    odd = {"a": "", "b": "x\n", "c": "\r\n=== piece\n", "d": "é\ud800 (.*", "e": "=== end"}
+    said = "\n".join(put("piece", n, text) for n, text in odd.items()) + "\n=== piece f ===\ncut off"
+    assert pieces(said) == odd
+
+    def sha(text):
+        data = text.encode(errors="surrogatepass")
+        (tmp_path / hashlib.sha256(data).hexdigest()).write_bytes(data)
+        return hashlib.sha256(data).hexdigest()
+
+    def unwritten(files, stop="end"):
+        return len(_unwritten([{"n": 1, "e": "call", "stop": stop, "reply_sha": sha(said)},
+                               {"n": 2, "e": "propose", "pieces": {n: sha(x) for n, x in files.items()}}], tmp_path))
+    assert unwritten(odd) == 0 and unwritten(odd, "error") == len(odd)
+    for name, text in (("f", "cut off"), ("b", "x"), ("b", ""), ("a", "x\n"), ("g", "")):
+        assert unwritten({name: text}) == 1, (name, text)

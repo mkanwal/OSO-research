@@ -286,7 +286,7 @@ def test_first_message_holds_everything_a_fresh_agent_needs():
 
 # ---- money and clock -------------------------------------------------------------------------
 
-ROW = {"fresh_in": "4", "cache_write": "5", "cache_read": "0.4", "output": "20"}
+ROW = {"fresh_in": "4", "cache_write": "5", "cache_read": "0.4", "output": "20", "context": 200000}
 
 
 def sheet(tmp_path, row=ROW):
@@ -308,7 +308,9 @@ def test_prices(tmp_path):
     worst = prices.worst("m", 1000, 50)
     assert worst == dollars("0.006") and prices.output_that_fits("m", 1000, worst) == 50
     assert prices.output_that_fits("m", 1000, worst - 1) == 49 and prices.output_that_fits("m", 1000, 0) < 0
-    for bad in ({"output": "20"}, {**ROW, "output": "0.0000001"}):
+    assert prices.context == {"m": 200000}
+    for bad in ({"output": "20"}, {**ROW, "output": "0.0000001"}, {k: v for k, v in ROW.items() if k != "context"},
+                {**ROW, "context": "200000"}, {**ROW, "context": 0}):
         with pytest.raises(ValueError):
             sheet(tmp_path, bad)
 

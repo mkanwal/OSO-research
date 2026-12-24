@@ -371,7 +371,7 @@ class LeanDomain:
                 break
             for p, said in faults.items():          # compile again with their bare statements, for the others' sake
                 found.blame(p, "forbidden", [said])
-        if not given and "pieces" in reply:         # which steps they are is for our log alone, and not in `seconds`
+        if final and not given and "pieces" in reply:     # which steps they are: for our log alone, never on a setup's time
             reply["matched"] = self._ask(Boxes(self.check_limit_s), olean, links, statement, found,
                                          assumed).get("matched", {})
         if not reply["ok"]:

@@ -2,7 +2,7 @@
 from dataclasses import replace
 
 import pytest
-from toy_run import (BEST, KINDS, MANAGER, SHEET, SINGLE, Client, assign, events, of, right, run, task, wrong)
+from toy_run import (BEST, KINDS, MANAGER, PRICES, SHEET, SINGLE, Client, assign, events, of, right, run, task, wrong)
 
 from orchbench.audit import audit_run
 from orchbench.money import dollars
@@ -90,6 +90,41 @@ def test_a_long_conversation_refused_at_the_cap_is_cleared_and_tried_once_more(t
     assert shown(client.requests[2], "piece").keys() == {"n01", "n02"}     # what it knows goes with it
     r, log = run(SINGLE, t, Client(lambda r, n: "", bound=lambda r: 1000 * len(r.messages)), budget="0.0205", folder=tmp_path)
     assert r.stop == "money" and [e["e"] for e in log if e["e"] in ("call", "refused")][-2:] == ["refused", "refused"]
+
+
+def test_a_prompt_that_the_model_cannot_read_is_never_sent(tmp_path, monkeypatch):
+    """The memory is cleared, as for lack of money. If even the first message is too long, the run has failed."""
+    t = task(4)
+    monkeypatch.setitem(PRICES.context, "sim-strong", 4000)
+    client = Client(lambda r, n: right(t, t.nodes[n].name), bound=lambda r: 1000 * len(r.messages))
+    r, log = run(SINGLE, t, client, folder=tmp_path)
+    assert (r.status, r.stop) == ("finished", "done") and [c["turn"] for c in of(log, "call")] == [1, 3, 1, 3]
+    assert [c["max_output"] for c in of(log, "call")] == [1000] * 4
+    assert audit_run(tmp_path / "logs" / "run.jsonl", SHEET) == []
+    for kind in KINDS.values():
+        for window, calls in ((1100, 0), (1500, 1)):                       # room for 100 tokens, or 500, of reply
+            monkeypatch.setitem(PRICES.context, "sim-strong", window)
+            bound = iter([1000] * calls + [2000] * 99)
+            r, log = run({**kind, "worker_model": "sim-strong"} if kind is MANAGER else kind, t,
+                         Client(lambda r, n: "", bound=lambda r: next(bound)), folder=tmp_path)
+            assert (r.status, r.stop) == ("failed", "length") and [c["max_output"] for c in of(log, "call")] == [500] * calls
+            assert r.unspent_refused == 0 and audit_run(tmp_path / "logs" / "run.jsonl", SHEET) == []
+
+
+def test_a_piece_that_nobody_could_check_is_handed_in_where_there_is_nothing_better():
+    """A call costs $0.0024 and a check $0.01. After the first check, of a wrong target, one more call fits, but no
+    check."""
+    t = task(4)
+    whole = right(t, *t.reference)
+    for kind, budget in (("single", "0.0245"), ("manager", "0.0269")):
+        def say(r, n):
+            if r.kind == "plan":
+                return assign(t, "target")
+            return wrong(t, "target") if n == 0 else whole
+        client = Client(say, bound=lambda r: 1000)
+        r, _ = run({**KINDS[kind], "worker_model": "sim-strong"} if kind == "manager" else KINDS[kind], t, client,
+                   budget=budget, check_usd_per_second="0.01")
+        assert (r.status, r.stop) == ("finished", "money"), kind
 
 
 def test_memory_is_cleared_after_so_many_failures_in_a_row():
