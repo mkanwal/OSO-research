@@ -4,6 +4,7 @@ import asyncio
 import pytest
 from toy_run import BEST, MANAGER, SHEET, SINGLE, Client, of, run, task
 
+from orchbench import store
 from orchbench.audit import audit_run
 from orchbench.ctx import Enough, OutOfTime, OverBudget, Stopped, together
 from orchbench.money import dollars
@@ -183,6 +184,41 @@ def test_a_setup_that_swallows_every_refusal_is_stopped(plug):
                 pass
     r, _ = plug(body, budget="0.02")
     assert (r.status, r.stop) == ("failed", "setup_error") and r.spent <= dollars("0.02")
+
+
+def test_a_runaway_that_opens_a_new_ctx_each_time_is_stopped_too(plug):
+    async def body(ctx):
+        for i in range(10**6):
+            try:
+                await ctx.child(f"k{i}").agent("a", "x", "sim-strong").ask("hi", "solve")
+            except Exception:
+                pass
+    r, _ = plug(body, budget="0.001")
+    assert (r.status, r.stop) == ("failed", "setup_error")
+
+
+@pytest.mark.parametrize("swallow", [False, True])
+@pytest.mark.parametrize("what", ["the token counter", "the disk"])
+def test_a_fault_of_ours_outside_a_call_or_check_is_void_too(plug, tmp_path, monkeypatch, what, swallow):
+    def broken(*_):
+        raise OSError("down")
+    client = Client(lambda r, n: "", bound=broken if what == "the token counter" else lambda r: 1000)
+    async def body(ctx):
+        if what == "the disk":
+            with monkeypatch.context() as patch:
+                patch.setattr(store, "write_bytes", broken)
+                await go(ctx)
+        else:
+            await go(ctx)
+    async def go(ctx):
+        try:
+            await ctx.agent("a", "x", "sim-strong").ask("hi", "solve")
+        except Exception:
+            if not swallow:
+                raise
+    r, log = plug(body, client=client, folder=tmp_path)
+    assert (r.status, r.stop) == ("void", "our side broke: OSError: down")
+    assert audit_run(tmp_path / "logs" / "run.jsonl", SHEET) == []
 
 
 def test_work_a_setup_forgets_is_waited_for_and_starts_nothing_new(plug, tmp_path):

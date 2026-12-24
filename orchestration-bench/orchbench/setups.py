@@ -1,5 +1,6 @@
 """The ways of organising agents that are compared. A setup asks agents for text and proposes an answer."""
 import asyncio
+import re
 from dataclasses import dataclass, is_dataclass, replace
 from fractions import Fraction
 from graphlib import CycleError, TopologicalSorter
@@ -10,11 +11,23 @@ from orchbench.ctx import Agent, Ctx, OverBudget, Stopped, passes, together
 from orchbench.types import WHOLE, Files, Goal, Setup, View
 
 
+def rests_on(name: str, files: Files) -> set[str]:
+    """`name`, and every piece that its text mentions, or theirs."""
+    found, todo = {name}, [name]
+    while todo:
+        new = set(re.findall(r"\w+", files.get(todo.pop(), ""))) & files.keys() - found
+        found |= new
+        todo += new
+    return found
+
+
 async def evaluate(ctx: Ctx, agent: Agent, files: Files, status: dict[str, str], changed: Files,
                    whole: bool) -> tuple[dict[str, str], bool, str]:
     """Checks the `changed` pieces and puts them into `files`. A piece whose status is `ok` is replaced only by
     another `ok` one. `status`: piece -> status before this change. Returns the new one, whether the whole
-    answer passes, and the report text."""
+    answer passes, and the report text. With the steps not given and `whole` asked for, a wrong piece that a good
+    target does not rest on is taken out of `files`: a manager never merges such a piece, and an agent alone has
+    no way to drop it."""
     status, said = dict(status), []
 
     def take(name: str, now: str) -> None:
@@ -45,6 +58,14 @@ async def evaluate(ctx: Ctx, agent: Agent, files: Files, status: dict[str, str],
                 take(name, c.pieces.get(name, c.why))
         if not said:                         # what was checked is what we hold, so every status is news
             status |= c.pieces
+        stray = [n for n in files if status[n] != "ok"]
+        sound = all(status.get(n) == "ok" for n in rests_on("target", files))
+        if whole and not c.ok and sound and (stray or said):       # otherwise `files` is what was just checked
+            for n in stray:
+                said.append(f"{n} was taken out ({status.pop(n)}): nothing in the target rests on it.")
+                del files[n]
+            c = await ctx.check(WHOLE, files, agent)
+            status |= c.pieces
     said += [f"The whole answer: {c.why}.", *([c.feedback] if c.feedback else [])]
     return status, c.ok, prompts.report(status, "\n".join(said))
 
@@ -54,6 +75,11 @@ async def work(ctx: Ctx, agent: Agent, goals: tuple[Goal, ...], files: Files, *,
     """The one shared loop: ask, read pieces, check, report back. Updates `files` in place; the pieces it is
     handed count as `ok`. Ends when the whole answer passes (`whole`) or every goal's piece is `ok`."""
     status = dict.fromkeys(files, "ok")
+
+    def done() -> bool:                      # a check may call a piece `ok` that rests on a wrong one
+        names = [n for g in goals for n in ([g.name] if ctx.view.reveal == "given" else rests_on(g.name, files))]
+        return all(status.get(n) == "ok" for n in names)
+
     report, aside, tried, failed = "", "", 0, 0
     while tries is None or tried < tries:
         told = "\n\n".join(filter(None, (report, aside)))
@@ -75,7 +101,7 @@ async def work(ctx: Ctx, agent: Agent, goals: tuple[Goal, ...], files: Files, *,
                 if whole and files != ctx.answer:
                     ctx.propose(files)
             aside = ""
-            if passed or not whole and all(status.get(g.name) == "ok" for g in goals):
+            if passed or not whole and done():
                 return True
         else:
             report = report or prompts.report(status)
@@ -144,23 +170,39 @@ class Manager:
                 aside = str(e)
                 continue
             good = {n: t for n, t in files.items() if status[n] == "ok"}
-            new, undone = await self.round(ctx, number, items, good)
-            aside = f"Items not finished: {', '.join(undone)}." if undone else ""
+            new, aside = await self.round(ctx, number, items, good)
             if not new:
                 continue
             files |= new
             status |= dict.fromkeys(new, "ok")
             ctx.propose(files)
-            status, passed, report = await evaluate(ctx, boss, files, status, {}, whole=True)
+            try:
+                status, passed, report = await evaluate(ctx, boss, files, status, {}, whole=True)
+            finally:
+                if files != ctx.answer:
+                    ctx.propose(files)
             if passed:
                 return
 
-    async def round(self, ctx: Ctx, number: int, items: dict[str, Goal], good: Files) -> tuple[Files, list[str]]:
-        """One worker per item, in parallel where the plan allows. Returns the new good pieces and the items not done."""
+    async def round(self, ctx: Ctx, number: int, items: dict[str, Goal], good: Files) -> tuple[Files, str]:
+        """One worker per item, in parallel where the plan allows. Returns the new good pieces, and what the boss
+        must hear of the items that are not finished."""
         done = {n: asyncio.get_running_loop().create_future() for n in items}
         desks = asyncio.Semaphore(ctx.settings.max_parallel)
         new: Files = {}
+        clashes: list[str] = []
         refused = False
+
+        def merge(item: Goal, sub: Ctx, before: Files, made: Files) -> bool:
+            """Side by side, two workers can give one name to different pieces. The first to come in stays, and the
+            other item is not finished; but a set of pieces that solved the whole goes in as it is."""
+            now, solved = {**good, **new}, sub.last_whole is not None and sub.last_whole.ok
+            taken = [] if solved or ctx.view.reveal == "given" else [
+                n for n, t in made.items() if now.get(n) not in (before.get(n), t)]
+            new.update({n: t for n, t in made.items() if n not in taken})
+            clashes.extend(f"{item.name} came with its own {n}, but another item had made a different {n} by then, "
+                           f"which stays. Have helper pieces named after their item." for n in taken)
+            return not taken
 
         async def one(item: Goal) -> None:
             nonlocal refused
@@ -173,7 +215,8 @@ class Manager:
                     if refused:              # no money or time: don't send forty more workers to hear the same
                         return
                     sub = ctx.child(f"r{number}-{item.name}")
-                    start = {n: t for n, t in {**good, **new}.items() if n != item.name}
+                    before = {**good, **new}
+                    start = {n: t for n, t in before.items() if n != item.name}
                     files = dict(start)
                     try:
                         ok = await work(sub, sub.agent("worker", "worker", self.worker_model), (item,), files,
@@ -182,12 +225,16 @@ class Manager:
                         refused = True
                         raise
                     finally:
-                        new.update({n: t for n, t in files.items() if start.get(n) != t and (n, t) in sub.passed})
+                        right = {n for n, t in files.items() if start.get(n) == t or (n, t) in sub.passed}
+                        made = {n: files[n] for n in files if start.get(n) != files[n] and n in right
+                                and (ctx.view.reveal == "given" or rests_on(n, files) <= right)}
+                        ok = merge(item, sub, before, made) and ok
             finally:
                 done[item.name].set_result(ok)
 
         await together(*map(one, items.values()))
-        return new, [n for n, f in done.items() if not f.result()]
+        undone = [n for n, f in done.items() if not f.result()]
+        return new, "\n".join([f"Items not finished: {', '.join(undone)}.", *clashes]) if undone else ""
 
 
 @dataclass

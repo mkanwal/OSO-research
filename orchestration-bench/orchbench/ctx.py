@@ -12,7 +12,8 @@ from orchbench.money import Account, PriceSheet, dollars
 from orchbench.types import (WHOLE, Check, Files, HarnessFault, Message, ModelClient, Money, Reply, Request, RunSpec,
                              Settings, Usage, View)
 
-MAX_REFUSALS = 50
+MAX_REFUSALS = 50                       # in one ctx
+MAX_REFUSALS_IN_RUN = 10_000            # so that opening ever new ctxs ends too
 ATTEMPTS = 3                            # of a call whose provider answers with an error
 
 
@@ -56,7 +57,17 @@ class Meter:
         return round(self.loop.time() - self.t0, 6)
 
     def write(self, event: str, **fields) -> None:
-        self.log.write(event, self.now(), **fields)
+        try:
+            self.log.write(event, self.now(), **fields)
+        except OSError as e:
+            raise self.broke(e)
+
+    def text(self, text: str) -> str:
+        """Stores a text and returns its hash."""
+        try:
+            return self.log.text(text)
+        except OSError as e:
+            raise self.broke(e)
 
     def name(self, full: str) -> str:
         if full in self.names:
@@ -68,11 +79,11 @@ class Meter:
         self.fault = self.fault or why.replace("\n", " ")[:300]
         return HarnessFault(self.fault)
 
-    def refuse(self, error: Stopped) -> Stopped:
-        self.refusals += 1
-        if self.refusals > MAX_REFUSALS:
-            raise RunawaySetup(f"{MAX_REFUSALS} refused calls")
-        return error
+    def broke(self, e: Exception) -> HarnessFault:
+        """Something of ours outside a call and a check: the disk, or the client's token counter."""
+        fault = self.fail(f"our side broke: {type(e).__name__}: {e}")
+        self.log.write("note", self.now(), kind="fault", data={"text": traceback.format_exc()})
+        return fault
 
     async def look(self, goal: str, files: Files, level: str, by: str, hold: Money = 0) -> tuple[Check, Money]:
         """One check, logged, and what it costs. If our side breaks it is tried once more, then the run is void."""
@@ -89,7 +100,7 @@ class Meter:
             seconds = round(self.loop.time() - start, 6)
             cost = 0 if broke else min(hold, self.check_rate * round(seconds * 10**6) // 10**6)
             self.write("check", by=by, goal=goal, level=level, ok=c.ok, why=c.why,
-                       pieces={n: [self.log.text(t), c.pieces.get(n, c.why)] for n, t in shown.items()},
+                       pieces={n: [self.text(t), c.pieces.get(n, c.why)] for n, t in shown.items()},
                        used=list(c.used), matched=c.matched, t0=t0, t1=self.now(), seconds=seconds, cost=cost,
                        hold=hold)
             if not broke:
@@ -106,6 +117,7 @@ class Ctx:
         self.rng = random.Random(f"{meter.spec.seed}/{name}")
         self.account = account
         self.children: list[Ctx] = []
+        self.refusals = 0
         self.answer: Files = {}                                # last proposed answer
         self.last_whole: Check | None = None                   # last visible check of WHOLE in this ctx
         self.passed: set[tuple[str, str]] = set()              # (piece, text) called ok by a check here or below
@@ -164,7 +176,7 @@ class Ctx:
 
     def propose(self, files: Files) -> None:
         self.answer = dict(files)
-        self._meter.write("propose", ctx=self.name, pieces={n: self._meter.log.text(t) for n, t in files.items()})
+        self._meter.write("propose", ctx=self.name, pieces={n: self._meter.text(t) for n, t in files.items()})
 
     def note(self, kind: str, **data) -> None:
         self._meter.write("note", kind=kind, data=data)
@@ -175,10 +187,10 @@ class Ctx:
         if m.fault:
             raise HarnessFault(m.fault)
         if self.closed:
-            raise m.refuse(Enough("closed"))
+            raise self._refuse(Enough("closed"))
         if m.now() >= m.settings.wall_limit_s:
             m.stop = "time"
-            raise m.refuse(OutOfTime(f"past {m.settings.wall_limit_s} s"))
+            raise self._refuse(OutOfTime(f"past {m.settings.wall_limit_s} s"))
 
     async def _money_back(self, by: Agent, needed: Money) -> None:
         """Waits for money that is only on hold. Refuses if there is none."""
@@ -188,7 +200,14 @@ class Ctx:
         m = self._meter
         m.stop, m.unspent = "money", self.account.left()
         m.write("refused", agent=by.name, left=m.unspent, needed=needed)
-        raise m.refuse(OverBudget(f"{m.unspent} left, {needed} needed"))
+        raise self._refuse(OverBudget(f"{m.unspent} left, {needed} needed"))
+
+    def _refuse(self, error: Stopped) -> Stopped:
+        self.refusals += 1
+        self._meter.refusals += 1
+        if self.refusals > MAX_REFUSALS or self._meter.refusals > MAX_REFUSALS_IN_RUN:
+            raise RunawaySetup(f"{self._meter.refusals} refused calls, {self.refusals} of them in {self.name}")
+        return error
 
 
 class Agent:
@@ -219,7 +238,10 @@ class Agent:
         ctx, m, s, prices = self._ctx, self._ctx._meter, self._ctx.settings, self._ctx._meter.prices
         account = ctx.account
         r = Request(self.model, (*self.messages, Message("user", text)), s.max_output, self.name, kind, 0)
-        bound = m.client.max_input_tokens(r)
+        try:
+            bound = m.client.max_input_tokens(r)
+        except Exception as e:
+            raise m.broke(e)
         while True:
             ctx._open()
             out = min(s.max_output, prices.output_that_fits(self.model, bound, account.left()))
@@ -248,7 +270,7 @@ class Agent:
         columns = dict(zip(("fresh_in", "cache_write", "cache_read", "output"), astuple(u or Usage(0, 0, 0, 0))))
         m.write("call", call=r.number, agent=self.name, role=self.role, model=self.model, kind=kind, **columns,
                 cost=cost, hold=hold, max_input=bound, max_output=out, t0=t0, t1=m.now(), stop=reply.stop,
-                estimated=not whole, turn=len(r.messages), prompt_sha=m.log.text(text), reply_sha=m.log.text(reply.text))
+                estimated=not whole, turn=len(r.messages), prompt_sha=m.text(text), reply_sha=m.text(reply.text))
         if breach:
             raise m.fail(f"meter breach: {self.name} reported {astuple(u)} for at most {bound} in, {out} out")
         return reply

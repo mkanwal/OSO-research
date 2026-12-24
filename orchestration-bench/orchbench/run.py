@@ -4,7 +4,7 @@ import hashlib
 import json
 import traceback
 from concurrent.futures import ProcessPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import lru_cache
 from multiprocessing import get_context
 from pathlib import Path
@@ -95,8 +95,9 @@ async def _run(spec: RunSpec, task: Task, domain: Domain, client: ModelClient, p
                virtual: bool) -> RunResult:
     reveal, names = spec.settings.reveal, [n.name for n in task.nodes]
     task_sha = hashlib.sha256(store.task_text(task).encode()).hexdigest()
-    m = Meter(spec, domain.view(task, reveal), client, prices, log, _judge(domain, task, task_sha, reveal, virtual),
-              domain.check_limit_s)
+    # agents see an id that says nothing: ours tells the number of steps and the kind of ladder
+    view = replace(domain.view(task, reveal), task_id=hashlib.sha256(task.id.encode()).hexdigest()[:8])
+    m = Meter(spec, view, client, prices, log, _judge(domain, task, task_sha, reveal, virtual), domain.check_limit_s)
     m.write("start", spec=asdict(spec), price_sha=prices.sha256, code_sha=code_sha(), task_sha=task_sha,
             graph=measures(tuple(tuple(names.index(d) for d in n.deps) for n in task.nodes)))
     root = Ctx(m, "root", Account(dollars(spec.budget_usd)))
@@ -119,12 +120,12 @@ async def _run(spec: RunSpec, task: Task, domain: Domain, client: ModelClient, p
     try:
         if not m.fault:
             final, ceiling = await _final(m, root)
+        for (piece, text), info in m.passed.items():
+            stands = root.answer.get(piece) == text
+            m.write("result", piece=piece, sha=m.text(text), **info, in_final=stands,
+                    used_in_final=stands and piece in final.used)
     except HarnessFault:
         pass                                           # m.fault says what
-    for (piece, text), info in m.passed.items():
-        stands = root.answer.get(piece) == text
-        m.write("result", piece=piece, sha=log.text(text), **info, in_final=stands,
-                used_in_final=stands and piece in final.used)
     stop = (m.fault or ("setup_error" if broke else "done" if passes(root) else m.stop or "gave_up"))
     result = RunResult(
         run_id=spec.run_id, setup=spec.setup, budget_usd=spec.budget_usd, domain=task.domain, kind=task.kind,
@@ -198,12 +199,18 @@ def run_id_of(cell: Cell, steps: int, index: int) -> str:
 
 
 def run_sound(path: Path, cell: Cell, steps: int, index: int) -> list[RunResult]:
-    """One run of an experiment, done again under a new id while it is void. All attempts are returned."""
+    """One run of an experiment, done again under a new id while it is void. All attempts are returned. Logs of
+    earlier attempts, cut off before their result was written, go to the folder `stopped`: they may have cost money."""
     exp = load_experiment(path)
     task = store.load_task(store.task_path(cell.ladder, steps, index))
-    out = []
-    for attempt in range(1, VOIDS + 1):
-        run_id = run_id_of(cell, steps, index) + (f".r{attempt}" if attempt > 1 else "")
+    first, out = run_id_of(cell, steps, index), []
+    ids = [first, *(f"{first}.r{n}" for n in range(2, VOIDS + 1))]
+    for old in (path.parent / "logs" / f"{run_id}.jsonl" for run_id in ids):
+        if old.exists():
+            aside = path.parent / "stopped" / f"{old.stem}.{old.stat().st_mtime_ns}.jsonl"
+            aside.parent.mkdir(exist_ok=True)
+            old.replace(aside)
+    for run_id in ids:
         seed = seed_for(exp.seed, run_id)
         spec = RunSpec(run_id, cell.setup, exp.setups[cell.setup], task.id, cell.budget, exp.settings, seed)
         out.append(run_one(spec, task, store.get_domain(task.domain), make_client(exp, task, seed),
