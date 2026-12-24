@@ -13,3 +13,4 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-14 | Problem Expert (research) | Literature: product view and method | 155,256 | 51 | 6.9 min | ~3 min, from the benchmark survey line | 0 |
 | 2026-12-14 | Problem Expert (research) | Literature: difficulty ladders | 165,298 | 56 | 7.3 min | ~3 min, from the benchmark survey line | 0 |
 | 2026-12-14 | Problem Expert | Literature review synthesis | 139,013 | 13 | 2.7 min | none (no record) | 0 |
+| 2026-12-24 | Implementation Lead (8 agents) | Technical design: 3 proposals, synthesis, 3 reviews, revision | 1,263,450 | 147 | 50 min | none (no record) | 0 |

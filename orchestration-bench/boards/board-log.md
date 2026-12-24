@@ -28,3 +28,4 @@ The PM appends one line per change, newest last. Finished task rows move here fr
 - 2026-12-24: question 7 (same limit for all, four at once to start) settled.
 - 2026-12-24: question 8, first half (five repeats minimum) settled.
 - 2026-12-24: question 8, second half (difficulty = number of steps) settled; all eight done (EXP-011 done).
+- 2026-12-24 13:10 UTC: technical plan done (35 review findings, 5 must-fix, all fixed). Build workflow started.
