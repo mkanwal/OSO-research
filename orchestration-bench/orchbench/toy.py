@@ -26,9 +26,9 @@ class ToyDomain:
         nodes, reference, broken = [], {}, []
         for name, ds in zip(names, deps):
             on = tuple(names[d] for d in ds)
-            statement = (f"Write the one line that answers riddle {word(seed, name, 'riddle')}, worked out from "
-                         f"{', '.join(on) or 'nothing else'}. It gives the name of this piece, then an equals sign, "
-                         f"then the word the riddle stands for.")
+            statement = (f"Write the line that answers riddle {word(seed, name, 'riddle')}, worked out from "
+                         f"{', '.join(on) or 'nothing else'}: the name of this piece, an equals sign, and then the "
+                         f"word that the riddle stands for.")
             nodes.append(Node(name, on, statement, f"{name}, from {', '.join(on) or 'nothing'}"))
             reference[name] = f"{name} = {word(seed, name)}"
             broken.append(Broken(name, "wrong", f"{name} = {word(seed, name, 'wrong')}", False))

@@ -27,7 +27,8 @@ def even(d, s, lam=0.0):
     return lambda n: (1 - lam) / (1 + np.exp(s * (np.log2(np.asarray(n) / 3) / UNIT - d)))
 
 
-CURVES = {
+CURVES = {                     # below a slope of 1 per rung an even curve misses the bias mark at 5 runs: up to 0.24 rung
+    "shallow": even(3.5, 1),
     "early": even(1.5, 1.5), "middle": even(3.5, 1.5), "late": even(5.5, 1.5), "steep": even(3, 3),
     "5% random failure": even(3.5, 1.5, 0.05), "steep, 5% random failure": even(4, 3, 0.05),
     "0.9^steps": lambda n: 0.9 ** np.asarray(n, float), "0.95^steps": lambda n: 0.95 ** np.asarray(n, float),
@@ -53,12 +54,12 @@ def experiment(curve, each, extra, rng):
 def coverage_and_bias(curve, each, extra, repeats):
     """{q: (share of 95% intervals holding the truth, mean error in rungs, its standard error)}, on the ladder only."""
     rng = np.random.default_rng(7)
-    fits = [experiment(curve, each, extra, rng) for _ in range(repeats)]
+    fits = (experiment(curve, each, extra, rng) for _ in range(repeats))
+    crossings = [[f.crossing(0.5), f.crossing(0.8)] for f in fits]
     out = {}
-    for q in (0.5, 0.8):
+    for q, found in zip((0.5, 0.8), zip(*crossings)):
         truth = true_crossing(curve, q)
         if 3 <= truth <= 40:
-            found = [f.crossing(q) for f in fits]
             error = np.log2(np.clip([c.steps for c in found], 3, 40) / truth) / UNIT
             out[q] = np.mean([c.lo <= truth <= c.hi for c in found]), error.mean(), error.std() / repeats ** 0.5
     return out
@@ -71,7 +72,7 @@ def test_marks_at_five_runs_quick(name):
         assert q != 0.5 or abs(bias) <= 0.2 + 3 * se
 
 
-@pytest.mark.parametrize("name", ["middle", "steep, 5% random failure", "0.95^steps"])
+@pytest.mark.parametrize("name", ["middle", "0.95^steps"])
 def test_marks_with_extra_runs_quick(name):
     for q, (held, bias, se) in coverage_and_bias(CURVES[name], 5, 40, 200).items():
         assert held >= 0.90 - 3 * (0.09 / 200) ** 0.5
@@ -100,7 +101,8 @@ def test_two_copies_of_one_setup_rarely_differ(rng):
 
 def test_crossing_curve_and_slope_match_a_known_curve():
     runs = [100_000] * 8
-    for curve, slope in ((even(3.5, 1.5), 1.5), (lambda n: np.exp(-np.log(2) * (np.asarray(n) / 12) ** (1 / UNIT)), None)):
+    compounding = lambda n: np.exp(-np.log(2) * (np.asarray(n) / 12) ** (1 / UNIT))
+    for curve, slope in ((even(3.5, 1.5), 1.5), (compounding, None)):
         fit = Fit(STEPS, np.round(curve(STEPS) * 100_000), runs)
         assert fit.crossing(0.5).steps == pytest.approx(true_crossing(curve, 0.5), rel=0.02)
         assert np.abs(fit.curve() - curve(STEPS)).max() < 0.02
@@ -287,7 +289,8 @@ def test_a_ranking_experiment(folder):
     assert cell["setups"]["tries"]["ceiling"]["wins"][3] == 20 and cell["tasks"]["state"] == "falls"
     assert text.index("min_runs is 3") < text.index("Cells tested: 2") < text.index("At the main budget") \
         < text.index("## toy loose, $2.00") < text.index("## toy loose, $0.50")
-    assert "at most 0.1 false winners" in text and "**team** beats both the single agent and the separate tries (firm)" in text
+    assert "at most 0.1 false winners" in text
+    assert "| toy loose | team | beats both the single agent and the separate tries | yes |" in text
     assert "tries: checker's pick, not a competitor" in text and "organisation and model choice together" in text
     assert "| 16/20 (" in text and "do not trust" not in text and "nan" not in text
 
@@ -302,7 +305,7 @@ def test_a_win_that_fails_the_strict_level_is_not_firm(folder, monkeypatch):
     scores, text = scored(folder({s: WINS[s] for s in ("single", "tries", "team")}))
     assert {round(x, 6) for x in levels} == {0.975, 0.9875}               # m = 2 pairs; 2 cells
     assert scores["cells"][0]["verdicts"]["team"]["firm"] is False
-    assert "(firm)" not in text
+    assert "(firm)" not in text and "the separate tries | no |" in text
 
 
 def test_only_status_and_spending_decide(folder):

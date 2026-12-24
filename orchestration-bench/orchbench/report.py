@@ -34,7 +34,8 @@ def _cell(cell: dict, ranking: bool) -> list[str]:
     out = [f"## {cell['ladder']}, ${cell['budget_usd']}, steps {cell['reveal']}", ""]
     out += [f"**Are the tasks sound?** {cell['tasks']['state']}: {cell['tasks']['why']}.", ""]
     if ranking:
-        out += [f"- **{team}** {v['text']}{' (firm)' if v['firm'] else ''}." for team, v in cell["verdicts"].items()]
+        out += [f"- **{team}** {v['text']}.{' What it beats, it beats firmly.' if v['firm'] else ''}"
+                for team, v in cell["verdicts"].items()]
         out += [""]
     out += ["**Hardest task, in steps** (95% interval in brackets)", ""]
     rows = []
@@ -107,15 +108,16 @@ def write(folder: Path, scores: dict) -> Path:
     if ranking:
         n = scores["cells_tested"]
         out += [f"Cells tested: {n} (a cell is one ladder at one budget). By chance alone, expect at most {0.05 * n:.2g} "
-                "false winners among them. A win marked firm would hold even with all cells tested together. "
+                "false winners among them. A firm win holds even at the stricter level that allows for all cells together. "
                 "\"Not resolved\" means these runs cannot tell, not that the two are equal.", ""]
     else:
         out += ["For diagnosis only: no places and no verdicts.", ""]
     main = [c for c in cells if c["budget_usd"] == scores["main_budget_usd"]]
     if ranking:
         out += [f"## At the main budget, ${scores['main_budget_usd']}", ""]
-        out += _table(["Ladder", "Team", "Verdict"],
-                      [[c["ladder"], team, v["text"] + (" (firm)" if v["firm"] else "")]
+        out += _table(["Ladder", "Team", "Verdict", "Are its wins firm?"],
+                      [[c["ladder"], team, v["text"],
+                        "yes" if v["firm"] else "-" if v["text"].startswith(("beats neither", "no verdict")) else "no"]
                        for c in main for team, v in c["verdicts"].items()])
     for cell in main + [c for c in cells if c not in main]:
         out += _cell(cell, ranking)
