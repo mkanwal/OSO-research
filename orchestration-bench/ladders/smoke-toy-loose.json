@@ -1,0 +1,4 @@
+{"domain": "toy", "kind": "loose", "seed": 101, "rungs": [
+  {"nodes": 3, "depth": 2, "width": 3, "fan_in": 3, "coupling": 0, "hardness": 2},
+  {"nodes": 6, "depth": 3, "width": 6, "fan_in": 3, "coupling": 0, "hardness": 2}
+]}

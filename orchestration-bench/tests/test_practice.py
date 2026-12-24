@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from orchbench import practice, run
+from orchbench import practice, run, store
 from orchbench.config import seed_for
 from orchbench.money import PriceSheet
 from orchbench.practice import QUICK, RUNGS, Curve, loose, needed, never_rising, observe, should_pass
@@ -26,6 +26,7 @@ STRONG = load_profiles("configs/profiles.json")["sim-strong"]
 def build_elsewhere(tmp_path, monkeypatch):
     monkeypatch.setattr(practice, "BUILD", tmp_path / "build")
     monkeypatch.setattr(run, "RUNS", tmp_path / "runs")
+    monkeypatch.setattr(store, "TASKS", tmp_path / "tasks")
 
 
 HERE = SimpleNamespace(map=lambda work, jobs, chunksize=1: list(map(work, jobs)))      # a pool of this process

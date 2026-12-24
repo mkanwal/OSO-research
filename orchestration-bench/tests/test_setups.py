@@ -7,7 +7,7 @@ from toy_run import (BEST, KINDS, MANAGER, SHEET, SINGLE, Client, assign, events
 from orchbench.audit import audit_run
 from orchbench.money import dollars
 from orchbench.prompts import blocks, put
-from orchbench.setups import make_setup
+from orchbench.setups import make_setup, rests_on
 from orchbench.toy import Script, ToyDomain
 from orchbench.types import WHOLE, Check
 
@@ -207,6 +207,14 @@ def test_an_item_is_not_finished_or_merged_while_what_it_rests_on_is_wrong(tries
     assert r.status == "finished" and [q.agent.split("/")[1] for q in client.requests if "r1-n02" in q.agent] == agents
     if tries == 1:
         assert shown(client.requests[-3], "piece").keys() == {"n01", "n03"}
+
+
+@pytest.mark.parametrize("domain,text", [
+    ("lean", "/- unlike\nhelper -/ theorem target : T := n01 -- not helper"),
+    ("code", 'def target(xs):\n    """Does not need\n    helper."""\n    return n01(xs)  # nor helper')])
+def test_a_piece_named_only_in_a_comment_is_not_rested_on(domain, text):
+    files = {"target": text, "n01": "helper2", "helper": "junk"}
+    assert rests_on("target", files, domain) == {"target", "n01"}
 
 # ---- manager ---------------------------------------------------------------------------------
 

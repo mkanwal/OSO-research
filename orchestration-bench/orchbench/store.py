@@ -77,7 +77,8 @@ def make_task(ladder: Path, steps: int, index: int) -> dict:
         problems = domain.validate(task)
         if not problems:
             path = save_task(task, task_path(ladder, steps, index).parent)
-            return {"id": path.stem, "seed": seed, "generator": generator_sha(rungs.domain), "rejected": rejected}
+            return {"id": path.stem, "seed": seed, "generator": generator_sha(rungs.domain),
+                    "shapes": task.private.get("shapes", {}), "rejected": rejected}
         rejected.append({"seed": seed, "why": problems})
     raise RuntimeError(f"{ladder}: no valid task with {steps} steps after {ATTEMPTS} seeds; last: {rejected[-1]}")
 
@@ -92,6 +93,8 @@ def make_tasks(ladder: Path, wanted: list[tuple[int, int]], run=map) -> None:
     if (any(made["ladder"][f] != plan[f] for f in ("domain", "kind", "seed"))
             or any(old.get(k["nodes"], k) != k for k in plan["rungs"])):
         raise ValueError(f"{folder} was made from another version of {ladder}; move it away first")
+    if any(t["generator"] != generator_sha(rungs.domain) for t in made["tasks"]):
+        raise ValueError(f"{folder} was made by older code; move it away first")
     made["ladder"]["rungs"] = list({**old, **{k["nodes"]: k for k in plan["rungs"]}}.values())
     have = {t["id"] for t in made["tasks"]}
     missing = [(s, i) for s, i in wanted

@@ -1,0 +1,4 @@
+{"domain": "lean", "kind": "tight", "seed": 11, "rungs": [
+  {"nodes": 3, "depth": 3, "width": 1, "fan_in": 1, "coupling": 1, "hardness": 2},
+  {"nodes": 6, "depth": 6, "width": 1, "fan_in": 1, "coupling": 1, "hardness": 2}
+]}

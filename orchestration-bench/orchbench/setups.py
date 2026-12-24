@@ -11,11 +11,15 @@ from orchbench.ctx import Agent, Ctx, OverBudget, Stopped, passes, together
 from orchbench.types import WHOLE, Files, Goal, Setup, View
 
 
-def rests_on(name: str, files: Files) -> set[str]:
-    """`name`, and every piece that its text mentions, or theirs."""
+COMMENTS = {"code": r'''""".*?"""|\'{3}.*?\'{3}|#[^\n]*''', "lean": r"/-.*?-/|--[^\n]*"}
+
+
+def rests_on(name: str, files: Files, domain: str) -> set[str]:
+    """`name`, and every piece that its text mentions outside comments, or theirs."""
     found, todo = {name}, [name]
     while todo:
-        new = set(re.findall(r"\w+", files.get(todo.pop(), ""))) & files.keys() - found
+        text = re.sub(COMMENTS.get(domain, "(?!)"), " ", files.get(todo.pop(), ""), flags=re.S)
+        new = set(re.findall(r"\w+", text)) & files.keys() - found
         found |= new
         todo += new
     return found
@@ -59,7 +63,7 @@ async def evaluate(ctx: Ctx, agent: Agent, files: Files, status: dict[str, str],
         if not said:                         # what was checked is what we hold, so every status is news
             status |= c.pieces
         stray = [n for n in files if status[n] != "ok"]
-        sound = all(status.get(n) == "ok" for n in rests_on("target", files))
+        sound = all(status.get(n) == "ok" for n in rests_on("target", files, ctx.view.domain))
         if whole and not c.ok and sound and (stray or said):       # otherwise `files` is what was just checked
             for n in stray:
                 said.append(f"{n} was taken out ({status.pop(n)}): nothing in the target rests on it.")
@@ -77,7 +81,8 @@ async def work(ctx: Ctx, agent: Agent, goals: tuple[Goal, ...], files: Files, *,
     status = dict.fromkeys(files, "ok")
 
     def done() -> bool:                      # a check may call a piece `ok` that rests on a wrong one
-        names = [n for g in goals for n in ([g.name] if ctx.view.reveal == "given" else rests_on(g.name, files))]
+        names = [n for g in goals
+                 for n in ([g.name] if ctx.view.reveal == "given" else rests_on(g.name, files, ctx.view.domain))]
         return all(status.get(n) == "ok" for n in names)
 
     report, aside, tried, failed = "", "", 0, 0
@@ -227,7 +232,7 @@ class Manager:
                     finally:
                         right = {n for n, t in files.items() if start.get(n) == t or (n, t) in sub.passed}
                         made = {n: files[n] for n in files if start.get(n) != files[n] and n in right
-                                and (ctx.view.reveal == "given" or rests_on(n, files) <= right)}
+                                and (ctx.view.reveal == "given" or rests_on(n, files, ctx.view.domain) <= right)}
                         ok = merge(item, sub, before, made) and ok
             finally:
                 done[item.name].set_result(ok)

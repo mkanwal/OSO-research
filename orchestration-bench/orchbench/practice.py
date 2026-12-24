@@ -198,7 +198,7 @@ def compare_with_sent(folder: Path) -> tuple[int, int, list[str]]:
     exp, checked, wrong = json.loads((folder / "experiment.json").read_text()), [0, 0], []
     text = cache(lambda sha: (folder / "texts" / sha).read_text())
     load = cache(lambda task_id: next(store.load_task(p) for ladder in exp["ladders"]
-                                      if (p := Path("tasks", Path(ladder).stem, f"{task_id}.json")).exists()))
+                                      if (p := store.TASKS / Path(ladder).stem / f"{task_id}.json").exists()))
     for line in (folder / "results.jsonl").read_text().splitlines():
         r = json.loads(line)
         if r["status"] == "void":

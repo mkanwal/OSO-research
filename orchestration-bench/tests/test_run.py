@@ -334,3 +334,22 @@ def test_a_ladder_nobody_can_fill_says_so(lab, monkeypatch):
     monkeypatch.setattr(store, "get_domain", lambda name: never)
     with pytest.raises(RuntimeError, match="no good"):
         store.make_ladder(Path("ladder.json"), 1)
+
+
+def test_tasks_of_an_older_generator_are_not_mixed_with_new_ones(lab, monkeypatch):
+    lab()
+    store.make_ladder(Path("ladder.json"), 1)
+    monkeypatch.setattr(store, "generator_sha", lambda domain: "newer code")
+    with pytest.raises(ValueError, match="older code.*move it away"):
+        store.make_ladder(Path("ladder.json"), 2)
+
+
+def test_the_record_shows_the_kinds_of_step_in_a_task(lab, monkeypatch):
+    class Shapes(ToyDomain):
+        def make(self, *args):
+            t = super().make(*args)
+            return replace(t, private={**t.private, "shapes": {"acc/1": 2}})
+    monkeypatch.setattr(store, "get_domain", lambda name: Shapes())
+    lab()
+    made = json.loads((store.make_ladder(Path("ladder.json"), 1) / "made.json").read_text())
+    assert [t["shapes"] for t in made["tasks"]] == [{"acc/1": 2}] * 3
