@@ -6,7 +6,7 @@ from orchbench.types import Files, Goal, View
 
 HEAD = re.compile(r"^=== (goal|piece|report|assign|choice|pick)(?: (\w+))?(?: after ([\w,]+))? ===$")
 END = "=== end ==="
-NAME = re.compile(r"^[a-z]\w{0,30}$")            # what a piece may be called
+NAME = re.compile(r"^[a-z]\w{0,99}$")            # what a piece may be called
 
 ASK = {
     "solve": "ASK solve. Reply with one block per piece you add or replace: a line `=== piece NAME ===`, "

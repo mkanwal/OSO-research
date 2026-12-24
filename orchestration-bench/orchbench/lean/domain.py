@@ -25,7 +25,7 @@ LEAN = ["stdbuf", "-oL",                 # line by line, so that nothing said is
         "lean", "-M", "3000", "-DmaxErrors=0", "--json", "-o", "Solution.olean", "Solution.lean"]
 ROUNDS = 4                              # per check: compiles to find broken pieces; as many more to find the order
 MESSAGE = 1500                          # characters kept of one message of Lean's
-PIECE = re.compile(r"[a-z][A-Za-z0-9_]{0,30}")
+PIECE = re.compile(r"[a-z][A-Za-z0-9_]{0,99}")
 UNKNOWN = re.compile(r"(?i:unknown) (?:identifier|constant) `(?:_root_\.)?(\w+)")
 OUTSIDE = re.compile(r'/-|--[^\n]*|\'\\?"\'|"(?:\\.|[^"\\])*"?', re.S)       # where a comment or a string starts
 INSIDE = re.compile("/-|-/")
@@ -40,7 +40,7 @@ SCRIPTS = {                             # proofs nobody has to think about; none
 HOW = """\
 Reply with pieces of Lean 4 (core library only: no Mathlib, no `import`). A piece called NAME must prove a
 `theorem NAME`; it may hold other definitions and lemmas too. NAME starts with a small letter and has only letters,
-digits and `_`. A piece may use the theorem of any other piece by its name, but not in a circle.
+digits and `_`, at most 100. A piece may use the theorem of any other piece by its name, but not in a circle.
 The definitions are in the namespace `T`: write `T.` before their names.
 `sorry`, new axioms and `native_decide` are refused."""
 
@@ -139,7 +139,7 @@ def refused(name: str, text: str, given: bool) -> str:
     """Why this piece is not even compiled, if so."""
     if not PIECE.fullmatch(name):
         return "not a name for a piece"
-    if re.search(r"^[^\S\n]*import\b", text, re.M):
+    if re.search(r"^[^\S\n]*import\b", code(text), re.M):       # a comment may begin a line with that word
         return "import"
     if not given and re.search(r"\bT\.S_", code(text)):       # whether or not there is a step of that name
         return "names that start with T.S_ are taken"
