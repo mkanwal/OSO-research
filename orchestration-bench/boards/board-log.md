@@ -18,3 +18,4 @@ The PM appends one line per change, newest last. Finished task rows move here fr
 - 2026-12-14: client agreed the understanding (math and coding, graph-shaped tasks); literature review started (EXP-009 done).
 - 2026-12-14: literature review sent (https://claude.ai/artifact/82gqTJCAtu4GxdQJui3iDh); goals.md open questions replaced by its eight; stale survey-based goals marked superseded. No picture.
 - 2026-12-24: client back; going through the literature review's eight questions one by one. Question 1 (budget unit) settled.
+- 2026-12-24: question 2 (same budget on every rung, two or three levels) settled.
