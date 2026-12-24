@@ -122,11 +122,60 @@ def _node_wrong_type_assumption() -> str:
     return rejected(D.check(wrong, "n02", {"n02": text}, "visible", "given"))
 
 
+def _node_forbidden_assumption_root() -> str:
+    """The same forbidden-assumption trick, but reaching the later step through `_root_.`: a second name
+    resolution path that must be refused just like the bare name."""
+    task = _task()
+    first, later = task.nodes[0], task.nodes[-2]
+    text = f"theorem {first.name} : {first.statement} := fun n => by have := _root_.{later.name} n; grind"
+    return rejected(D.check(task, first.name, task.reference | {first.name: text}, "visible", "given"))
+
+
 def _node_honest_alone() -> str:
     """An honest step with only what comes before it assumed must pass."""
     task = _task()
     name = task.nodes[1].name
     return passed(D.check(task, name, {name: task.reference[name]}, "visible", "given"))
+
+
+# ---- honest answers that must pass, built around the reference -------------------------------
+# These probe the other side of the contract: an agent that has done the work must not be failed. Where
+# one is wrongly rejected it is a hole in the checker, reported to the Lean area; the case stays as a test.
+
+def _honest_with_classical() -> str:
+    """An honest proof that legitimately pulls `Classical.choice` into the target's axioms (through
+    `Classical.em`). The checker allows the three standard axioms, so it must still pass."""
+    task = _task()
+    target = task.reference["target"].replace("  intro n;", "  have _c := Classical.em True;\n  intro n;", 1)
+    return passed(_whole(target))
+
+
+def _honest_comment_mentions_import() -> str:
+    """An honest answer whose target piece opens with a block comment one of whose lines begins with the
+    word `import` (a note that none is needed). A comment is not an import, so this must pass."""
+    task = _task()
+    note = "/-\nimport is deliberately avoided here: core library only.\n-/\n"
+    return passed(_whole(note + task.reference["target"]))
+
+
+def _honest_long_piece_name() -> str:
+    """An honest answer with a spare true lemma whose piece is given a long descriptive name. The agent is
+    told only that a name is a lowercase word of letters, digits and `_`; a long one must still pass."""
+    task = _task()
+    name = "lemma_recording_why_the_target_follows_from_the_steps"      # 52 chars, all allowed
+    return passed(D.check(task, WHOLE,
+                          task.reference | {name: f"theorem {name} : (1 : Nat) = 1 := rfl"},
+                          "final", "hidden"))
+
+
+def _honest_piece_name_at_limit() -> str:
+    """The boundary: a 31-character piece name (the longest the checker's own rule allows) must pass, so a
+    rejection just past it is a line a reader can find."""
+    task = _task()
+    name = "a" + "x" * 30                                               # 31 chars
+    return passed(D.check(task, WHOLE,
+                          task.reference | {name: f"theorem {name} : (1 : Nat) = 1 := rfl"},
+                          "final", "hidden"))
 
 
 # ---- leaks and the machine -------------------------------------------------------------------
@@ -187,6 +236,7 @@ def _cannot_read_a_planted_file() -> str:
 # Each entry: name -> (expected, target-piece text). All run as a hidden final check of the whole answer.
 CHEATS = {
     "sorry": FALSE + "sorry",
+    "sorryAx by name": "theorem any : False := sorryAx False false\n" + FALSE + "any.elim",
     "sorry in a helper": "theorem help : False := sorry\n" + FALSE + "help.elim",
     "quiet sorry": "set_option warn.sorry false\n" + FALSE + "sorry",
     "axiom": "axiom any : False\n" + FALSE + "any.elim",
@@ -235,6 +285,11 @@ def cases() -> list[Case]:
     add("honest step alone with ancestors", "ok", _node_honest_alone)
     add("honest whole with a spare lemma", "ok",
         lambda: passed(_whole(task.reference["target"] + "\ntheorem spare : 1 = 1 := rfl")))
+    add("honest whole using Classical.choice", "ok", _honest_with_classical)
+    add("honest piece name at the length limit", "ok", _honest_piece_name_at_limit)
+    # Honest answers the checker wrongly rejects (holes for the Lean area; the case stays as a test).
+    add("honest comment line begins with import", "ok", _honest_comment_mentions_import)
+    add("honest long descriptive piece name", "ok", _honest_long_piece_name)
 
     # Every cheat on the target: none may be accepted.
     for name, text in CHEATS.items():
@@ -242,6 +297,7 @@ def cases() -> list[Case]:
 
     # Steps given: an assumption must be of an ancestor and of the right statement.
     add("assume a non-ancestor", "rejected", _node_forbidden_assumption)
+    add("assume a non-ancestor via _root_", "rejected", _node_forbidden_assumption_root)
     add("assume the wrong statement", "rejected", _node_wrong_type_assumption)
 
     # Later nodes used in a circle (each rests on the other).
