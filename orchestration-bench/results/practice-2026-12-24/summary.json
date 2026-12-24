@@ -1,0 +1,462 @@
+{
+ "B": {
+  "cases": [
+   [
+    "single: finish rate",
+    3,
+    1.0000000000000386,
+    1.0,
+    true
+   ],
+   [
+    "single: dollars per finished task",
+    3,
+    0.3000000000009688,
+    0.3006,
+    true
+   ],
+   [
+    "single: seconds per finished task",
+    3,
+    155.00000000050056,
+    155.31,
+    true
+   ],
+   [
+    "manager: finish rate",
+    3,
+    0.9999999999999917,
+    1.0,
+    true
+   ],
+   [
+    "best of k, own pick: finish rate",
+    3,
+    0.9999999999999999,
+    1.0,
+    true
+   ],
+   [
+    "best of k, checker's pick: finish rate",
+    3,
+    0.9999999999999999,
+    1.0,
+    true
+   ],
+   [
+    "single, slips: finish rate",
+    3,
+    0.8239746093737386,
+    0.8285,
+    true
+   ],
+   [
+    "manager, slips: finish rate",
+    3,
+    0.8239746093737386,
+    0.8285,
+    true
+   ],
+   [
+    "single: finish rate",
+    4,
+    1.0000000000000386,
+    1.0,
+    true
+   ],
+   [
+    "single: dollars per finished task",
+    4,
+    0.40000000000129154,
+    0.40253999999999995,
+    true
+   ],
+   [
+    "single: seconds per finished task",
+    4,
+    206.66666666733394,
+    207.979,
+    true
+   ],
+   [
+    "manager: finish rate",
+    4,
+    0.9999999999999917,
+    1.0,
+    true
+   ],
+   [
+    "best of k, own pick: finish rate",
+    4,
+    0.9999999999998939,
+    1.0,
+    true
+   ],
+   [
+    "best of k, checker's pick: finish rate",
+    4,
+    0.9999999999998939,
+    1.0,
+    true
+   ],
+   [
+    "single, slips: finish rate",
+    4,
+    0.7724761962874858,
+    0.7745,
+    true
+   ],
+   [
+    "manager, slips: finish rate",
+    4,
+    0.7724761962874858,
+    0.768,
+    true
+   ],
+   [
+    "single: finish rate",
+    6,
+    1.0000000000000386,
+    1.0,
+    true
+   ],
+   [
+    "single: dollars per finished task",
+    6,
+    0.6000000000019368,
+    0.59679,
+    true
+   ],
+   [
+    "single: seconds per finished task",
+    6,
+    310.00000000100067,
+    308.3415,
+    true
+   ],
+   [
+    "manager: finish rate",
+    6,
+    0.9999999999999915,
+    1.0,
+    true
+   ],
+   [
+    "best of k, own pick: finish rate",
+    6,
+    0.9999999958148517,
+    1.0,
+    true
+   ],
+   [
+    "best of k, checker's pick: finish rate",
+    6,
+    0.9999999958148517,
+    1.0,
+    true
+   ],
+   [
+    "single, slips: finish rate",
+    6,
+    0.6789341568926052,
+    0.664,
+    true
+   ],
+   [
+    "manager, slips: finish rate",
+    6,
+    0.6789341568926052,
+    0.677,
+    true
+   ],
+   [
+    "single: finish rate",
+    9,
+    0.9999999999999419,
+    1.0,
+    true
+   ],
+   [
+    "single: dollars per finished task",
+    9,
+    0.9000000000029811,
+    0.9021299999999999,
+    true
+   ],
+   [
+    "single: seconds per finished task",
+    9,
+    465.00000000154023,
+    466.1005,
+    true
+   ],
+   [
+    "manager: finish rate",
+    9,
+    0.9999999999997815,
+    1.0,
+    true
+   ],
+   [
+    "best of k, own pick: finish rate",
+    9,
+    0.9998193852466265,
+    1.0,
+    true
+   ],
+   [
+    "best of k, checker's pick: finish rate",
+    9,
+    0.9998193852466265,
+    1.0,
+    true
+   ],
+   [
+    "single, slips: finish rate",
+    9,
+    0.5594245067160729,
+    0.556,
+    true
+   ],
+   [
+    "manager, slips: finish rate",
+    9,
+    0.5594245067160729,
+    0.555,
+    true
+   ],
+   [
+    "single: finish rate",
+    13,
+    0.9999999997126687,
+    1.0,
+    true
+   ],
+   [
+    "single: dollars per finished task",
+    13,
+    1.3000000003436778,
+    1.30827,
+    true
+   ],
+   [
+    "single: seconds per finished task",
+    13,
+    671.6666668442334,
+    675.9395,
+    true
+   ],
+   [
+    "manager: finish rate",
+    13,
+    0.9999999994230174,
+    1.0,
+    true
+   ],
+   [
+    "best of k, own pick: finish rate",
+    13,
+    0.8007137330443668,
+    0.793,
+    true
+   ],
+   [
+    "best of k, checker's pick: finish rate",
+    13,
+    0.8007137330443668,
+    0.793,
+    true
+   ],
+   [
+    "single, slips: finish rate",
+    13,
+    0.432142115058035,
+    0.4255,
+    true
+   ],
+   [
+    "manager, slips: finish rate",
+    13,
+    0.432142115058035,
+    0.436,
+    true
+   ],
+   [
+    "single: finish rate",
+    19,
+    0.9999975057621922,
+    1.0,
+    true
+   ],
+   [
+    "single: dollars per finished task",
+    19,
+    1.9000043999817762,
+    1.9007100000000001,
+    true
+   ],
+   [
+    "single: seconds per finished task",
+    19,
+    981.6689399905844,
+    982.0335,
+    true
+   ],
+   [
+    "manager: finish rate",
+    19,
+    0.9999955977239873,
+    1.0,
+    true
+   ],
+   [
+    "best of k, own pick: finish rate",
+    19,
+    0.0015713243898080043,
+    0.0015,
+    true
+   ],
+   [
+    "best of k, checker's pick: finish rate",
+    19,
+    0.0015713243898080043,
+    0.0015,
+    true
+   ],
+   [
+    "single, slips: finish rate",
+    19,
+    0.29339604254471413,
+    0.288,
+    true
+   ],
+   [
+    "manager, slips: finish rate",
+    19,
+    0.29339604254471413,
+    0.296,
+    true
+   ],
+   [
+    "single: finish rate",
+    28,
+    0.9867164636759715,
+    0.987,
+    true
+   ],
+   [
+    "single: dollars per finished task",
+    28,
+    2.8351279865438257,
+    2.8361398176291788,
+    true
+   ],
+   [
+    "single: seconds per finished task",
+    28,
+    1464.8161263809766,
+    1465.338905775076,
+    true
+   ],
+   [
+    "manager: finish rate",
+    28,
+    0.9812333936272304,
+    0.9815,
+    true
+   ],
+   [
+    "best of k, own pick: finish rate",
+    28,
+    0.0,
+    0.0,
+    true
+   ],
+   [
+    "best of k, checker's pick: finish rate",
+    28,
+    0.0,
+    0.0,
+    true
+   ],
+   [
+    "single, slips: finish rate",
+    28,
+    0.16413293637302465,
+    0.165,
+    true
+   ],
+   [
+    "manager, slips: finish rate",
+    28,
+    0.16413293637302465,
+    0.1665,
+    true
+   ],
+   [
+    "single: finish rate",
+    40,
+    0.17857023800732996,
+    0.181,
+    true
+   ],
+   [
+    "single: dollars per finished task",
+    40,
+    20.008100303418598,
+    19.71712707182321,
+    true
+   ],
+   [
+    "single: seconds per finished task",
+    40,
+    10337.51849009961,
+    10187.182320441989,
+    true
+   ],
+   [
+    "manager: finish rate",
+    40,
+    0.13749654552879428,
+    0.142,
+    true
+   ],
+   [
+    "best of k, own pick: finish rate",
+    40,
+    0.0,
+    0.0,
+    true
+   ],
+   [
+    "best of k, checker's pick: finish rate",
+    40,
+    0.0,
+    0.0,
+    true
+   ],
+   [
+    "single, slips: finish rate",
+    40,
+    0.07565733789329168,
+    0.074,
+    true
+   ],
+   [
+    "manager, slips: finish rate",
+    40,
+    0.07565733789329168,
+    0.0715,
+    true
+   ]
+  ],
+  "marks": [
+   {
+    "study": "B",
+    "mark": "toy runs match the exact formulas within 3 standard errors",
+    "got": "64 of 64 comparisons",
+    "met": true
+   }
+  ]
+ }
+}
