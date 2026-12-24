@@ -29,6 +29,7 @@ Newest last. Each entry gives its date and source (a deck id or "chat").
 - 2026-12-24: the literature-review-only limit of 2026-12-14 is lifted by that approval (chat).
 - 2026-12-24: intermediate steps: hidden on the main ladder, which alone decides the ranking. A smaller set of the same tasks with the steps given is run for diagnosis only (failing hidden but passing given points to planning) (chat; literature review question 4, first half).
 - 2026-12-24: coupling: two kinds of task, loose (parts barely depend on each other) and tight (each part builds on the last), each with its own ladder and reported separately, never averaged into one score (chat; literature review question 4, second half).
+- 2026-12-24: the bar: a team counts as helping only if it beats both a single agent given the whole budget and several separate tries keeping the best, at the same budget, on the same ladder, by a margin clear of random variation. A team that beats only one of them is reported as exactly that (chat; literature review question 5; who picks the best try still open). Answers, for this part, the bar deferred in goals-1.
 
 ## 2. Open with the client
 
