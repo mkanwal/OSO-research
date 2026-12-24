@@ -7,7 +7,7 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 
 ## Now
 
-- Overnight build: the full practice run is finished: 10 of 16 marks met (`results/practice-2026-12-24/summary.md`). All six misses are in the scoring. Now: the scoring fix, and the report page.
+- Overnight build: the full practice run is finished: 10 of 16 marks met (`results/practice-2026-12-24/summary.md`). All six misses are in the scoring. The report page is with the client. Now: the scoring fix (then update the page).
 - All eight literature review questions settled.
 
 ## Waiting on the client
@@ -31,4 +31,4 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 | Cheat-proofing the checkers and the meter | Auditor | Done | Harness and both generators | Every attack tried is blocked or listed as open | EXP-016 |
 | Full practice run with simulated agents | Implementation Lead | In review | Harness and both generators | Scoring recovers the ability set in advance; repeats needed reported | EXP-017 |
 | Fix the scoring where success is flat, then falls off a cliff | Implementation Lead | In progress | Practice run | Scoring marks met, or shown to be impossible; checked on curves its builders never saw | EXP-019 |
-| Morning report page | PM | In progress | All of the above | Page sent to the client | EXP-018 |
+| Morning report page | PM | Done | All of the above | Page sent to the client | EXP-018 |

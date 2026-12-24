@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Practice run report</title>
+<meta name="claude:search" content="Report on building and rehearsing a benchmark that compares ways of organising teams of AI agents. Shows what was built, a chart of the pattern that upset the scoring, how many runs a fair comparison needs, sample coding and Lean tasks, what broke and what is unfinished. Dark plum page with one large line chart. Also called the morning report or build report.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#1a0f1f;--up:#261830;--ink:#fff;--soft:#cdbfd8;--line:#4a3a57;--rose:#ff8fa3;--dusk:#a48fbd}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.band>*{max-width:1100px;margin-inline:auto}
+.up{background:var(--up)}
+h1,h2{font-family:"Inter Tight",Inter,sans-serif;font-weight:300;line-height:1.08;margin-block:0 14px;text-wrap:balance}
+h1{font-size:clamp(33px,5.4vw,54px)}h2{font-size:clamp(25px,3.4vw,34px)}
+h3{font-size:16px;margin:22px 0 4px}
+p,li{max-width:68ch}p{margin-block:0 14px}.soft,small{color:var(--soft)}small{font-size:14px}
+svg{display:block;width:100%;height:clamp(250px,38vw,380px);margin-top:18px}
+svg text{fill:var(--soft);font:13px Inter,sans-serif}
+#tip{min-height:24px;font-size:14px;color:var(--soft)}
+table{border-collapse:collapse;width:100%}th,td{text-align:start;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--line)}th{color:var(--soft);font-weight:400;font-size:14px;border:0}
+.row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 18px;align-items:center;padding-block:9px}
+.bar{display:flex;align-items:center;gap:10px}.bar i{height:20px;border-radius:0 4px 4px 0;background:var(--rose);flex:none}.bar b{font-weight:600;white-space:nowrap}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px 40px}
+pre{overflow-x:auto;background:#120a16;padding:12px 14px;border-radius:6px;font-size:13px;line-height:1.5}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--rose)}summary:focus-visible{outline:2px solid var(--rose)}
+@media(max-width:600px){.row{grid-template-columns:1fr}.row{padding-block:11px}td{font-size:15px}}
+</style></head><body>
+<section class="band">
+<h1>The benchmark runs end to end, but its scoring needs a repair first</h1>
+<p>All five parts are built, attacked and rehearsed. The practice run met 10 of its 16 marks. Every mark for the harness, the tasks and the checkers was met; all six misses are in how scores are worked out. That repair is under way.</p>
+<svg id="c" role="img" aria-label="Share of tasks finished by number of steps, for two simulated setups. One stays at 100% and then drops sharply after 13 steps. The other falls to about 60%, stays nearly flat, then drops after 19 steps."></svg>
+<div id="tip" aria-live="polite">Share of tasks finished, by steps in the task. Simulated agents.</div>
+<details><summary>The numbers in this chart</summary><table id="ct"></table></details>
+<h3>Why it missed, as far as we know now</h3>
+<p>The scoring draws one smooth curve through each setup’s results. Agents that miss their own mistakes don’t follow one. They lose some tasks early, level off, then hit a cliff when the money runs out. In the worst case, a range meant to hold the true answer 95% of the time held it 54% of the time.</p>
+<p>Real agents may well behave like this, so no model money should be spent until it is fixed and tested on patterns the repair team hasn’t seen.</p>
+</section>
+
+<section class="band up">
+<h2>What got built</h2>
+<table><tr><th>Part</th><th>Where it stands</th></tr>
+<tr><td>Test harness</td><td>Works. Runs a single agent, a manager with parallel workers, and several separate tries, each cut off at its dollar cap. Results matched exact formulas in all 64 comparisons.</td></tr>
+<tr><td>Coding tasks</td><td>Work. 480 practice runs, no wrong verdicts.</td></tr>
+<tr><td>Lean tasks</td><td>Work. 480 practice runs, no wrong verdicts.</td></tr>
+<tr><td>Cheat-proofing</td><td>Two rounds of attacks. No wrong answer got past the coding or Lean checkers. 752 attacks and honest look-alikes are now permanent tests.</td></tr>
+<tr><td>Practice run</td><td>Finished in 3 hours. 10 of 16 marks met; scoring repair under way.</td></tr></table>
+</section>
+
+<section class="band">
+<h2>Five repeats won’t separate close setups</h2>
+<p>These are the runs each setup needs for a good chance (80%) of telling two setups apart when one handles tasks about 1.4 times as long. That is one rung on our ladder. The answer depends on how quickly agents fail as tasks get longer, which only real models can tell us.</p>
+<div id="bars"></div>
+<p><small>Per setup, for one ladder at one budget. Extra runs go where a setup starts to fail. Worked out with the scoring as it was before the repair, so expect changes.</small></p>
+<h3>What that could mean in money</h3>
+<p>Take three setups, coding and math, loose and tight tasks, and a cap of $5 a task, purely as an example. The most it could cost is about <b>$3,400</b> if agents fail suddenly and about <b>$28,000</b> if they fail gradually. Looking only for larger gaps, of two rungs, would cut the second figure to about $6,700. A small first trial would show which case we are in before you commit to more.</p>
+</section>
+
+<section class="band up">
+<h2>What the tasks look like</h2>
+<div class="two">
+<div><h3>Coding, 3 steps</h3><p>Write a function that turns one list of numbers into another by following nine linked rules, given in shuffled order.</p>
+<pre>- Series mevo: multiply every value of
+  the input by 30, then add 60.
+- Series nofi: start from series biro;
+  drop every value for which some earlier
+  value leaves the same remainder when
+  divided by 7.
+…
+target((8, 2)) == (886, 291)</pre>
+<p>One broken version skips the “drop” rule. It passes all three examples the agent sees, and our hidden tests catch it.</p></div>
+<div><h3>Lean, 3 steps</h3><p>Prove that two different definitions always give the same numbers. Two lemmas are needed first, and the agent isn’t told so.</p>
+<pre>theorem target :
+  ∀ n, T.f3 n = T.s2 n</pre>
+<p>One broken version has a lemma that is off by 1, and Lean rejects it.</p></div></div>
+<p>They are checked automatically and can be made fresh at any length. They are also artificial: they test keeping many linked steps straight, not designing software or finding new ideas.</p>
+</section>
+
+<section class="band">
+<h2>What broke, and what we did</h2>
+<table><tr><th>Problem</th><th>Now</th></tr>
+<tr><td>Some wrong programs passed the final coding check, and hidden Lean steps leaked through feedback</td><td>Fixed in review</td></tr>
+<tr><td>Agents’ code could fill the machine’s disk and memory</td><td>Fixed: hard limits</td></tr>
+<tr><td>Some cancelled calls were free and not logged</td><td>Fixed: every call is charged</td></tr>
+<tr><td>Doctored results passed our log check</td><td>Fixed for every way we found. A very careful forger with access to our files could still do it; agents have none</td></tr>
+<tr><td>Scoring too sure of itself on flat-then-cliff patterns</td><td>Being repaired</td></tr></table>
+<h3>Limits to know about</h3>
+<ul>
+<li><b>This says nothing about which way of organising agents is best.</b> Every agent here was simulated, with an ability we chose. We also adjusted most of the simulated worlds after a first look, so seeing the expected winner there proves nothing.</li>
+<li><b>Coding steps are only partly hidden.</b> Each step starts in a recognisable way, so agents can see where it begins.</li>
+<li><b>Lean tasks have little variety.</b> A 40-step task repeats two or three ideas.</li>
+<li><b>No real model has been run,</b> and no model money has been spent.</li></ul>
+</section>
+
+<section class="band up">
+<h2>What comes next</h2>
+<p><b>From us:</b> finish the scoring repair, update the run counts above, and bring you a priced plan that starts with a small trial.</p>
+<p><b>From you, when you have a moment:</b> do the sample tasks look like what you had in mind? The model key and spending limit can wait for the priced plan.</p>
+</section>
+<script>{
+const S=[3,4,6,9,13,19,28,40],
+A={n:'What the scoring expects',w:'Drops once',c:'var(--dusk)',d:[1,1,1,1,.999,.834,.012,0]},
+B={n:'What upset it',w:'Flat, then a cliff',c:'var(--rose)',d:[.823,.785,.74,.668,.623,.583,.331,.019]};
+const pc=v=>Math.round(v*100)+'%',svg=document.getElementById('c'),tip=document.getElementById('tip'),base=tip.textContent;
+document.getElementById('ct').innerHTML='<tr><th>Steps</th><th>'+A.n+'</th><th>'+B.n+'</th></tr>'+S.map((s,i)=>`<tr><td>${s}</td><td>${pc(A.d[i])}</td><td>${pc(B.d[i])}</td></tr>`).join('');
+let X=()=>0;
+const draw=()=>{const w=svg.clientWidth,h=svg.clientHeight,l=44,r=14,t=26,b=44,lo=Math.log2(3),hi=Math.log2(40);
+X=s=>l+(w-l-r)*(Math.log2(s)-lo)/(hi-lo);const Y=v=>t+(h-t-b)*(1-v);
+const line=k=>`<polyline fill="none" stroke="${k.c}" stroke-width="3" stroke-linejoin="round" points="${S.map((s,i)=>X(s)+','+Y(k.d[i])).join(' ')}"/>`+S.map((s,i)=>`<circle cx="${X(s)}" cy="${Y(k.d[i])}" r="4.5" fill="${k.c}" stroke="var(--bg)" stroke-width="2"/>`).join('');
+svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+svg.innerHTML=[0,.5,1].map(v=>`<line x1="${l}" x2="${w-r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-8}" y="${Y(v)+4}" text-anchor="end">${pc(v)}</text>`).join('')
++S.map(s=>`<text x="${X(s)}" y="${h-b+20}" text-anchor="middle">${s}</text>`).join('')+`<text x="${(l+w-r)/2}" y="${h-4}" text-anchor="middle">steps in the task</text>`
++line(A)+line(B)+`<line id="hair" y1="${t}" y2="${h-b}" stroke="var(--soft)" opacity="0"/>`
++`<text x="${X(3)+4}" y="${Y(1)-10}" style="fill:#fff">${A.n}</text><text x="${X(3)+4}" y="${Y(.60)}" style="fill:#fff">${B.n}</text>`};
+const ro=new ResizeObserver(draw);ro.observe(svg);
+svg.addEventListener('pointermove',e=>{const x=e.clientX-svg.getBoundingClientRect().left;let i=0;S.forEach((s,j)=>{if(Math.abs(X(s)-x)<Math.abs(X(S[i])-x))i=j});
+const q=document.getElementById('hair');q.setAttribute('x1',X(S[i]));q.setAttribute('x2',X(S[i]));q.setAttribute('opacity','.5');tip.textContent=`${S[i]} steps: ${A.n.toLowerCase()} ${pc(A.d[i])}, ${B.n.toLowerCase()} ${pc(B.d[i])}`});
+svg.addEventListener('pointerleave',()=>{tip.textContent=base;document.getElementById('hair').setAttribute('opacity','0')});
+const R=[['Fail suddenly',56],['Fail fairly fast',64],['Fail more slowly',136],['Fail gradually',464]];
+document.getElementById('bars').innerHTML=R.map(([n,v])=>`<div class="row"><span>${n}</span><span class="bar"><i style="width:${v/464*78}%"></i><b>about ${v}</b></span></div>`).join('')
++`<div class="row"><span>The five-repeat minimum</span><span class="bar"><i style="width:${40/464*78}%;background:var(--dusk)"></i><b>40</b></span></div>`;
+}</script></body></html>
