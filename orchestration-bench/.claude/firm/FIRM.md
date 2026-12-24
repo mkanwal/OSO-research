@@ -107,6 +107,7 @@ A machine restart wipes temporary folders and stops running agents, and everythi
 - **Shared cloud accounts:** in a cloud project shared with other work, everything the firm creates carries the project's prefix and label, and nothing that already exists is touched. The project's `CLAUDE.md` names the prefix, label and region.
 - **Cards embed their pictures.** Never link to separate HTML files; they don't open in the viewer.
 - **Length by reader.** What people read (people's docs, cards, summaries, chat updates, pitches) is kept short: the point first, and nothing a person does not need. What agents read to work (`CLAUDE.md`, this file, specs, records) may be as long as the work needs; it is never shortened at the cost of a rule or its reason. (2026-12-04)
+- **Times in Pacific time for the client.** Every time the client reads (chat, cards, dashboards, reports, phone notifications, his steps) is given in US Pacific time and labelled PT, with the day when it is not today (for example "7:30 am PT, Tue 22 Dec"); a time taken from a UTC record is converted first. Records and tools keep UTC: board and decision logs, changelogs, run records, launch logs, scheduled-task settings and messages between sessions, because tools and other sessions compare those times. (2026-12-16)
 
 ## 5. Firm rules and project rules
 
