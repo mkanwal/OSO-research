@@ -1,0 +1,1 @@
+{"reveal": "hidden", "max_parallel": 4, "min_runs": 5, "kinds": ["loose", "tight"], "baselines": ["single", "best_of"]}
