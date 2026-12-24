@@ -9,6 +9,7 @@ os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")      # one process per core a
 import hashlib
 import json
 import math
+import pickle
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
@@ -91,12 +92,23 @@ def loose(steps: int) -> Knobs:
     return Knobs(steps, depth, steps, 3, 0, HARDNESS)
 
 
+def saved(name: str, files: str, inputs, work: Callable):
+    """The result of `work`, kept by its inputs and the code in `files`, so a stopped practice run goes on where
+    it was. After a change to practice.py itself, delete build/practice."""
+    code = b"".join((Path(__file__).parent / f"{f}.py").read_bytes() for f in files.split())
+    path = BUILD / "saved" / f"{name}-{hashlib.sha256(code + pickle.dumps(inputs)).hexdigest()[:16]}"
+    if not path.exists():
+        store.write_bytes(path, pickle.dumps(work()))
+    return pickle.loads(path.read_bytes())
+
+
 def play(cell: Cell) -> np.ndarray:
-    """One row of COLUMNS per run. Saved, so a stopped practice run goes on where it was."""
-    key = hashlib.sha256(json.dumps(asdict(cell), sort_keys=True).encode()).hexdigest()[:16]
-    path = BUILD / "cells" / f"{cell.label}-{cell.steps:03d}-{key}.npy"
-    if path.exists():
-        return np.load(path)
+    """One row of COLUMNS per run."""
+    return saved(f"{cell.label}-{cell.steps:03d}", "clock ctx graph money prompts run setups sim toy types", cell,
+                 lambda: play_all(cell))
+
+
+def play_all(cell: Cell) -> np.ndarray:
     domain, prices, rows = store.get_domain(cell.domain), PriceSheet(cell.prices), []
     models = Profile.__annotations__.keys() != cell.profile.keys()
     for i in range(cell.runs):
@@ -110,13 +122,7 @@ def play(cell: Cell) -> np.ndarray:
         if r.status == "void" or r.stop == "setup_error":
             raise RuntimeError(f"{run_id}: {r.status}, {r.stop}")
         rows.append([r.status == "finished", r.ceiling, r.spent, r.wall_s, *asdict(r.usage).values()])
-    table = np.array(rows, float)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    part = path.with_suffix(f".{os.getpid()}.part")
-    with part.open("wb") as f:
-        np.save(f, table)
-    part.replace(path)
-    return table
+    return np.array(rows, float)
 
 
 def results(rows: np.ndarray, cheaper: float = 1) -> list[RunResult]:
@@ -350,9 +356,10 @@ def try_out(curves: dict[str, np.ndarray], pairs: list[tuple[str, str]], level: 
     return crossings, winners
 
 
-def spread(pool, work: Callable, seed: int, trials: int) -> list:
+def spread(pool, work: partial, seed: int, trials: int) -> list:
     """`work` on `trials` experiments in jobs of 25. The seeds do not depend on the number of processes."""
-    return pool.map(work, [(seed * 10**6 + i, min(25, trials - i)) for i in range(0, trials, 25)], chunksize=1)
+    jobs = [(seed * 10**6 + i, min(25, trials - i)) for i in range(0, trials, 25)]
+    return saved(work.func.__name__, "score", (work.args, jobs), lambda: pool.map(work, jobs, chunksize=1))
 
 
 def cost_spread(rows: np.ndarray, cap: int, n: int, column: str, job: tuple[int, int]) -> list[tuple | None]:
@@ -458,12 +465,9 @@ def study_c(pool, size: Size) -> tuple[dict, dict]:
 
 
 def fall(curve: Curve) -> float | None:
-    """Fall in log-odds per rung, between the rungs around the 50% crossing."""
-    r = curve.rungs()
-    for a, b in zip(r, r[1:]):
-        if a >= 0.5 > b > 0 and a < 1:
-            return math.log(a / (1 - a)) - math.log(b / (1 - b))
-    return None
+    """Fall in log-odds per rung while the finish rate drops from 70% to 30%."""
+    (hi, first), (lo, last) = curve.crossing(0.7), curve.crossing(0.3)
+    return 2 * math.log(0.7 / 0.3) / rungs_between(lo, hi) if first == last == "on" else None
 
 
 def marks_c(covers: list[dict], named: list[dict], costs: list[dict], size: Size) -> list[dict]:
@@ -564,7 +568,7 @@ def study_e(pool, size: Size, measured: dict) -> dict:
     table, world = measured["plain"]
     pools = {s: rows for (label, s), rows in table.items() if label == "single"}
     for rate in (0.5, 0.8, 0.95):
-        steps = min(pools, key=lambda s: abs(pools[s][:, 0].mean() - rate))
+        steps = min(pools, key=lambda s: (abs(pools[s][:, 0].mean() - rate), -s))
         for ratio in (1.25, 1.5, 2):
             chances = []
             for n in size.cost_repeats:

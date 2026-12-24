@@ -69,6 +69,13 @@ def test_curves():
     assert c.crossing(0.95) == (3, "below") and c.crossing(0.05) == (6, "above")
 
 
+def test_the_slope_of_a_curve():
+    curve = practice.falling(2)
+    steps = tuple(range(3, 41))
+    assert practice.fall(Curve(steps, tuple(map(curve, steps)))) == pytest.approx(2, abs=0.05)
+    assert practice.fall(Curve(steps, (0.6,) * len(steps))) is None
+
+
 def test_a_small_experiment_puts_extra_runs_where_the_setup_starts_to_fail():
     rates = np.array([practice.falling(4)(s) for s in RUNGS])
     fit = observe(rates, 5, 40, np.random.default_rng(1))
