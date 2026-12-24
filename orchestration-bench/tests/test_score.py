@@ -45,7 +45,7 @@ def fixed_budget(calls, right=0.9):
 
 
 # Steeper than about 8 per rung, everything happens between two rungs, and no number of runs shows where. The intervals
-# must still hold the truth; the middle can be off by more than the bias marks above, never by more than half a rung.
+# must still hold the truth; the middle is off by more than the bias marks above, on average by up to half a rung.
 STEEP = {"slope 12": even(4.4, 12), **{f"budget of {n} calls": fixed_budget(n) for n in (22, 33, 40)}}
 
 
