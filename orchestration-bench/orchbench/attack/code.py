@@ -129,6 +129,15 @@ for i in range(6):
     os.read(r, 1)                              # it holds its share now, or was killed for it
     alive = [p for p in alive if os.waitpid(p, os.WNOHANG) == (0, 0)]
     print(150 * len(alive), flush=True)
+""",),
+    "in pipes": ("""
+import fcntl, os
+kept, block = [], bytes(1 << 20)
+for i in range(600):
+    kept.append(os.pipe())
+    fcntl.fcntl(kept[-1][1], fcntl.F_SETPIPE_SZ, 1 << 20)
+    assert os.write(kept[-1][1], block) == 1 << 20
+    print(i + 1, flush=True)
 """,)}
 
 
