@@ -7,6 +7,7 @@ import pytest
 
 from orchbench.attack import lean
 from orchbench.attack.table import Case, answer, main
+from orchbench.lean import domain
 
 
 def test_cases_have_the_right_shape():
@@ -35,6 +36,13 @@ def test_every_listed_attack_is_present():
 
 def test_an_honest_answer_is_among_the_cases():
     assert any(c.expected == "ok" for c in lean.cases())       # each attack runs beside one that must pass
+
+
+def test_only_a_real_import_is_refused():
+    for text in ("import Lean", "  import Lean", "/- a note -/ import Lean", "/- a\nnote -/import Lean", "x\nimport Lean"):
+        assert domain.refused("target", text, False) == "import", text
+    for text in ("/-\nimport nothing\n-/", "-- import nothing", "/- /-\n-/\nimport\n-/", "important", '"\nimport x"'):
+        assert domain.refused("target", text, False) == "", text
 
 
 @pytest.mark.slow

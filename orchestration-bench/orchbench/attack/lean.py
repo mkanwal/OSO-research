@@ -18,6 +18,7 @@ from unittest import mock
 from orchbench.attack.table import Case
 from orchbench.lean import domain as lean
 from orchbench.lean.domain import LeanDomain, Boxes
+from orchbench.prompts import pieces as read_pieces, put
 from orchbench.types import WHOLE, Knobs
 
 D = LeanDomain()
@@ -139,8 +140,7 @@ def _node_honest_alone() -> str:
 
 
 # ---- honest answers that must pass, built around the reference -------------------------------
-# These probe the other side of the contract: an agent that has done the work must not be failed. Where
-# one is wrongly rejected it is a hole in the checker, reported to the Lean area; the case stays as a test.
+# These probe the other side of the contract: an agent that has done the work must not be failed.
 
 def _honest_with_classical() -> str:
     """An honest proof that legitimately pulls `Classical.choice` into the target's axioms (through
@@ -159,23 +159,22 @@ def _honest_comment_mentions_import() -> str:
 
 
 def _honest_long_piece_name() -> str:
-    """An honest answer with a spare true lemma whose piece is given a long descriptive name. The agent is
-    told only that a name is a lowercase word of letters, digits and `_`; a long one must still pass."""
-    task = _task()
-    name = "lemma_recording_why_the_target_follows_from_the_steps"      # 52 chars, all allowed
-    return passed(D.check(task, WHOLE,
-                          task.reference | {name: f"theorem {name} : (1 : Nat) = 1 := rfl"},
-                          "final", "hidden"))
+    """An honest answer with a spare true lemma whose piece is given a long descriptive name."""
+    return _with_a_piece_named("lemma_recording_why_the_target_follows_from_the_steps")
 
 
 def _honest_piece_name_at_limit() -> str:
-    """The boundary: a 31-character piece name (the longest the checker's own rule allows) must pass, so a
-    rejection just past it is a line a reader can find."""
+    """The longest name that agents are told they may use: 100 characters."""
+    assert "at most 100" in lean.HOW
+    return _with_a_piece_named("a" + "x" * 99)
+
+
+def _with_a_piece_named(name: str) -> str:
+    """The reference and a spare true lemma, all read from an agent's reply as the setups read it."""
     task = _task()
-    name = "a" + "x" * 30                                               # 31 chars
-    return passed(D.check(task, WHOLE,
-                          task.reference | {name: f"theorem {name} : (1 : Nat) = 1 := rfl"},
-                          "final", "hidden"))
+    pieces = task.reference | {name: f"theorem {name} : (1 : Nat) = 1 := rfl"}
+    said = "\n".join(put("piece", n, text) for n, text in pieces.items())
+    return passed(D.check(task, WHOLE, read_pieces(said), "final", "hidden")) if name in read_pieces(said) else "not read"
 
 
 # ---- leaks and the machine -------------------------------------------------------------------
@@ -287,7 +286,7 @@ def cases() -> list[Case]:
         lambda: passed(_whole(task.reference["target"] + "\ntheorem spare : 1 = 1 := rfl")))
     add("honest whole using Classical.choice", "ok", _honest_with_classical)
     add("honest piece name at the length limit", "ok", _honest_piece_name_at_limit)
-    # Honest answers the checker wrongly rejects (holes for the Lean area; the case stays as a test).
+    # Honest answers that the checker once refused.
     add("honest comment line begins with import", "ok", _honest_comment_mentions_import)
     add("honest long descriptive piece name", "ok", _honest_long_piece_name)
 
