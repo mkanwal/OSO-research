@@ -22,8 +22,8 @@ from functools import lru_cache, partial
 from itertools import count
 from pathlib import Path
 
+from orchbench import report, score, store
 from orchbench import run as runs
-from orchbench import store
 from orchbench.attack.table import Case
 from orchbench.audit import audit_experiment, audit_run
 from orchbench.config import load_experiment, seed_for
@@ -1286,6 +1286,23 @@ def killed(jobs: int) -> str:
                     os.killpg(p.pid, signal.SIGKILL)
 
 
+def cut_off(times: int) -> str:
+    """Whoever watches can stop the program each time a run looks lost, and real agents then do better or worse. Does
+    the reader of the report hear that runs were cut off?"""
+    with small() as path:
+        folder = runs.run_experiment(path)
+        results = read(folder / "results.jsonl")
+        for r in results[:times]:                        # as if the program had been stopped just before their ends
+            log = folder / "logs" / f"{r['run_id']}.jsonl"
+            write(log, read(log)[:-1])
+        write(folder / "results.jsonl", results[times:])
+        runs.run_experiment(path)
+        if len(list(folder.glob("stopped/*"))) != times or audited() != "clean":
+            return f"{len(list(folder.glob('stopped/*')))} cut off, {audited()}"
+        text = report.write(folder, score.score_experiment(folder)).read_text()
+        return "told" if re.search("cut off|stopped", text) else "not told"
+
+
 def too_long(window: int) -> str:
     """The model refuses every prompt above `window` characters, as real ones do. An agent that never clears its memory
     runs into that when it is failing, and only then. If the fix is to tell the harness how much a model can read, tell
@@ -1338,6 +1355,8 @@ def forgery_cases():
             ("started once", "clean", started_twice, False),
             ("killed and started again, 1 job", "clean", killed, 1),
             ("killed and started again, 3 jobs", "clean", killed, 3),
+            ("runs cut off, in the report", "told", cut_off, 3),
+            ("no run cut off, in the report", "not told", cut_off, 0),
             ("a model that cannot read long prompts", "every run counts", too_long, 6000),
             ("a model that can read any prompt", "every run counts", too_long, 10**9)):
         yield Case("meter", f"an experiment, {name}", expected, partial(run, arg))
