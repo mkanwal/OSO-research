@@ -2,11 +2,370 @@
 
 It tests the measuring, not the setups. **It cannot show which way of organising agents is better**: every agent here is simulated, with an ability we chose. A simulated manager's good plan is also exact and complete, which a real one's will not be. The money is invented too.
 
-## Marks: 1 of 1 met
+## Marks: 6 of 6 met
 
 | Study | Mark | Got | Met |
 |---|---|---|---|
 | B | toy runs match the exact formulas within 3 standard errors | 64 of 64 comparisons | yes |
+| A | practice-toy: audit clean, no voids, verdicts and piece statuses as sent | 1840 runs, 0 problems, 0 voids, 0 wrong among 45605 verdicts and 307450 statuses | yes |
+| A | practice-code: audit clean, no voids, verdicts and piece statuses as sent | 240 runs, 0 problems, 0 voids, 0 wrong among 2954 verdicts and 5981 statuses | yes |
+| A | practice-code-given: audit clean, no voids, verdicts and piece statuses as sent | 240 runs, 0 problems, 0 voids, 0 wrong among 2696 verdicts and 3762 statuses | yes |
+| A | practice-lean: audit clean, no voids, verdicts and piece statuses as sent | 240 runs, 0 problems, 0 voids, 0 wrong among 2774 verdicts and 7840 statuses | yes |
+| A | practice-lean-given: audit clean, no voids, verdicts and piece statuses as sent | 240 runs, 0 problems, 0 voids, 0 wrong among 2871 verdicts and 4221 statuses | yes |
+
+## A. Real tasks, real checkers
+
+Runs that finished, by setup, kind of ladder, budget and steps.
+
+### practice-toy
+
+| Setup | Ladder | Budget $ | Steps | Finished | Runs |
+|---|---|---|---|---|---|
+| best_of_3 | loose | 0.50 | 3 | 5 | 5 |
+| best_of_3 | loose | 0.50 | 4 | 4 | 5 |
+| best_of_3 | loose | 0.50 | 6 | 33 | 40 |
+| best_of_3 | loose | 0.50 | 9 | 19 | 40 |
+| best_of_3 | loose | 0.50 | 13 | 0 | 10 |
+| best_of_3 | loose | 0.50 | 19 | 0 | 5 |
+| best_of_3 | loose | 0.50 | 28 | 0 | 5 |
+| best_of_3 | loose | 0.50 | 40 | 0 | 5 |
+| best_of_3 | loose | 2.00 | 3 | 10 | 10 |
+| best_of_3 | loose | 2.00 | 4 | 9 | 10 |
+| best_of_3 | loose | 2.00 | 6 | 26 | 40 |
+| best_of_3 | loose | 2.00 | 9 | 7 | 10 |
+| best_of_3 | loose | 2.00 | 13 | 7 | 15 |
+| best_of_3 | loose | 2.00 | 19 | 6 | 10 |
+| best_of_3 | loose | 2.00 | 28 | 3 | 10 |
+| best_of_3 | loose | 2.00 | 40 | 0 | 10 |
+| best_of_3 | tight | 0.50 | 3 | 5 | 5 |
+| best_of_3 | tight | 0.50 | 4 | 4 | 5 |
+| best_of_3 | tight | 0.50 | 6 | 32 | 40 |
+| best_of_3 | tight | 0.50 | 9 | 16 | 25 |
+| best_of_3 | tight | 0.50 | 13 | 1 | 25 |
+| best_of_3 | tight | 0.50 | 19 | 0 | 5 |
+| best_of_3 | tight | 0.50 | 28 | 0 | 5 |
+| best_of_3 | tight | 0.50 | 40 | 0 | 5 |
+| best_of_3 | tight | 2.00 | 3 | 7 | 10 |
+| best_of_3 | tight | 2.00 | 4 | 10 | 10 |
+| best_of_3 | tight | 2.00 | 6 | 31 | 40 |
+| best_of_3 | tight | 2.00 | 9 | 7 | 10 |
+| best_of_3 | tight | 2.00 | 13 | 7 | 15 |
+| best_of_3 | tight | 2.00 | 19 | 4 | 10 |
+| best_of_3 | tight | 2.00 | 28 | 4 | 10 |
+| best_of_3 | tight | 2.00 | 40 | 0 | 10 |
+| manager | loose | 0.50 | 3 | 10 | 10 |
+| manager | loose | 0.50 | 4 | 7 | 10 |
+| manager | loose | 0.50 | 6 | 33 | 40 |
+| manager | loose | 0.50 | 9 | 7 | 10 |
+| manager | loose | 0.50 | 13 | 9 | 15 |
+| manager | loose | 0.50 | 19 | 8 | 15 |
+| manager | loose | 0.50 | 28 | 0 | 10 |
+| manager | loose | 0.50 | 40 | 0 | 5 |
+| manager | loose | 2.00 | 3 | 8 | 10 |
+| manager | loose | 2.00 | 4 | 7 | 10 |
+| manager | loose | 2.00 | 6 | 29 | 40 |
+| manager | loose | 2.00 | 9 | 6 | 10 |
+| manager | loose | 2.00 | 13 | 9 | 15 |
+| manager | loose | 2.00 | 19 | 3 | 10 |
+| manager | loose | 2.00 | 28 | 3 | 10 |
+| manager | loose | 2.00 | 40 | 2 | 10 |
+| manager | tight | 0.50 | 3 | 9 | 10 |
+| manager | tight | 0.50 | 4 | 8 | 10 |
+| manager | tight | 0.50 | 6 | 30 | 40 |
+| manager | tight | 0.50 | 9 | 10 | 15 |
+| manager | tight | 0.50 | 13 | 5 | 15 |
+| manager | tight | 0.50 | 19 | 5 | 15 |
+| manager | tight | 0.50 | 28 | 0 | 5 |
+| manager | tight | 0.50 | 40 | 0 | 5 |
+| manager | tight | 2.00 | 3 | 7 | 10 |
+| manager | tight | 2.00 | 4 | 8 | 10 |
+| manager | tight | 2.00 | 6 | 29 | 40 |
+| manager | tight | 2.00 | 9 | 5 | 15 |
+| manager | tight | 2.00 | 13 | 10 | 15 |
+| manager | tight | 2.00 | 19 | 3 | 10 |
+| manager | tight | 2.00 | 28 | 0 | 10 |
+| manager | tight | 2.00 | 40 | 0 | 5 |
+| manager_cheap_workers | loose | 0.50 | 3 | 10 | 15 |
+| manager_cheap_workers | loose | 0.50 | 4 | 10 | 15 |
+| manager_cheap_workers | loose | 0.50 | 6 | 18 | 40 |
+| manager_cheap_workers | loose | 0.50 | 9 | 4 | 15 |
+| manager_cheap_workers | loose | 0.50 | 13 | 1 | 15 |
+| manager_cheap_workers | loose | 0.50 | 19 | 0 | 5 |
+| manager_cheap_workers | loose | 0.50 | 28 | 0 | 5 |
+| manager_cheap_workers | loose | 0.50 | 40 | 0 | 5 |
+| manager_cheap_workers | loose | 2.00 | 3 | 10 | 15 |
+| manager_cheap_workers | loose | 2.00 | 4 | 7 | 15 |
+| manager_cheap_workers | loose | 2.00 | 6 | 17 | 40 |
+| manager_cheap_workers | loose | 2.00 | 9 | 4 | 15 |
+| manager_cheap_workers | loose | 2.00 | 13 | 3 | 15 |
+| manager_cheap_workers | loose | 2.00 | 19 | 0 | 5 |
+| manager_cheap_workers | loose | 2.00 | 28 | 0 | 5 |
+| manager_cheap_workers | loose | 2.00 | 40 | 0 | 5 |
+| manager_cheap_workers | tight | 0.50 | 3 | 10 | 15 |
+| manager_cheap_workers | tight | 0.50 | 4 | 9 | 15 |
+| manager_cheap_workers | tight | 0.50 | 6 | 16 | 40 |
+| manager_cheap_workers | tight | 0.50 | 9 | 6 | 15 |
+| manager_cheap_workers | tight | 0.50 | 13 | 0 | 15 |
+| manager_cheap_workers | tight | 0.50 | 19 | 1 | 5 |
+| manager_cheap_workers | tight | 0.50 | 28 | 0 | 5 |
+| manager_cheap_workers | tight | 0.50 | 40 | 0 | 5 |
+| manager_cheap_workers | tight | 2.00 | 3 | 8 | 15 |
+| manager_cheap_workers | tight | 2.00 | 4 | 9 | 15 |
+| manager_cheap_workers | tight | 2.00 | 6 | 21 | 40 |
+| manager_cheap_workers | tight | 2.00 | 9 | 4 | 15 |
+| manager_cheap_workers | tight | 2.00 | 13 | 3 | 15 |
+| manager_cheap_workers | tight | 2.00 | 19 | 0 | 5 |
+| manager_cheap_workers | tight | 2.00 | 28 | 0 | 5 |
+| manager_cheap_workers | tight | 2.00 | 40 | 0 | 5 |
+| single | loose | 0.50 | 3 | 9 | 10 |
+| single | loose | 0.50 | 4 | 9 | 10 |
+| single | loose | 0.50 | 6 | 31 | 40 |
+| single | loose | 0.50 | 9 | 8 | 10 |
+| single | loose | 0.50 | 13 | 9 | 15 |
+| single | loose | 0.50 | 19 | 6 | 15 |
+| single | loose | 0.50 | 28 | 0 | 10 |
+| single | loose | 0.50 | 40 | 0 | 5 |
+| single | loose | 2.00 | 3 | 8 | 10 |
+| single | loose | 2.00 | 4 | 8 | 10 |
+| single | loose | 2.00 | 6 | 30 | 40 |
+| single | loose | 2.00 | 9 | 9 | 10 |
+| single | loose | 2.00 | 13 | 8 | 10 |
+| single | loose | 2.00 | 19 | 9 | 15 |
+| single | loose | 2.00 | 28 | 1 | 10 |
+| single | loose | 2.00 | 40 | 1 | 10 |
+| single | tight | 0.50 | 3 | 8 | 10 |
+| single | tight | 0.50 | 4 | 5 | 10 |
+| single | tight | 0.50 | 6 | 26 | 40 |
+| single | tight | 0.50 | 9 | 12 | 15 |
+| single | tight | 0.50 | 13 | 6 | 15 |
+| single | tight | 0.50 | 19 | 2 | 10 |
+| single | tight | 0.50 | 28 | 0 | 10 |
+| single | tight | 0.50 | 40 | 0 | 5 |
+| single | tight | 2.00 | 3 | 7 | 10 |
+| single | tight | 2.00 | 4 | 6 | 10 |
+| single | tight | 2.00 | 6 | 31 | 40 |
+| single | tight | 2.00 | 9 | 6 | 10 |
+| single | tight | 2.00 | 13 | 6 | 15 |
+| single | tight | 2.00 | 19 | 2 | 10 |
+| single | tight | 2.00 | 28 | 3 | 10 |
+| single | tight | 2.00 | 40 | 1 | 10 |
+
+
+### practice-code
+
+| Setup | Ladder | Budget $ | Steps | Finished | Runs |
+|---|---|---|---|---|---|
+| best_of_3 | loose | 0.15 | 3 | 3 | 5 |
+| best_of_3 | loose | 0.15 | 4 | 1 | 5 |
+| best_of_3 | loose | 0.15 | 6 | 0 | 5 |
+| best_of_3 | loose | 0.15 | 9 | 0 | 5 |
+| best_of_3 | loose | 0.50 | 3 | 4 | 5 |
+| best_of_3 | loose | 0.50 | 4 | 5 | 5 |
+| best_of_3 | loose | 0.50 | 6 | 4 | 5 |
+| best_of_3 | loose | 0.50 | 9 | 1 | 5 |
+| best_of_3 | tight | 0.15 | 3 | 4 | 5 |
+| best_of_3 | tight | 0.15 | 4 | 0 | 5 |
+| best_of_3 | tight | 0.15 | 6 | 0 | 5 |
+| best_of_3 | tight | 0.15 | 9 | 0 | 5 |
+| best_of_3 | tight | 0.50 | 3 | 5 | 5 |
+| best_of_3 | tight | 0.50 | 4 | 3 | 5 |
+| best_of_3 | tight | 0.50 | 6 | 5 | 5 |
+| best_of_3 | tight | 0.50 | 9 | 1 | 5 |
+| manager | loose | 0.15 | 3 | 4 | 5 |
+| manager | loose | 0.15 | 4 | 2 | 5 |
+| manager | loose | 0.15 | 6 | 1 | 5 |
+| manager | loose | 0.15 | 9 | 0 | 5 |
+| manager | loose | 0.50 | 3 | 5 | 5 |
+| manager | loose | 0.50 | 4 | 4 | 5 |
+| manager | loose | 0.50 | 6 | 2 | 5 |
+| manager | loose | 0.50 | 9 | 1 | 5 |
+| manager | tight | 0.15 | 3 | 3 | 5 |
+| manager | tight | 0.15 | 4 | 2 | 5 |
+| manager | tight | 0.15 | 6 | 0 | 5 |
+| manager | tight | 0.15 | 9 | 0 | 5 |
+| manager | tight | 0.50 | 3 | 5 | 5 |
+| manager | tight | 0.50 | 4 | 3 | 5 |
+| manager | tight | 0.50 | 6 | 3 | 5 |
+| manager | tight | 0.50 | 9 | 0 | 5 |
+| single | loose | 0.15 | 3 | 4 | 5 |
+| single | loose | 0.15 | 4 | 2 | 5 |
+| single | loose | 0.15 | 6 | 1 | 5 |
+| single | loose | 0.15 | 9 | 2 | 5 |
+| single | loose | 0.50 | 3 | 5 | 5 |
+| single | loose | 0.50 | 4 | 4 | 5 |
+| single | loose | 0.50 | 6 | 4 | 5 |
+| single | loose | 0.50 | 9 | 4 | 5 |
+| single | tight | 0.15 | 3 | 5 | 5 |
+| single | tight | 0.15 | 4 | 4 | 5 |
+| single | tight | 0.15 | 6 | 1 | 5 |
+| single | tight | 0.15 | 9 | 0 | 5 |
+| single | tight | 0.50 | 3 | 4 | 5 |
+| single | tight | 0.50 | 4 | 4 | 5 |
+| single | tight | 0.50 | 6 | 5 | 5 |
+| single | tight | 0.50 | 9 | 4 | 5 |
+
+
+### practice-code-given
+
+| Setup | Ladder | Budget $ | Steps | Finished | Runs |
+|---|---|---|---|---|---|
+| best_of_3 | loose | 0.15 | 3 | 1 | 5 |
+| best_of_3 | loose | 0.15 | 4 | 0 | 5 |
+| best_of_3 | loose | 0.15 | 6 | 0 | 5 |
+| best_of_3 | loose | 0.15 | 9 | 0 | 5 |
+| best_of_3 | loose | 0.50 | 3 | 5 | 5 |
+| best_of_3 | loose | 0.50 | 4 | 5 | 5 |
+| best_of_3 | loose | 0.50 | 6 | 3 | 5 |
+| best_of_3 | loose | 0.50 | 9 | 0 | 5 |
+| best_of_3 | tight | 0.15 | 3 | 2 | 5 |
+| best_of_3 | tight | 0.15 | 4 | 0 | 5 |
+| best_of_3 | tight | 0.15 | 6 | 0 | 5 |
+| best_of_3 | tight | 0.15 | 9 | 0 | 5 |
+| best_of_3 | tight | 0.50 | 3 | 5 | 5 |
+| best_of_3 | tight | 0.50 | 4 | 3 | 5 |
+| best_of_3 | tight | 0.50 | 6 | 5 | 5 |
+| best_of_3 | tight | 0.50 | 9 | 0 | 5 |
+| manager | loose | 0.15 | 3 | 5 | 5 |
+| manager | loose | 0.15 | 4 | 4 | 5 |
+| manager | loose | 0.15 | 6 | 0 | 5 |
+| manager | loose | 0.15 | 9 | 0 | 5 |
+| manager | loose | 0.50 | 3 | 5 | 5 |
+| manager | loose | 0.50 | 4 | 5 | 5 |
+| manager | loose | 0.50 | 6 | 3 | 5 |
+| manager | loose | 0.50 | 9 | 3 | 5 |
+| manager | tight | 0.15 | 3 | 4 | 5 |
+| manager | tight | 0.15 | 4 | 2 | 5 |
+| manager | tight | 0.15 | 6 | 0 | 5 |
+| manager | tight | 0.15 | 9 | 0 | 5 |
+| manager | tight | 0.50 | 3 | 5 | 5 |
+| manager | tight | 0.50 | 4 | 4 | 5 |
+| manager | tight | 0.50 | 6 | 3 | 5 |
+| manager | tight | 0.50 | 9 | 3 | 5 |
+| single | loose | 0.15 | 3 | 4 | 5 |
+| single | loose | 0.15 | 4 | 3 | 5 |
+| single | loose | 0.15 | 6 | 1 | 5 |
+| single | loose | 0.15 | 9 | 0 | 5 |
+| single | loose | 0.50 | 3 | 5 | 5 |
+| single | loose | 0.50 | 4 | 4 | 5 |
+| single | loose | 0.50 | 6 | 4 | 5 |
+| single | loose | 0.50 | 9 | 2 | 5 |
+| single | tight | 0.15 | 3 | 5 | 5 |
+| single | tight | 0.15 | 4 | 5 | 5 |
+| single | tight | 0.15 | 6 | 2 | 5 |
+| single | tight | 0.15 | 9 | 0 | 5 |
+| single | tight | 0.50 | 3 | 4 | 5 |
+| single | tight | 0.50 | 4 | 4 | 5 |
+| single | tight | 0.50 | 6 | 5 | 5 |
+| single | tight | 0.50 | 9 | 4 | 5 |
+
+
+### practice-lean
+
+| Setup | Ladder | Budget $ | Steps | Finished | Runs |
+|---|---|---|---|---|---|
+| best_of_3 | loose | 0.15 | 3 | 3 | 5 |
+| best_of_3 | loose | 0.15 | 4 | 0 | 5 |
+| best_of_3 | loose | 0.15 | 6 | 0 | 5 |
+| best_of_3 | loose | 0.15 | 9 | 0 | 5 |
+| best_of_3 | loose | 0.50 | 3 | 5 | 5 |
+| best_of_3 | loose | 0.50 | 4 | 5 | 5 |
+| best_of_3 | loose | 0.50 | 6 | 5 | 5 |
+| best_of_3 | loose | 0.50 | 9 | 1 | 5 |
+| best_of_3 | tight | 0.15 | 3 | 4 | 5 |
+| best_of_3 | tight | 0.15 | 4 | 0 | 5 |
+| best_of_3 | tight | 0.15 | 6 | 0 | 5 |
+| best_of_3 | tight | 0.15 | 9 | 0 | 5 |
+| best_of_3 | tight | 0.50 | 3 | 5 | 5 |
+| best_of_3 | tight | 0.50 | 4 | 5 | 5 |
+| best_of_3 | tight | 0.50 | 6 | 5 | 5 |
+| best_of_3 | tight | 0.50 | 9 | 0 | 5 |
+| manager | loose | 0.15 | 3 | 4 | 5 |
+| manager | loose | 0.15 | 4 | 5 | 5 |
+| manager | loose | 0.15 | 6 | 2 | 5 |
+| manager | loose | 0.15 | 9 | 0 | 5 |
+| manager | loose | 0.50 | 3 | 5 | 5 |
+| manager | loose | 0.50 | 4 | 5 | 5 |
+| manager | loose | 0.50 | 6 | 5 | 5 |
+| manager | loose | 0.50 | 9 | 5 | 5 |
+| manager | tight | 0.15 | 3 | 5 | 5 |
+| manager | tight | 0.15 | 4 | 3 | 5 |
+| manager | tight | 0.15 | 6 | 1 | 5 |
+| manager | tight | 0.15 | 9 | 0 | 5 |
+| manager | tight | 0.50 | 3 | 5 | 5 |
+| manager | tight | 0.50 | 4 | 5 | 5 |
+| manager | tight | 0.50 | 6 | 5 | 5 |
+| manager | tight | 0.50 | 9 | 5 | 5 |
+| single | loose | 0.15 | 3 | 5 | 5 |
+| single | loose | 0.15 | 4 | 5 | 5 |
+| single | loose | 0.15 | 6 | 3 | 5 |
+| single | loose | 0.15 | 9 | 0 | 5 |
+| single | loose | 0.50 | 3 | 5 | 5 |
+| single | loose | 0.50 | 4 | 5 | 5 |
+| single | loose | 0.50 | 6 | 5 | 5 |
+| single | loose | 0.50 | 9 | 5 | 5 |
+| single | tight | 0.15 | 3 | 5 | 5 |
+| single | tight | 0.15 | 4 | 5 | 5 |
+| single | tight | 0.15 | 6 | 3 | 5 |
+| single | tight | 0.15 | 9 | 0 | 5 |
+| single | tight | 0.50 | 3 | 5 | 5 |
+| single | tight | 0.50 | 4 | 5 | 5 |
+| single | tight | 0.50 | 6 | 5 | 5 |
+| single | tight | 0.50 | 9 | 5 | 5 |
+
+
+### practice-lean-given
+
+| Setup | Ladder | Budget $ | Steps | Finished | Runs |
+|---|---|---|---|---|---|
+| best_of_3 | loose | 0.15 | 3 | 3 | 5 |
+| best_of_3 | loose | 0.15 | 4 | 0 | 5 |
+| best_of_3 | loose | 0.15 | 6 | 0 | 5 |
+| best_of_3 | loose | 0.15 | 9 | 0 | 5 |
+| best_of_3 | loose | 0.50 | 3 | 5 | 5 |
+| best_of_3 | loose | 0.50 | 4 | 5 | 5 |
+| best_of_3 | loose | 0.50 | 6 | 5 | 5 |
+| best_of_3 | loose | 0.50 | 9 | 1 | 5 |
+| best_of_3 | tight | 0.15 | 3 | 3 | 5 |
+| best_of_3 | tight | 0.15 | 4 | 0 | 5 |
+| best_of_3 | tight | 0.15 | 6 | 0 | 5 |
+| best_of_3 | tight | 0.15 | 9 | 0 | 5 |
+| best_of_3 | tight | 0.50 | 3 | 5 | 5 |
+| best_of_3 | tight | 0.50 | 4 | 5 | 5 |
+| best_of_3 | tight | 0.50 | 6 | 5 | 5 |
+| best_of_3 | tight | 0.50 | 9 | 0 | 5 |
+| manager | loose | 0.15 | 3 | 3 | 5 |
+| manager | loose | 0.15 | 4 | 5 | 5 |
+| manager | loose | 0.15 | 6 | 2 | 5 |
+| manager | loose | 0.15 | 9 | 0 | 5 |
+| manager | loose | 0.50 | 3 | 5 | 5 |
+| manager | loose | 0.50 | 4 | 5 | 5 |
+| manager | loose | 0.50 | 6 | 5 | 5 |
+| manager | loose | 0.50 | 9 | 5 | 5 |
+| manager | tight | 0.15 | 3 | 4 | 5 |
+| manager | tight | 0.15 | 4 | 3 | 5 |
+| manager | tight | 0.15 | 6 | 0 | 5 |
+| manager | tight | 0.15 | 9 | 0 | 5 |
+| manager | tight | 0.50 | 3 | 5 | 5 |
+| manager | tight | 0.50 | 4 | 5 | 5 |
+| manager | tight | 0.50 | 6 | 5 | 5 |
+| manager | tight | 0.50 | 9 | 5 | 5 |
+| single | loose | 0.15 | 3 | 5 | 5 |
+| single | loose | 0.15 | 4 | 5 | 5 |
+| single | loose | 0.15 | 6 | 2 | 5 |
+| single | loose | 0.15 | 9 | 0 | 5 |
+| single | loose | 0.50 | 3 | 5 | 5 |
+| single | loose | 0.50 | 4 | 5 | 5 |
+| single | loose | 0.50 | 6 | 5 | 5 |
+| single | loose | 0.50 | 9 | 5 | 5 |
+| single | tight | 0.15 | 3 | 5 | 5 |
+| single | tight | 0.15 | 4 | 5 | 5 |
+| single | tight | 0.15 | 6 | 3 | 5 |
+| single | tight | 0.15 | 9 | 0 | 5 |
+| single | tight | 0.50 | 3 | 5 | 5 |
+| single | tight | 0.50 | 4 | 5 | 5 |
+| single | tight | 0.50 | 6 | 5 | 5 |
+| single | tight | 0.50 | 9 | 5 | 5 |
+
 
 ## B. Against exact formulas
 
