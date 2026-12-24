@@ -6,7 +6,7 @@ from collections import Counter
 from pathlib import Path
 
 from orchbench.box import BoxError, Limits, run_box
-from orchbench.code.runner import Program
+from orchbench.code.runner import Program, as_table
 from orchbench.code.steps import KEEP, MOD, Part, STEPS, draw_part, slow, source, sum_english, variants
 from orchbench.graph import build_graph
 from orchbench.prompts import NAME
@@ -180,7 +180,7 @@ def unused(names: list[str], name: str, deps: dict) -> list[str]:
 
 def outputs(pieces: dict, inputs: list, given: dict = {}) -> dict[str, list]:
     """What our own modules return, None for an error. Runs them in this process: never call it with an agent's text."""
-    program = Program(pieces, {n: list(zip(inputs, table)) for n, table in given.items() if n not in pieces})
+    program = Program(pieces, {n: as_table(zip(inputs, outs)) for n, outs in given.items()})
     try:
         for name in pieces:
             program.load(name)
@@ -192,7 +192,7 @@ def outputs(pieces: dict, inputs: list, given: dict = {}) -> dict[str, list]:
 def survivors(reference: dict, broken: dict, inputs: list) -> dict[str, dict[str, str]]:
     """The broken versions that some hidden input should catch but none does, at the module itself or at the target."""
     right = outputs(reference, inputs)
-    tables = {n: list(zip(inputs, right[n])) for n in reference}
+    tables = {n: as_table(zip(inputs, right[n])) for n in reference}
     found: dict[str, dict[str, str]] = {}
     for name, versions in broken.items():
         after = {name}                                 # the module and everything that builds on it

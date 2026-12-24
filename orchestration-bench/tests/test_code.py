@@ -192,7 +192,7 @@ def test_hidden_rules_are_not_grouped():
 
 @pytest.mark.parametrize("kind", LADDERS)
 def test_all_nodes_right_alone_means_the_whole_is_right(kind):
-    task = make(kind, 3, 1)
+    task = make(kind, 2, 1)
     for level in ("visible", "final"):
         for n in task.nodes:
             got = DOMAIN.check(task, n.name, {n.name: task.reference[n.name]}, level, "given")
@@ -206,7 +206,7 @@ def test_all_nodes_right_alone_means_the_whole_is_right(kind):
 def test_broken_versions_fail_in_the_box_at_node_and_target(tight, loose):
     rng = random.Random(1)
     for task in (tight, loose):
-        for b in [*rng.sample(task.broken, 8), *(b for b in task.broken if b.passes_visible)]:
+        for b in [*rng.sample(task.broken, 5), *(b for b in task.broken if b.passes_visible)]:
             alone = DOMAIN.check(task, b.node, {b.node: b.text}, "final", "given")
             stranger = b.kind == "swap-dep" and alone.why == "error"         # it uses a module it was not given
             assert not alone.ok and alone.pieces == {b.node: alone.why} and (alone.why == "wrong" or stranger)

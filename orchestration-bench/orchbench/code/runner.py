@@ -33,6 +33,10 @@ def explain(e):
         return "an error that cannot be shown"
 
 
+def as_table(rows):
+    return {tuple(xs): tuple(out) for xs, out in rows}
+
+
 class Program:
     """The pieces, loaded as modules. Every NAME function remembers its results; without that, shared
     dependencies would make the number of calls grow exponentially."""
@@ -43,7 +47,7 @@ class Program:
         self.errors, self.loading = {}, []         # name -> "" or why it does not load
         self.used, self.culprit = set(), ""
         for name, table in given.items():
-            self.add(name, self.stand_in(name, {tuple(xs): tuple(out) for xs, out in table}))
+            self.add(name, self.stand_in(name, table))
 
     def add(self, name, function):
         module = sys.modules.setdefault(name, types.ModuleType(name))
@@ -129,7 +133,8 @@ def main():
         flush()
 
     emit("ready")
-    program = Program(job["pieces"], job["given"], emit)
+    given = {name: as_table(rows) for name, rows in job["given"].items()}
+    program = Program(job["pieces"], given, emit)
     for name in job["order"]:                      # the goal first, so that no other piece can spoil its result
         program.load(name)
         if name in job["call"] and not program.errors[name]:
