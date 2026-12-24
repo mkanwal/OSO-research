@@ -97,7 +97,8 @@ def load_experiment(path: str | Path) -> Experiment:
          "bad settings")
     dollars(s.check_usd_per_second)
     ladders = [load_ladder(p) for p in exp.ladders]
-    need(len({(ladder.domain, ladder.kind) for ladder in ladders}) == len(ladders), "two ladders with one domain and kind")
+    need(len({(ladder.domain, ladder.kind) for ladder in ladders}) == len(ladders),
+         "two ladders with one domain and kind")
     rungs = {k.nodes for ladder in ladders for k in ladder.rungs}
     need(set(exp.cost_steps) <= rungs, "cost_steps names a rung that no ladder has")
     priced = PriceSheet(exp.prices).models
@@ -110,7 +111,8 @@ def load_experiment(path: str | Path) -> Experiment:
 
 def models(args: dict) -> list[str]:
     """Every model a setup uses, those of an inner setup included."""
-    return [m for k, v in args.items() for m in (models(v) if isinstance(v, dict) else [v] if k.endswith("model") else [])]
+    return [m for k, v in args.items()
+            for m in (models(v) if isinstance(v, dict) else [v] if k.endswith("model") else [])]
 
 
 def differences(exp: Experiment) -> list[str]:
