@@ -7,7 +7,7 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 
 ## Now
 
-- Overnight build: shared base, then harness, both generators, scoring and simulated agents in parallel (branches `build/*`, worktrees in `/home/user/wt/`), each reviewed and then merged. Next: attacks, then the practice run.
+- Overnight build: base, harness, both generators, scoring and simulated agents are merged (561 tests). Now: attacks on our own checkers. Next: the full practice run, then the report page.
 - All eight literature review questions settled.
 
 ## Waiting on the client
@@ -25,9 +25,9 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 | Literature review: difficulty ladders, multi-agent work-splitting, product-build benchmarks | Problem Expert | Done | | Page sent to the client for discussion | EXP-010 |
 | Goals updated from goals-1 | Problem Expert | Done | | `specs/goals.md` matches the answers | EXP-006 |
 | Technical design of the benchmark | Implementation Lead | Done | | Interfaces written in `specs/tech-plan.md`, reviewed | EXP-012 |
-| Test harness: meter, cut-off, logs, three setups | Implementation Lead | In progress | Technical design | Tests pass; smoke test runs all three setups | EXP-013 |
-| Coding task generator | Implementation Lead | In progress | Test harness | References pass, broken versions fail, at several sizes | EXP-014 |
-| Math task generator (Lean) | Implementation Lead | In progress | Test harness | References proved by Lean with allowed axioms, broken versions fail | EXP-015 |
-| Cheat-proofing the checkers and the meter | Auditor | Ready | Harness and both generators | Every attack tried is blocked or listed as open | EXP-016 |
+| Test harness: meter, cut-off, logs, three setups | Implementation Lead | Done | Technical design | Tests pass; smoke test runs all three setups | EXP-013 |
+| Coding task generator | Implementation Lead | Done | Test harness | References pass, broken versions fail, at several sizes | EXP-014 |
+| Math task generator (Lean) | Implementation Lead | Done | Test harness | References proved by Lean with allowed axioms, broken versions fail | EXP-015 |
+| Cheat-proofing the checkers and the meter | Auditor | In progress | Harness and both generators | Every attack tried is blocked or listed as open | EXP-016 |
 | Full practice run with simulated agents | Implementation Lead | Ready | Harness and both generators | Scoring recovers the ability set in advance; repeats needed reported | EXP-017 |
 | Morning report page | PM | Ready | All of the above | Page sent to the client | EXP-018 |
