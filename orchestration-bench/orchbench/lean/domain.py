@@ -35,8 +35,9 @@ SCRIPTS = {                             # proofs nobody has to think about; none
 
 HOW = """\
 Reply with pieces of Lean 4 (core library only: no Mathlib, no `import`). A piece called NAME must prove a
-`theorem NAME`; it may hold other definitions and lemmas too. A piece may use the theorem of any other piece by
-its name. The definitions are in the namespace `T`: write `T.` before their names.
+`theorem NAME`; it may hold other definitions and lemmas too. NAME starts with a small letter and has only letters,
+digits and `_`. A piece may use the theorem of any other piece by its name, but not in a circle.
+The definitions are in the namespace `T`: write `T.` before their names.
 `sorry`, new axioms and `native_decide` are refused."""
 
 
@@ -97,13 +98,14 @@ def compile_pieces(boxes: Boxes, head: list[str], files: Files, goal: str, state
             status[p] = "forbidden: import"
 
     def compile_text(lines: list[str]) -> BoxResult:
-        return boxes.run({"Solution.lean": "".join(line + "\n" for line in lines).encode(errors="replace")}, LEAN, links)
+        return boxes.run({"Solution.lean": "\n".join([*lines, ""]).encode(errors="replace")}, LEAN, links)
 
     for _ in range(ROUNDS):
         rows: list[tuple[str, str | None, str]] = [(line, None, "") for line in head]    # line, its piece, its part
         for p in order({p: t for p, t in files.items() if p not in status or p in stated}):
             text = f"axiom {p} : {stated[p]}" if p in stated else files[p]
-            rows += [(f"namespace P_{p}", p, ""), *((line, p, "text") for line in text.split("\n")), (f"end P_{p}", p, "")]
+            rows += [(f"namespace P_{p}", p, ""), *((line, p, "text") for line in text.split("\n"))]
+            rows += [(f"end P_{p}", p, "")]
             rows += [] if p in stated else [(f"set_option pp.all true in #check @P_{p}.{p}", p, "statement")]
             rows += [(f"export P_{p} ({p})", p, "")]
         if goal in files and goal not in status:
@@ -259,7 +261,7 @@ class LeanDomain:
             boxes, head, files, goal, statement, links if given else {"Task.olean": links["Task.olean"]})
 
         def result(ok, why, reply={}, note=""):
-            """`why` and `note` count only if every piece compiled."""
+            """`why` counts only if every piece compiled, and so does `note`."""
             if status:
                 ok, why = False, min((s.split(":")[0] for s in status.values()), key=KINDS.index)
             pieces = {p: status.get(p) or self._status(reply, p) for p in files}
@@ -268,8 +270,8 @@ class LeanDomain:
             matched = {p: m for p, m in reply.get("matched", {}).items() if pieces[p] == "ok"}
             if pieces.get(goal) == "ok":        # Lean accepted it as proof of the goal, however it was worded
                 matched[goal] = statement.removeprefix("S_").replace("Target", "target")
-            text = "\n\n".join([f"{p}:\n" + "\n".join(said[p]) for p in files if p in said] + [note] * bool(note and not status))
-            return Check(ok, why, text, pieces, tuple(reply.get("used", ())), matched, boxes.seconds)
+            parts = [f"{p}:\n" + "\n".join(said[p]) for p in files if p in said] or [note] * (not status)
+            return Check(ok, why, "\n\n".join(parts), pieces, tuple(reply.get("used", ())), matched, boxes.seconds)
 
         if olean is None:
             return result(False, "error")
@@ -294,7 +296,7 @@ class LeanDomain:
         """What our checker said of one piece. Resting on another piece's axiom is no fault of its own."""
         said = reply.get("pieces", {}).get(piece, reply.get("why", "error"))
         blames = re.match(r"axiom P_(\w+)\.", said)
-        if said == "ok" or blames and (blames[1] != piece):
+        if said == "ok" or blames and blames[1] != piece and blames[1] in reply["pieces"]:
             return "ok"
         return said if said == kind_of(said) else f"{kind_of(said)}: {said}"
 
@@ -379,15 +381,15 @@ class LeanDomain:
     # ---- building our own files --------------------------------------------------------------
 
     @staticmethod
-    def _folder(text: str, fill) -> Path:
-        """build/lean/<hash of the text>, filled once by `fill` in a place of its own and then moved there."""
+    def _folder(text: str, make_files) -> Path:
+        """build/lean/<hash of the text>, filled once by `make_files` in a place of its own and then moved there."""
         folder = BUILD / hashlib.sha256(text.encode()).hexdigest()
         if not folder.exists():
             BUILD.mkdir(parents=True, exist_ok=True)
             with tempfile.TemporaryDirectory(dir=BUILD) as tmp:
                 made = Path(tmp) / "made"
                 made.mkdir()
-                fill(made)
+                make_files(made)
                 try:
                     made.rename(folder)
                 except OSError:                 # somebody else was faster
