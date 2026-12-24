@@ -54,7 +54,7 @@ Merged from the three literature notes' open questions; to be settled with the c
 
 1. **Budget unit. Settled 2026-12-24 (chat):** hard cap in list-price dollars from a price sheet fixed as of a set date, with raw tokens logged alongside.
 2. **Budget per rung. Settled 2026-12-24 (chat):** the same budget on every rung, run at two or three budget levels (amounts to be set); not scaled to each rung's reference cost.
-3. **Credit.** Do verified intermediate results count, or only the final target, including for runs stopped at the cap? *(to discuss, literature review 2026-12-14)*
+3. **Credit. Settled 2026-12-24 (chat):** only fully finished tasks count for the ranking. Checked intermediate results are logged beside it, with whether each was used in the final answer, and never affect the ranking.
 4. **Ladder tracks.** Given versus hidden intermediate results as two separate ladders, with coupling (graph width against critical path) as its own knob? *(to discuss, literature review 2026-12-14)*
 5. **The bar.** Does an organisation "help" only if it beats both a full-budget single agent and best-of-k at the same budget (checker-selected for research, self-selected for the product view)? *(to discuss, literature review 2026-12-14)*
 6. **Realism.** A generated ladder anchored on a few real tasks (for example Commit0-lite, FATE-H or AutoformBench): how many anchors, and do product-style tasks (a web app, later change requests) come now or later? *(to discuss, literature review 2026-12-14)*

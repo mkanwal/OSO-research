@@ -24,6 +24,7 @@ Newest last. Each entry gives its date and source (a deck id or "chat").
 - 2026-12-14: start the literature review only (no harness plan yet). The colleague's work may be looked at, but we rethink everything from first principles ourselves (chat).
 - 2026-12-24: budget unit: the hard cap is in list-price dollars, from a price sheet fixed as of a set date; raw tokens are logged alongside. Refines the goals-2 "fixed token budget" (chat; literature review question 1).
 - 2026-12-24: budget per rung: the same budget on every rung of the ladder, run at two or three budget levels; not scaled to each rung's difficulty. Dollar amounts not set ($5, $20 and $80 were examples only) (chat; literature review question 2).
+- 2026-12-24: credit: only fully finished tasks count toward a setup's place on the ladder. Every checked intermediate result is logged, with whether it ended up in the final answer; the log explains where a setup stalled and never affects the ranking (chat; literature review question 3).
 
 ## 2. Open with the client
 

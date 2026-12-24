@@ -68,6 +68,7 @@ One line each. The source and full wording are in `specs/decision-log.md`.
 - Mechanisms: simple structures first (single agent, manager with parallel workers); build a flexible coordination layer for OSO-type designs later (goals-2).
 - Budget unit: list-price dollars from a dated price sheet, tokens logged alongside (chat 2026-12-24).
 - Same budget on every rung, run at two or three levels; amounts not set (chat 2026-12-24).
+- Ranking counts finished tasks only; checked partial progress is logged beside it, never ranked (chat 2026-12-24).
 - Measures, under a fixed budget: hardest task achieved on a difficulty ladder, and efficiency at fixed difficulty; tokens, dollars and wall-clock all ranked; judged from a startup customer's view and for research truth (goals-2).
 - Domains: coding and math (proofs that need intermediate lemmas); both verifiable (chat 2026-12-14).
 - Mechanisms may mix models (goals-2). First milestone: the harness alone, on a smoke test (goals-2).
