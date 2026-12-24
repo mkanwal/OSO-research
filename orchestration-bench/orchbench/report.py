@@ -131,6 +131,12 @@ def write(folder: Path, scores: dict) -> Path:
     out += _table(["Setup", "Ladder", "Budget", "Steps", "Cause", "Runs"],
                   [[v["setup"], v["ladder"], f"${v['budget_usd']}", v["steps"], v["cause"], v["count"]]
                    for v in scores["voids"]]) if scores["voids"] else ["None.", ""]
+    if scores["cut_off"]:
+        cut = ", ".join(f"{n} of {setup}" for setup, n in scores["cut_off"].items())
+        out += [f"**Runs cut off before their end and done again: {cut}.** The program was stopped during these. With real "
+                "models the second try can end otherwise, so ask why it was stopped.", ""]
+    out += ["The logs agree with each other and with the experiment. `audit FOLDER --again` was not part of this: it "
+            "does again what can be done again.", ""]
     path = Path(folder) / "report.md"
     path.write_text("\n".join(out))
     return path

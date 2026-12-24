@@ -1,9 +1,16 @@
 """One run, and a whole experiment of them."""
 import asyncio
+import ctypes
+import fcntl
 import hashlib
 import json
+import os
+import signal
+import tempfile
+import time
 import traceback
 from concurrent.futures import ProcessPoolExecutor
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass, fields, replace
 from functools import lru_cache
 from multiprocessing import get_context
@@ -13,7 +20,7 @@ from typing import Callable, Iterator
 from orchbench import store
 from orchbench.box import SLOTS
 from orchbench.clock import run_real, run_virtual
-from orchbench.config import Experiment, Ladder, load_experiment, load_ladder, seed_for
+from orchbench.config import Experiment, Ladder, files_sha, load_experiment, load_ladder, seed_for
 from orchbench.ctx import Ctx, Meter, Stopped, passes
 from orchbench.graph import measures
 from orchbench.money import Account, PriceSheet, dollars
@@ -174,7 +181,7 @@ async def _final(m: Meter, root: Ctx) -> tuple[Check, bool]:
         ctx = todo.pop(0)
         todo += ctx.children
         if ctx is root or "target" in ctx.answer and ctx.answer not in [a for a, _ in checks]:
-            c, _ = await m.look(WHOLE, ctx.answer, "final", ctx.name)
+            c, *_ = await m.look(WHOLE, ctx.answer, "final", ctx.name)
             checks.append((ctx.answer, c))
             for piece, node in c.matched.items():      # a visible check of hidden steps may not know
                 if info := m.passed.get((piece, ctx.answer[piece])):
@@ -227,6 +234,15 @@ def run_id_of(cell: Cell, steps: int, index: int) -> str:
     return f"{cell.setup}__{cell.budget}__{store.task_path(cell.ladder, steps, index).stem}"
 
 
+def repeat(path: Path, setup: str, budget: str, task: Task, run_id: str, log_dir: Path) -> RunResult:
+    """The run of this id as the experiment file asks for it. With simulated agents it always goes the same way."""
+    exp = load_experiment(path)
+    seed = seed_for(exp.seed, run_id)
+    spec = RunSpec(run_id, setup, exp.setups[setup], task.id, budget, exp.settings, seed, files_sha(path))
+    return run_one(spec, task, store.get_domain(task.domain), make_client(exp, task, seed), PriceSheet(exp.prices),
+                   log_dir, exp.client["kind"] in SIMULATED)
+
+
 def logged(log: Path) -> RunResult | None:
     """The result at the end of a log, if the run went that far."""
     try:
@@ -242,7 +258,6 @@ def run_sound(path: Path, cell: Cell, steps: int, index: int) -> list[RunResult]
     """One run of an experiment, done again under a new id while it is void. All attempts are returned. An attempt
     whose log is complete is never repeated. Logs of attempts that were cut off go to the folder `stopped`: they may
     have cost money."""
-    exp = load_experiment(path)
     task = store.load_task(store.task_path(cell.ladder, steps, index))
     first, out = run_id_of(cell, steps, index), []
     ids = [first, *(f"{first}.r{n}" for n in range(2, VOIDS + 1))]
@@ -256,31 +271,42 @@ def run_sound(path: Path, cell: Cell, steps: int, index: int) -> list[RunResult]
             aside.parent.mkdir(exist_ok=True)
             log.replace(aside)
         if not over:
-            seed = seed_for(exp.seed, run_id)
-            spec = RunSpec(run_id, cell.setup, exp.setups[cell.setup], task.id, cell.budget, exp.settings, seed)
-            out.append(run_one(spec, task, store.get_domain(task.domain), make_client(exp, task, seed),
-                               PriceSheet(exp.prices), log.parent, exp.client["kind"] in SIMULATED))
+            out.append(repeat(path, cell.setup, cell.budget, task, run_id, log.parent))
     return out
 
 
-def versions(folder: Path) -> set[str]:
-    """The versions of our code that the runs in this folder were made with."""
+def versions(folder: Path) -> set[tuple[str, str]]:
+    """What the runs in this folder were made with: our code, and the experiment with the files it names."""
     found = set()
     for log in (folder / "logs").glob("*.jsonl"):
         if logged(log):
             with open(log) as f:
-                found.add(json.loads(f.readline()).get("code_sha"))
+                start = json.loads(f.readline())
+                found.add((start.get("code_sha"), start["spec"].get("experiment")))
     return found
 
 
 def check_again(folder: Path) -> list[str]:
-    """Runs every final check in the logs once more, on the stored texts. Returns what came out differently."""
+    """Does once more what can be done again, and returns what came out differently: with simulated agents every run,
+    otherwise every final check, on the stored texts."""
     folder, bad = Path(folder), []
     exp = load_experiment(folder / "experiment.json")
     ladders = {(rungs.domain, rungs.kind): Path(p) for p in exp.ladders for rungs in [load_ladder(p)]}
     for r in map(json.loads, (folder / "results.jsonl").read_text().splitlines()):
         task = store.load_task(store.TASKS / ladders[r["domain"], r["kind"]].stem / f"{r['task_id']}.json")
-        for e in map(json.loads, (folder / "logs" / f"{r['run_id']}.jsonl").read_text().splitlines()):
+        log = read_log(folder / "logs" / f"{r['run_id']}.jsonl")
+        if exp.client["kind"] in SIMULATED and r["status"] != "void":            # what broke then need not break now
+            with tempfile.TemporaryDirectory() as again:
+                repeat(folder / "experiment.json", r["setup"], r["budget_usd"], task, r["run_id"], Path(again, "logs"))
+                new = read_log(Path(again, "logs", f"{r['run_id']}.jsonl"))
+            older = log[0]["code_sha"] != new[0]["code_sha"]
+            log[0]["code_sha"] = new[0]["code_sha"]                              # it may go the same way all the same
+            if log != new:
+                line = next((i for i, (a, b) in enumerate(zip(log, new), 1) if a != b), min(len(log), len(new)) + 1)
+                bad.append(f"{r['run_id']}: done again, it goes another way from line {line} of its log"
+                           + " (our code has changed since)" * older)
+            continue
+        for e in log:
             if e["e"] == "check" and e["level"] == "final" and not e["why"].startswith("fault"):
                 files = {n: (folder / "texts" / sha).read_bytes().decode(errors="surrogatepass")
                          for n, (sha, _) in e["pieces"].items()}
@@ -288,6 +314,10 @@ def check_again(folder: Path) -> list[str]:
                 if [c.ok, c.why, c.matched] != [e["ok"], e["why"], e["matched"]]:
                     bad.append(f"{r['run_id']}: the final check of {e['by']} said {e['why']}, and now says {c.why}")
     return bad
+
+
+def read_log(path: Path) -> list[dict]:
+    return [json.loads(line) for line in path.read_text().splitlines()]
 
 
 def finished(results: Path) -> dict[str, str]:
@@ -307,10 +337,37 @@ def finished(results: Path) -> dict[str, str]:
     return {k: v[-1][1] for k, v in whole.items()}
 
 
+@contextmanager
+def alone(folder: Path):
+    """Holds the folder for this program and its helpers. Those of one that was just killed may need a moment to end."""
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / "lock", "w") as lock:
+        for left in reversed(range(50)):
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if not left:
+                    raise ValueError(f"{folder}: this experiment is running already") from None
+                time.sleep(0.1)
+        yield
+
+
+def end_with(parent: int) -> None:
+    """For a helper: when the program that started it is killed, so is this one."""
+    ctypes.CDLL(None).prctl(1, signal.SIGKILL)         # PR_SET_PDEATHSIG
+    if os.getppid() != parent:
+        os._exit(1)
+
+
 def run_experiment(path: Path, jobs: int = 1, choose=None) -> Path:
     """Runs what is not done yet and returns runs/<name>. `choose`(steps, wins, runs) -> index of the rung to
     add runs to; None = score.next_rung."""
-    path = Path(path)
+    with alone(RUNS / load_experiment(path).name):
+        return _run_experiment(Path(path), jobs, choose)
+
+
+def _run_experiment(path: Path, jobs: int, choose) -> Path:
     exp = load_experiment(path)
     if exp.client["kind"] not in SIMULATED and (jobs > 1 or exp.settings.max_parallel > SLOTS):
         raise ValueError(f"with real models use jobs 1 and max_parallel up to {SLOTS}: our own queue would count as "
@@ -323,20 +380,21 @@ def run_experiment(path: Path, jobs: int = 1, choose=None) -> Path:
         raise ValueError(f"{folder} holds another experiment of this name; rename this one or move that away")
     store.write_bytes(copy, path.read_bytes())
     done = finished(folder / "results.jsonl")
-    mixed = versions(folder) - {code_sha()}
+    mixed = versions(folder) - {(code_sha(), files_sha(copy))}
 
     plans = {Cell(setup, Path(p), budget): wanted(exp, load_ladder(p), choose)
              for budget in exp.budgets_usd for p in exp.ladders for setup in exp.setups}
     batches = {cell: next(plan) for cell, plan in plans.items()}
-    pool = ProcessPoolExecutor(jobs, mp_context=get_context("fork")) if jobs > 1 else None
+    pool = (ProcessPoolExecutor(jobs, get_context("fork"), initializer=end_with, initargs=(os.getpid(),))
+            if jobs > 1 else None)
     each = pool.map if pool else map                   # both give results in order, so `jobs` changes nothing
     try:
         while batches:
             todo = [(cell, s, i) for cell, batch in batches.items() for s, i in batch
                     if run_id_of(cell, s, i) not in done]
             if todo and mixed:
-                raise ValueError(f"{folder} was begun with another version of our code; go on with that one, or move "
-                                 f"the folder away and start again")
+                raise ValueError(f"{folder} was begun with another version of our code, or of the prices, ladders or "
+                                 f"profiles; go on with that one, or move the folder away and start again")
             for ladder in map(Path, exp.ladders):
                 store.make_tasks(ladder, list(dict.fromkeys((s, i) for c, s, i in todo if c.ladder == ladder)), each)
             if todo:

@@ -59,7 +59,7 @@ def test_refused_when_no_money_can_come_back(plug, tmp_path):
         await agent.ask("hi", "solve")
     r, log = plug(body, budget="0.0089", folder=tmp_path)         # input 0.005 and 200 tokens out 0.004 need 0.009
     assert r.stop == "money" and r.status == "failed" and r.unspent_refused == dollars("0.0089")
-    assert of(log, "refused")[0] | {"n": 0, "t": 0} == {"n": 0, "t": 0, "e": "refused", "agent": "root/a",
+    assert of(log, "refused")[0] | {"n": 0, "t": 0} == {"n": 0, "t": 0, "e": "refused", "agent": "root/a", "why": "money",
                                                        "left": dollars("0.0089"), "needed": dollars("0.009")}
 
 
@@ -153,7 +153,7 @@ def test_checks_are_billed_by_time_and_never_above_the_hold(plug, tmp_path):
     async def body(ctx):
         agent = ctx.agent("a", "x", "sim-strong")
         for _ in range(3):
-            await ctx.check(WHOLE, t.reference, agent)
+            await ctx.check(WHOLE, {}, agent)
     for seconds, cost in [(0.25, "0.0075"), (5.0, "0.03")]:                 # the toy limit is 1 s
         r, log = plug(body, t, budget="0.05", folder=tmp_path / str(seconds), check_seconds=seconds,
                       check_usd_per_second="0.01")

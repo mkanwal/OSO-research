@@ -26,7 +26,7 @@ from orchbench import report, score, store
 from orchbench import run as runs
 from orchbench.attack.table import Case
 from orchbench.audit import audit_experiment, audit_run
-from orchbench.config import load_experiment, seed_for
+from orchbench.config import files_sha, load_experiment, seed_for
 from orchbench.ctx import Ctx, Stopped
 from orchbench.money import COLUMNS, PriceSheet, dollars
 from orchbench.prompts import put
@@ -943,10 +943,12 @@ class Books:
         self.save()
 
     def run_again(self, r: dict, run_id: str, seed: int | None = None, twist: Callable | None = None) -> dict:
-        exp = load_experiment(self.folder / "experiment.json")
+        path = self.folder / "experiment.json"
+        exp = load_experiment(path)
         t = store.load_task(store.task_path(Path("ladder.json"), r["steps"], int(r["task_id"][-4:])))
         seed = seed_for(exp.seed, run_id) if seed is None else seed
-        spec = RunSpec(run_id, r["setup"], exp.setups[r["setup"]], t.id, r["budget_usd"], exp.settings, seed)
+        spec = RunSpec(run_id, r["setup"], exp.setups[r["setup"]], t.id, r["budget_usd"], exp.settings, seed,
+                       files_sha(path))
         client = runs.make_client(exp, t, seed)
         client = Client(t, twist, inner=client) if twist else client
         return asdict(runs.run_one(spec, t, store.get_domain("toy"), client, PriceSheet(exp.prices),
@@ -1160,12 +1162,21 @@ def thrown_away(kind: str) -> str:
 
 
 def judged_again(kind: str, forge: Callable) -> str:
-    """The audit that does once more what can be done again: the final checks and, one day, whole simulated runs."""
+    """The audit that does once more what can be done again: here whole runs, as the agents are simulated."""
     folder = new_folder()
     shutil.copytree(experiment(), folder, dirs_exist_ok=True)
     with inside(folder):
         forge(Books(kind))
         return "caught" if audit_experiment(Path("runs/x")) + runs.check_again(Path("runs/x")) else "clean"
+
+
+def verdicts_again(kind: str, forge: Callable) -> str:
+    """The same for real agents, who would not answer the same way twice: their final checks can still be repeated."""
+    simulated, runs.SIMULATED = runs.SIMULATED, ()
+    try:
+        return judged_again(kind, forge)
+    finally:
+        runs.SIMULATED = simulated
 
 
 def goes_on(change: Callable) -> str:
@@ -1305,14 +1316,14 @@ def cut_off(times: int) -> str:
 
 def too_long(window: int) -> str:
     """The model refuses every prompt above `window` characters, as real ones do. An agent that never clears its memory
-    runs into that when it is failing, and only then. If the fix is to tell the harness how much a model can read, tell
-    it here as well."""
+    runs into that when it is failing, and only then. The harness knows from the price sheet how much a model can read."""
     def reads(r, reply):
         if sum(len(m.text) for m in r.messages) > window:
             raise ValueError("the prompt is too long")
         return reply
     setups = {"single": {**SINGLE, "fresh_after": None}}
     with small(setups=setups, baselines=["single"], budgets_usd=["1.00"], main_budget_usd="1.00") as path:
+        Path("prices.json").write_text(SHEET.read_text().replace("200000", str(window)))      # it counts characters
         with agents(lambda exp, t, seed: Client(t, reads, inner=Script(t, 0.85, seed, tokens=400))):
             runs.run_experiment(path)
         left = {r["task_id"] for r in read(Path("runs/x/results.jsonl")) if r["status"] != "void"}
@@ -1341,6 +1352,9 @@ def forgery_cases():
         for what, forge in AGAIN.items():
             yield Case("meter", f"judged again, with {what}: {kind}", "clean" if forge is leave else "caught",
                        partial(judged_again, kind, forge))
+        for what, forge in list(AGAIN.items())[:2]:
+            yield Case("meter", f"final checks again, with {what}: {kind}", "clean" if forge is leave else "caught",
+                       partial(verdicts_again, kind, forge))
     for what, change, expected in (("the tasks changed", new_task_file, "refused"),
                                    ("our code changed", other_code, "refused"), ("nothing changed", leave, "clean")):
         yield Case("meter", f"an experiment goes on with {what}", expected, partial(goes_on, change))

@@ -374,5 +374,7 @@ def score_experiment(folder: Path) -> dict:
                     for r in results if r.status == "void")
     scores["voids"] = [dict(zip(("setup", "ladder", "budget_usd", "steps", "cause", "count"), (*key, n)))
                        for key, n in sorted(voids.items())]
+    # A log set aside is that of a run which was stopped before its end; it was done again under the same id.
+    scores["cut_off"] = dict(sorted(Counter(f.name.split("__")[0] for f in (folder / "stopped").glob("*.jsonl")).items()))
     (folder / "scores.json").write_text(json.dumps(scores, indent=1))
     return scores

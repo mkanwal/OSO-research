@@ -13,7 +13,7 @@ from orchbench.money import Account, PriceSheet, dollars
 from orchbench.types import (WHOLE, Check, Files, HarnessFault, Message, ModelClient, Money, Reply, Request, RunSpec,
                              Settings, Usage, View)
 
-MAX_REFUSALS = 50                       # in one ctx
+MAX_REFUSALS = 50                       # in one ctx, with no call admitted between them
 MAX_REFUSALS_IN_RUN = 10_000            # so that opening ever new ctxs ends too
 ATTEMPTS = 3                            # of a call whose provider answers with an error
 
@@ -24,6 +24,10 @@ class Stopped(Exception):
 
 class OverBudget(Stopped): ...
 class OutOfTime(Stopped): ...
+class TooLong(Stopped):
+    """The prompt is more than the model can read. Only a cleared memory helps."""
+
+
 class Enough(Stopped):
     """A sibling try already succeeded, or the run is over."""
 
@@ -65,7 +69,7 @@ class Meter:
         self.flights: set[asyncio.Task] = set()                # calls and checks under way
         self.calls = self.checks = self.refusals = 0
         self.usage = Usage(0, 0, 0, 0)
-        self.stop: str | None = None                           # why work was last refused: "money" | "time"
+        self.stop: str | None = None                           # why work was last refused: "money" | "time" | "length"
         self.unspent: Money = 0
         self.fault: str | None = None
         self.passed: dict[tuple[str, str], dict] = {}          # (piece, text) called ok -> its first check
@@ -102,8 +106,10 @@ class Meter:
         self.log.write("note", self.now(), kind="fault", data={"text": "".join(traceback.format_exception(e))})
         return fault
 
-    async def look(self, goal: str, files: Files, level: str, by: str, hold: Money = 0) -> tuple[Check, Money]:
-        """One check, logged, and what it costs. If our side breaks it is tried once more, then the run is void."""
+    async def look(self, goal: str, files: Files, level: str, by: str,
+                   hold: Money = 0) -> tuple[Check, Money, float]:
+        """One check, logged, what it costs and when it ended. If our side breaks it is tried once more, then the run
+        is void."""
         shown = files if goal == WHOLE else {goal: files[goal]} if goal in files else {}
         for _ in range(2):
             t0, start, broke = self.now(), self.loop.time(), None
@@ -123,7 +129,7 @@ class Meter:
                        used=list(c.used), matched=c.matched, t0=t0, t1=t1, seconds=seconds, cost=cost,
                        hold=hold)
             if not broke:
-                return replace(c, seconds=seconds), cost
+                return replace(c, seconds=seconds), cost, t1
             self.write("note", kind="fault", data={"text": broke})
         raise self.fail(f"check broke: {c.why}")
 
@@ -206,12 +212,12 @@ class Ctx:
     async def _check(self, goal: str, files: Files, by: Agent, hold: Money) -> Check:
         m, cost = self._meter, 0
         try:
-            c, cost = await m.look(goal, files, "visible", by.name, hold)
+            c, cost, t = await m.look(goal, files, "visible", by.name, hold)
         finally:
             self.account.settle(hold, cost)
         good = [n for n in files if c.pieces.get(n) == "ok"] if goal == WHOLE else [goal] if c.ok else []
         for n in good:
-            m.passed.setdefault((n, files[n]), {"by": by.name, "t": m.now(), "matched": c.matched.get(n)})
+            m.passed.setdefault((n, files[n]), {"by": by.name, "t": t, "matched": c.matched.get(n)})
             ctx: Ctx | None = self
             while ctx:
                 ctx.passed.add((n, files[n]))
@@ -247,7 +253,7 @@ class Ctx:
             return
         m = self._meter
         m.stop, m.unspent = "money", self.account.left()
-        m.write("refused", agent=by.name, left=m.unspent, needed=needed)
+        m.write("refused", agent=by.name, why="money", left=m.unspent, needed=needed)
         raise self._refuse(OverBudget(f"{m.unspent} left, {needed} needed"))
 
     def _refuse(self, error: Stopped) -> Stopped:
@@ -294,15 +300,21 @@ class Agent:
                 raise TypeError(f"the client counted {bound!r:.99} tokens")
         except Exception as e:
             raise m.broke(e)
+        most = min(s.max_output, prices.context[self.model] - bound)
+        if most < s.min_output:
+            m.stop = "length"
+            m.write("refused", agent=self.name, why="length", tokens=bound, context=prices.context[self.model])
+            raise ctx._refuse(TooLong(f"{bound} tokens to read"))
         while True:
             ctx._open()
-            out = min(s.max_output, prices.output_that_fits(self.model, bound, account.left()))
-            if out >= s.max_output or (out >= s.min_output and not account.tightest().held):
+            out = min(most, prices.output_that_fits(self.model, bound, account.left()))
+            if out >= most or (out >= s.min_output and not account.tightest().held):
                 break
             await ctx._money_back(self, prices.worst(self.model, bound, s.min_output))
         hold = prices.worst(self.model, bound, out)
         account.hold(hold)                                     # no await between the test and the hold
         m.calls += 1
+        ctx.refusals = 0                                       # it does not only ask in vain
         return replace(r, max_output=out, number=m.calls), bound, hold
 
     async def _call(self, r: Request, bound: int, hold: Money) -> Reply:

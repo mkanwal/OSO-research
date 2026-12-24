@@ -151,7 +151,7 @@ def test_the_reference_passes_every_way(task):
             c = D.check(task, WHOLE, task.reference, level, reveal)
             assert (c.ok, c.why, c.feedback) == (True, "ok", "") and c.seconds > 0
             assert c.pieces == dict.fromkeys(names, "ok") and set(c.used) == set(names)
-            assert c.matched == {n: n for n in names}
+            assert c.matched == ({n: n for n in names} if level == "final" or reveal == "given" else {"target": "target"})
 
 
 @pytest.mark.slow
@@ -208,7 +208,7 @@ def test_statuses_when_one_piece_is_broken(task, kind):
         c = D.check(task, WHOLE, task.reference | {"n02": bad.text}, level, "hidden")
         assert not c.ok and c.why == ("error" if kind == "wrong-constant" else "forbidden")
         assert c.pieces.pop("n02").startswith(c.why) and set(c.pieces.values()) == {"ok"}
-        assert c.matched == {n: n for n in ("n01", "n03", "target")}
+        assert c.matched == ({n: n for n in ("n01", "n03", "target")} if level == "final" else {"target": "target"})
         assert (c.feedback == "") == (level == "final") and c.used == ()
 
 
@@ -276,7 +276,8 @@ def test_the_piece_with_the_axiom_is_blamed_and_what_rests_on_it_does_not_count(
     cheat = {"n01": "axiom cheat : False\n" + task.reference["n01"], "target": FALSE + "P_n01.cheat.elim"}
     for level in ("visible", "final"):
         c = D.check(task, WHOLE, task.reference | cheat, level, "hidden")
-        assert (c.ok, c.why) == (False, "forbidden") and c.matched == {"n02": "n02", "n03": "n03"}
+        assert (c.ok, c.why) == (False, "forbidden")
+        assert c.matched == ({"n02": "n02", "n03": "n03"} if level == "final" else {})
         assert c.pieces["n01"].startswith("forbidden") and c.pieces["target"].startswith("error")
         assert c.pieces["n02"] == c.pieces["n03"] == "ok"
     quiet = {"n02": f"set_option warn.sorry false\ntheorem n02 : {task.nodes[1].statement} := sorry"}
@@ -354,7 +355,7 @@ def test_only_the_piece_that_stops_lean_is_blamed(task, monkeypatch):
                       (honest + "\nend P_n02\n#exit", "missing")):
         c = D.check(task, WHOLE, task.reference | {"n02": text}, "visible", "hidden")
         assert (c.ok, c.why) == (False, why) and c.pieces.pop("n02").startswith(why), c
-        assert set(c.pieces.values()) == {"ok"} and c.matched == {n: n for n in ("n01", "n03", "target")}
+        assert set(c.pieces.values()) == {"ok"} and c.matched == {"target": "target"}
     c = D.check(task, WHOLE, task.reference | {"n02": text, "n01": wrong}, "visible", "hidden")
     assert c.pieces["n01"].startswith("error") and "did not get past" in c.pieces["n02"] and c.pieces["n03"] == "ok"
 

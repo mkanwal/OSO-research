@@ -17,7 +17,7 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--jobs", type=int, default=1)
     c = commands.add_parser("audit", help="check the logs of an experiment")
     c.add_argument("folder", type=Path)
-    c.add_argument("--again", action="store_true", help="also run every final check once more; slow for Lean")
+    c.add_argument("--again", action="store_true", help="also do simulated runs, or the final checks of real ones, once more; slow for Lean")
     c = commands.add_parser("score", help="audit, score and write the report")
     c.add_argument("folder", type=Path)
     c = commands.add_parser("attack", help="attack our own checkers")

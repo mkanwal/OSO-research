@@ -1,4 +1,4 @@
-"""Prices and the hard cap. Money is a whole number of 1e-12 dollars, so sums are exact."""
+"""Prices, how much each model can read, and the hard cap. Money is a whole number of 1e-12 dollars, so sums are exact."""
 import asyncio
 import hashlib
 import json
@@ -25,11 +25,14 @@ class PriceSheet:
         self.sha256 = hashlib.sha256(raw).hexdigest()
         self.as_of: str = data["as_of"]
         self.models: dict[str, dict[str, Money]] = {}
+        self.context: dict[str, int] = {}               # the most tokens of prompt and reply together
         for m, row in data["models"].items():
-            if set(row) != set(COLUMNS):
-                raise ValueError(f"{m}: prices needed for exactly {COLUMNS}")
+            context = row.pop("context", None)
+            if set(row) != set(COLUMNS) or type(context) is not int or context < 1:
+                raise ValueError(f"{m}: needed are `context`, a number of tokens, and prices for exactly {COLUMNS}")
             if any(dollars(p) % 10**6 for p in row.values()):
                 raise ValueError(f"{m}: a price is finer than $0.000001 per million tokens")
+            self.context[m] = context
             self.models[m] = {c: dollars(p) // 10**6 for c, p in row.items()}      # money per token
 
     def cost(self, model: str, u: Usage) -> Money:

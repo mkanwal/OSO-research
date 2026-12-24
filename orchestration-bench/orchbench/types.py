@@ -161,6 +161,7 @@ class RunSpec:
     budget_usd: str
     settings: Settings
     seed: int                  # config.seed_for(experiment seed, run_id)
+    experiment: str = ""       # config.files_sha of the experiment file; "" outside an experiment
 
 
 @dataclass(frozen=True)
@@ -174,7 +175,7 @@ class RunResult:               # one line of results.jsonl; scoring reads these 
     steps: int
     task_id: str
     status: Literal["finished", "failed", "void"]
-    stop: str                  # done | money | time | gave_up | setup_error | <fault text>
+    stop: str                  # done | money | time | length | gave_up | setup_error | <fault text>
     ceiling: bool              # the answer of the root or of any ctx below it passes the final check
     spent: Money
     unspent_refused: Money     # money left when a call was last refused, else 0

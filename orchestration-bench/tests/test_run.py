@@ -87,7 +87,9 @@ def test_choose_gets_exactly_the_extra_runs_whatever_the_jobs_and_after_a_stop(l
     before = asked[:]
     run.run_experiment(lab(name="four", **more), 1, choose)               # nothing left to do
     assert (four / "results.jsonl").stat().st_size == len(results) and len(asked) > len(before)
-    assert audit_experiment(four) == audit_experiment(one) == []
+    assert audit_experiment(four, choose) == audit_experiment(one, choose) == []
+    assert audit_experiment(one, lambda *a: (fewest_wins(*a) + 1) % 3) == [        # this would have put them elsewhere
+        f"single on toy-loose at ${b}: not the tasks the experiment asks for" for b in ("0.05", "0.03")]
 
 
 def breaching(which, times):
@@ -108,7 +110,8 @@ def test_a_void_run_is_done_again_and_its_folder_is_clean(lab, monkeypatch, caps
     def choose(steps, wins, runs):
         seen.append(list(runs))
         return 0
-    folder = run.run_experiment(lab(extra_runs=2, batch=2, min_runs=5), choose=choose)
+    monkeypatch.setattr("orchbench.score.next_rung", choose)              # for the audit as well
+    folder = run.run_experiment(lab(extra_runs=2, batch=2, min_runs=5))
     ids = [r["run_id"] for r in lines(folder) if "003-0001" in r["run_id"]]
     first = "single__0.05__toy-loose-003-0001"
     assert ids == ([first, first + ".r2"] if times == 1 else [first, first + ".r2", first + ".r3"])
@@ -117,7 +120,7 @@ def test_a_void_run_is_done_again_and_its_folder_is_clean(lab, monkeypatch, caps
     assert audit_experiment(folder) == [] and main(["audit", str(folder)]) == 0
     assert "void: %d of single at 3 steps: meter breach" % times in capsys.readouterr().out
     size = (folder / "results.jsonl").stat().st_size
-    run.run_experiment(folder.parent.parent / "experiment.json", choose=choose)
+    run.run_experiment(folder.parent.parent / "experiment.json")
     assert (folder / "results.jsonl").stat().st_size == size
 
 
@@ -217,6 +220,28 @@ def test_run_works_without_packages_4_to_6(lab):
                           env={**os.environ, "PYTHONPATH": str(HERE)})
     assert done.returncode == 0, done.stderr
     assert "toy-loose $0.05 single: 3: 2/2  4: 2/2  6: 2/2" in done.stdout and "audit clean" in done.stdout
+
+
+def test_an_experiment_that_is_running_is_not_started_again(lab, monkeypatch):
+    path = lab()
+    monkeypatch.setattr(run.time, "sleep", lambda s: None)
+    with run.alone(run.RUNS / "lab"), pytest.raises(ValueError, match="running already"):
+        run.run_experiment(path)
+    assert audit_experiment(run.run_experiment(path)) == []
+
+
+@pytest.mark.parametrize("name", ["profiles.json", "ladder.json"])
+def test_what_the_experiment_names_may_not_change_between_its_runs(lab, name):
+    path = lab(client={"kind": "sim", "profiles": "profiles.json"})
+    Path("profiles.json").write_text((HERE / "configs" / "profiles.json").read_text())
+    folder = run.run_experiment(path)
+    assert audit_experiment(folder) == [] == run.check_again(folder)
+    Path(name).write_text(Path(name).read_text() + " ")
+    assert ["prices, ladders or profiles" in p for p in audit_experiment(folder)] == [True]
+    (folder / "results.jsonl").write_text("")
+    next((folder / "logs").iterdir()).unlink()
+    with pytest.raises(ValueError, match="prices, ladders or profiles.*move the folder"):
+        run.run_experiment(path)
 
 
 def test_another_experiment_of_the_same_name_is_refused(lab):

@@ -7,7 +7,7 @@ from graphlib import CycleError, TopologicalSorter
 
 from orchbench import prompts
 from orchbench.config import need, strict
-from orchbench.ctx import Agent, Ctx, OverBudget, Stopped, passes, together
+from orchbench.ctx import Agent, Ctx, OverBudget, Stopped, TooLong, passes, together
 from orchbench.types import WHOLE, Files, Goal, Setup, View
 
 
@@ -92,7 +92,7 @@ async def work(ctx: Ctx, agent: Agent, goals: tuple[Goal, ...], files: Files, *,
                 else prompts.first_message(ctx.view, goals, files, told, "solve"))
         try:
             reply = await agent.ask(text, "solve")
-        except OverBudget:
+        except (OverBudget, TooLong):
             if not agent.messages:
                 raise
             agent.forget()                   # a long conversation is held at far more than it costs
@@ -102,6 +102,13 @@ async def work(ctx: Ctx, agent: Agent, goals: tuple[Goal, ...], files: Files, *,
         if changed:
             try:
                 status, passed, report = await evaluate(ctx, agent, files, status, changed, whole)
+            except Stopped:                  # no more checks: a piece that nobody could check is better than none
+                asked = changed.keys() & {g.name for g in ctx.view.goals} if ctx.view.reveal == "given" else changed
+                left = {n: changed[n] for n in changed if n in asked and status.get(n) != "ok"}
+                files |= left
+                if left:
+                    ctx.propose(files)
+                raise
             finally:
                 if whole and files != ctx.answer:
                     ctx.propose(files)
@@ -160,9 +167,18 @@ class Manager:
     fresh_after: int | None
 
     async def run(self, ctx: Ctx) -> None:
+        files, status, unchecked = {}, {}, {}
+        try:
+            await self.rounds(ctx, files, status, unchecked)
+        except Stopped:
+            left = {n: t for n, t in unchecked.items() if status.get(n) != "ok"}
+            if left:                         # only where there is nothing better
+                ctx.propose({**files, **left})
+            raise
+
+    async def rounds(self, ctx: Ctx, files: Files, status: dict[str, str], unchecked: Files) -> None:
+        """Until the whole passes. Updates all three in place; `unchecked`: what workers made when no check was left."""
         boss = ctx.agent("boss", "manager", self.manager_model)
-        files: Files = {}
-        status: dict[str, str] = {}
         report, aside, number = "", "", 0
         while True:
             number += 1
@@ -175,23 +191,26 @@ class Manager:
                 aside = str(e)
                 continue
             good = {n: t for n, t in files.items() if status[n] == "ok"}
-            new, aside = await self.round(ctx, number, items, good)
+            new, aside = await self.round(ctx, number, items, good, unchecked)
             if not new:
                 continue
             files |= new
             status |= dict.fromkeys(new, "ok")
             ctx.propose(files)
             try:
-                status, passed, report = await evaluate(ctx, boss, files, status, {}, whole=True)
+                now, passed, report = await evaluate(ctx, boss, files, status, {}, whole=True)
+                status.clear()
+                status |= now
             finally:
                 if files != ctx.answer:
                     ctx.propose(files)
             if passed:
                 return
 
-    async def round(self, ctx: Ctx, number: int, items: dict[str, Goal], good: Files) -> tuple[Files, str]:
+    async def round(self, ctx: Ctx, number: int, items: dict[str, Goal], good: Files,
+                    unchecked: Files) -> tuple[Files, str]:
         """One worker per item, in parallel where the plan allows. Returns the new good pieces, and what the boss
-        must hear of the items that are not finished."""
+        must hear of the items that are not finished. Adds to `unchecked`."""
         done = {n: asyncio.get_running_loop().create_future() for n in items}
         desks = asyncio.Semaphore(ctx.settings.max_parallel)
         new: Files = {}
@@ -228,6 +247,7 @@ class Manager:
                                         whole=False, tries=self.tries, fresh_after=self.fresh_after)
                     except Stopped:
                         refused = True
+                        unchecked.update({n: t for n, t in sub.answer.items() if start.get(n) != t})
                         raise
                     finally:
                         right = {n for n, t in files.items() if start.get(n) == t or (n, t) in sub.passed}
@@ -267,8 +287,8 @@ class BestOf:
 
         await together(*map(one, tries))
         found = [t for t in tries if passes(t)]
-        if not found:                        # nobody passed: the most `ok` pieces
-            ctx.propose(max(tries, key=lambda t: len(t.passed & set(t.answer.items()))).answer)
+        if not found:                        # nobody passed: the most `ok` pieces, then the most pieces
+            ctx.propose(max(tries, key=lambda t: (len(t.passed & set(t.answer.items())), len(t.answer))).answer)
             return
         answers = [t.answer for i, t in enumerate(found) if t.answer not in [u.answer for u in found[:i]]]
         ctx.propose(answers[0])
