@@ -7,7 +7,7 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 
 ## Now
 
-- Overnight build: base, harness, both generators, scoring and simulated agents are merged (561 tests). Now: attacks on our own checkers. Next: the full practice run, then the report page.
+- Overnight build: everything is built, merged and attacked (752 attack cases, all answered as expected). Now: the full practice run, started 2026-12-24 19:00 UTC (log `build/logs/practice-full.log`; restart with `python3 -m orchbench practice`, it resumes). Do not edit `orchbench/` until it ends. Next: the report page.
 - All eight literature review questions settled.
 
 ## Waiting on the client
@@ -28,6 +28,6 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 | Test harness: meter, cut-off, logs, three setups | Implementation Lead | Done | Technical design | Tests pass; smoke test runs all three setups | EXP-013 |
 | Coding task generator | Implementation Lead | Done | Test harness | References pass, broken versions fail, at several sizes | EXP-014 |
 | Math task generator (Lean) | Implementation Lead | Done | Test harness | References proved by Lean with allowed axioms, broken versions fail | EXP-015 |
-| Cheat-proofing the checkers and the meter | Auditor | In progress | Harness and both generators | Every attack tried is blocked or listed as open | EXP-016 |
-| Full practice run with simulated agents | Implementation Lead | Ready | Harness and both generators | Scoring recovers the ability set in advance; repeats needed reported | EXP-017 |
+| Cheat-proofing the checkers and the meter | Auditor | Done | Harness and both generators | Every attack tried is blocked or listed as open | EXP-016 |
+| Full practice run with simulated agents | Implementation Lead | In progress | Harness and both generators | Scoring recovers the ability set in advance; repeats needed reported | EXP-017 |
 | Morning report page | PM | Ready | All of the above | Page sent to the client | EXP-018 |

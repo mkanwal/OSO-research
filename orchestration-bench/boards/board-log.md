@@ -30,3 +30,4 @@ The PM appends one line per change, newest last. Finished task rows move here fr
 - 2026-12-24: question 8, second half (difficulty = number of steps) settled; all eight done (EXP-011 done).
 - 2026-12-24 13:10 UTC: technical plan done (35 review findings, 5 must-fix, all fixed). Build workflow started.
 - 2026-12-24 16:35 UTC: five packages built, reviewed (8 must-fix findings, all fixed) and merged; Lead reports 561 tests passing, PM re-ran the 460 quick ones (all pass); smoke run of 480 runs audits clean. Attacks started.
+- 2026-12-24 19:00 UTC: attacks done and merged: two rounds in three areas; no false answer passed the coding or Lean checkers; holes in the box, money rules and audit fixed. 752 cases, all as expected (PM re-ran them). Slow Lean tests: 3 failures were a fault in one attack, fixed and re-run; the full slow suite was not repeated. Full practice run started.
