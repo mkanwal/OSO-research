@@ -57,7 +57,7 @@ Merged from the three literature notes' open questions; to be settled with the c
 3. **Credit. Settled 2026-12-24 (chat):** only fully finished tasks count for the ranking. Checked intermediate results are logged beside it, with whether each was used in the final answer, and never affect the ranking.
 4. **Ladder tracks. Settled 2026-12-24 (chat):** steps are hidden on the main ladders, which alone rank; a smaller steps-given set of the same tasks is for diagnosis. Two kinds of task, loose and tight, each with its own ladder, reported separately.
 5. **The bar. Settled 2026-12-24 (chat):** a team helps only if it beats both a full-budget single agent and several separate tries keeping the best, at the same budget and by a margin clear of random variation. The agents pick their own best try; the checker's pick is shown beside it as a ceiling.
-6. **Realism.** A generated ladder anchored on a few real tasks (for example Commit0-lite, FATE-H or AutoformBench): how many anchors, and do product-style tasks (a web app, later change requests) come now or later? *(to discuss, literature review 2026-12-14)*
+6. **Realism. Settled 2026-12-24 (chat):** generated tasks first; a small real set in coding and math next, before any claim about real work; whole product builds later. The number of real tasks is proposed after the first real-model results.
 7. **Wall-clock.** What single concurrency limit is fair to all organisations, including the single agent? *(to discuss, literature review 2026-12-14)*
 8. **Runs and cost.** How many repeats per setting can we afford (5 as a floor), and which reference systems set the difficulty scale? *(to discuss, literature review 2026-12-14)*
 

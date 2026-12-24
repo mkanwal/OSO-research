@@ -31,6 +31,7 @@ Newest last. Each entry gives its date and source (a deck id or "chat").
 - 2026-12-24: coupling: two kinds of task, loose (parts barely depend on each other) and tight (each part builds on the last), each with its own ladder and reported separately, never averaged into one score (chat; literature review question 4, second half).
 - 2026-12-24: the bar: a team counts as helping only if it beats both a single agent given the whole budget and several separate tries keeping the best, at the same budget, on the same ladder, by a margin clear of random variation. A team that beats only one of them is reported as exactly that (chat; literature review question 5). Answers, for this part, the bar deferred in goals-1.
 - 2026-12-24: the best of the separate tries is picked by the agents themselves, using only what they can see, and that version is what a team must beat. The checker's pick is shown beside it as a ceiling (chat; literature review question 5, follow-up).
+- 2026-12-24: real tasks come in stages: generated tasks only for the first comparison with real models; then a small real set in coding and math, before publishing or claiming anything about real work; whole product builds later. How many real tasks: to be proposed after the first real-model results (chat; literature review question 6).
 
 ## 2. Open with the client
 
