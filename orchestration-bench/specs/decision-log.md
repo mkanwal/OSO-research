@@ -33,6 +33,7 @@ Newest last. Each entry gives its date and source (a deck id or "chat").
 - 2026-12-24: the best of the separate tries is picked by the agents themselves, using only what they can see, and that version is what a team must beat. The checker's pick is shown beside it as a ceiling (chat; literature review question 5, follow-up).
 - 2026-12-24: real tasks come in stages: generated tasks only for the first comparison with real models; then a small real set in coding and math, before publishing or claiming anything about real work; whole product builds later. How many real tasks: to be proposed after the first real-model results (chat; literature review question 6).
 - 2026-12-24: timing: every setup has the same limit on agents working at once, starting at four; a single agent runs alone. The limit is a setting to vary later; the dollar budget does not change with it (chat; literature review question 7).
+- 2026-12-24: repeats: five is the minimum for any reported result; the practice run with simulated agents sets the number actually needed; extra repeats go to the rungs where a setup starts to fail. No spending is approved by this: a priced plan comes to the client after the practice run (chat; literature review question 8, first half; the difficulty scale still open).
 
 ## 2. Open with the client
 

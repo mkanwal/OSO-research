@@ -59,7 +59,7 @@ Merged from the three literature notes' open questions; to be settled with the c
 5. **The bar. Settled 2026-12-24 (chat):** a team helps only if it beats both a full-budget single agent and several separate tries keeping the best, at the same budget and by a margin clear of random variation. The agents pick their own best try; the checker's pick is shown beside it as a ceiling.
 6. **Realism. Settled 2026-12-24 (chat):** generated tasks first; a small real set in coding and math next, before any claim about real work; whole product builds later. The number of real tasks is proposed after the first real-model results.
 7. **Wall-clock. Settled 2026-12-24 (chat):** the same limit on agents working at once for every setup, starting at four, as a setting to vary later. A single agent runs alone.
-8. **Runs and cost.** How many repeats per setting can we afford (5 as a floor), and which reference systems set the difficulty scale? *(to discuss, literature review 2026-12-14)*
+8. **Runs and cost. First half settled 2026-12-24 (chat):** five repeats is the minimum; the practice run sets the number needed; extra repeats go where a setup starts to fail; a priced plan follows for approval. **Still open:** what the difficulty scale is.
 
 Parked for later unless the client wants them now: keeping a library between tasks; agents with private payoffs (needed before OSO-style credit means anything); model judges anywhere; who writes and audits the Lean statements.
 
