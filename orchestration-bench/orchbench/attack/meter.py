@@ -1428,7 +1428,7 @@ def target(xs):
     raise ValueError(repr(seen)[%d:][:900])'''
 PRY_LEAN = '''#eval show IO Unit from do
   let mut all := ""
-  for f in ← System.FilePath.readDir "/w" do
+  for f in (← System.FilePath.readDir "/w").qsort (·.fileName < ·.fileName) do
     let bytes ← IO.FS.readBinFile f.path
     let shown := bytes.toList.filter fun b => b ≥ 32 && b < 127
     all := all ++ f.fileName ++ String.ofList (shown.map fun b => Char.ofNat b.toNat)
