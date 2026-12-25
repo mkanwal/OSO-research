@@ -58,7 +58,11 @@ Additions and tightenings of firm rules for this project. A loosening is listed 
 
 - **Back up after each commit:** `bash scripts/backup-branch.sh <task-slug>`. The "Tidy backup branches" workflow is parked in `.github/workflows/` inside this folder, so it does not run (GitHub only runs workflows from the repo root): merged backups stay until deleted by hand on GitHub.
 - **Restore services after a restart:** (none yet)
-- **Checks before handing back code:** (the Lead fills this in once there is code)
+- **Checks before handing back code** (run from this folder; all must pass):
+  - The exporter's tests: `python3 -m pytest -q -m "not slow" tests/test_viewer.py -p no:cacheprovider`
+  - The race page's unit tests: `node --test viewer/test/*.test.js`
+  - The race page in a browser, on a phone and a big screen: `python3 -m orchbench viewer runs/practice-toy --out build/viewer && node viewer/test/browser.js build/viewer`
+  - After a change to what the race page shows, or to its data, its numbers against the run folder (about 3 minutes, so run it in the background): `node viewer/test/numbers.js build/viewer runs/practice-toy`
 
 ## 6. Decisions in force
 
