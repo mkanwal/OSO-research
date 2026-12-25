@@ -123,6 +123,22 @@ test('an agent is not checking when its next event is a call or a refusal, or th
   assert.deepEqual(at(82, tl).agents, []);
 });
 
+test('a manager or a picker is never checking: what it waits for is not a check', () => {
+  for (const role of ['manager', 'picker']) {
+    const tl = {
+      ...timeline(), fuses: [0.5], agents: [{ id: 'root/boss', role, try: null }, { id: 'root/r1-n01/worker', role: 'worker', try: null }],
+      ev: [
+        ['c', 0, 10, 0, 0.01, []], ['c', 10, 50, 1, 0.01, [0]], ['k', 51, 1, 0, false, true, [[0, 1]]],
+        ['k', 52, 0, 0, false, false, []],
+      ],
+    };
+    assert.deepEqual(at(5, tl).agents.map((a) => [a.i, a.checking]), [[0, false]]);
+    assert.deepEqual(at(30, tl).agents.map((a) => [a.i, a.checking]), [[1, false]]);
+    assert.deepEqual(at(50.5, tl).agents.map((a) => [a.i, a.checking]), [[1, true]]);
+    assert.deepEqual(at(51.5, tl).agents, []);
+  }
+});
+
 test('a call that named no step keeps that while it is checked', () => {
   const tl = timeline();
   tl.ev.splice(8, 1, ['k', 62, 0, 0, false, false, []]);

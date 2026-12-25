@@ -390,10 +390,9 @@
     light(ctx, points[to], r, colour, Math.min(1, 0.35 + agent.p * 6), fx, agent.i, drawn);
   }
 
-  // Between its calls the manager has no step to wait at, and its next check comes only after its workers' calls,
-  // so then it is drawn at rest, `checking` or not.
+  // Between its calls the manager is drawn at rest.
   function drawManager(ctx, home, agents, colour, fx, drawn) {
-    const call = agents.find((a) => a.role === 'manager' && !a.checking);
+    const call = agents.find((a) => a.role === 'manager');
     for (const age of fx.pulses) {
       if (!fx.motion) break;
       moves(drawn, 'pulse');

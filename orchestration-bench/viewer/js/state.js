@@ -5,6 +5,9 @@
   const FLICKER = 0.02;                                          // of the run's wall time
   const HANDS_IN = /^root(\/try\d+)?$/;                          // whose final check judges an answer handed in
 
+  // Whose wait for its own next check is that check. A manager's is mostly its workers' time.
+  const CHECKED = new Set(['solver', 'worker']);
+
   // The fuse an agent draws on, or null: best_of's picker and root draw on no try's share.
   const fuseOf = (timeline, agent) => (timeline.fuses.length > 1 ? agent.try : 0);
 
@@ -53,7 +56,7 @@
     const flicker = timeline.fuses.map(() => false);
     const agents = [];
     const at = new Map();           // agent -> the step of its latest call that had one
-    const ended = new Map();        // agent -> its latest call, if that is over and nothing of its own came after
+    const ended = new Map();        // solver or worker -> its latest call, if that is over and nothing of its own came after
     let spentAll = 0;
 
     for (const e of timeline.ev) {
@@ -82,7 +85,7 @@
         const to = targets.length ? targets[0] : null;
         const light = { i, role: agent.role, try: agent.try, from: at.get(i) ?? null, to };
         if (t < until) agents.push({ ...light, p, checking: false });
-        else ended.set(i, { light, until });
+        else if (CHECKED.has(agent.role)) ended.set(i, { light, until });
         if (to !== null) at.set(i, to);
       }
     }
