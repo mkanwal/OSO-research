@@ -12,7 +12,7 @@
 </head>
 <body>
 <header id="top">
-  <h1>The race</h1>
+  <h1 id="title">The race</h1>
   <button id="badge" type="button" aria-expanded="false" aria-controls="badge-note"></button>
   <p id="about"></p>
   <p id="clock"><span id="now">0:00</span> <span id="whole"></span></p>
@@ -52,6 +52,48 @@
     </div>
   </div>
 </main>
+
+<main id="field" hidden>
+  <ul id="key">
+    <li><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="12" fill="#e8eefc" opacity=".12"/><circle r="8" fill="#e8eefc" opacity=".2"/><circle r="4.4" fill="#e8eefc"/></svg>Finished</li>
+    <li><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="4" fill="#5b6681"/><path d="M-4.6-4.6 4.6 4.6M-4.6 4.6 4.6-4.6" stroke="#ff5c5c" stroke-width="1.8" stroke-linecap="round"/></svg>Handed in a wrong answer</li>
+    <li><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="4" fill="#5b6681"/></svg>Out of money</li>
+    <li id="key-watched"><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="4.4" fill="#e8eefc"/><circle r="8.5" fill="none" stroke="#e8eefc" stroke-width="1.5"/></svg>From the race you watched</li>
+  </ul>
+  <div id="field-main">
+    <div id="plot">
+      <div id="sheet">
+        <canvas id="lights" tabindex="0" role="application" aria-label="All runs as lights. Arrow keys move among them, Enter watches the chosen run. The same numbers are in the table below." aria-describedby="which-run"></canvas>
+        <div id="labels"></div>
+      </div>
+    </div>
+    <div id="under">
+      <p id="field-note">Each light is one recorded run of a simulated agent team. Levels have different numbers of runs.</p>
+      <button id="as-table" type="button" aria-expanded="false" aria-controls="field-table">Show as a table</button>
+    </div>
+  </div>
+
+  <aside id="field-side">
+    <p id="key-line"><svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="M-12-6H-3L3 5H12" fill="none" stroke="#e8eefc" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>Share finished at each level: none at the bottom of a row, all at the top</p>
+    <h2>What the scoring says</h2>
+    <ul id="verdicts"></ul>
+    <p id="no-verdicts" hidden>The scoring gives no verdict here.</p>
+  </aside>
+
+  <div id="field-bar">
+  <div id="picked">
+    <p aria-live="polite"><span id="which-run"></span> <span id="share"></span></p>
+    <button id="watch" type="button" hidden>Watch this run</button>
+    <button id="back" type="button">Back to the race</button>
+  </div>
+
+  <div id="field-choose">
+    <div class="pick"><span id="l-field-kinds">Kind of task</span><div id="field-kinds" class="seg" role="group" aria-labelledby="l-field-kinds"></div></div>
+    <div class="pick"><span id="l-field-budgets">Money for each team</span><div id="field-budgets" class="seg" role="group" aria-labelledby="l-field-budgets"></div></div>
+  </div>
+  </div>
+  <div id="field-table" tabindex="0" role="region" aria-label="Table of finished runs" hidden></div>
+</main>
 <p id="problem" role="alert" hidden></p>
 
 <script src="js/core.js"></script>
@@ -59,6 +101,7 @@
 <script src="js/layout.js"></script>
 <script src="js/captions.js"></script>
 <script src="js/draw.js"></script>
+<script src="js/field.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

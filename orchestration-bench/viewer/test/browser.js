@@ -446,6 +446,155 @@ async function captions(browser, size) {
   await shut.context.close();
 }
 
+// All runs: the lights are the recorded runs, and picking one leads back to a race with it.
+async function allRuns(browser, size) {
+  const { page, errors, context } = await open(browser, size);
+  const phone = size.width < 900;
+  const field = async () => (await state(page)).field;
+  const settled = () => page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
+  const counted = (kind, budget) => page.evaluate(([k, b]) => {
+    const index = Race.get('index');
+    return index.runs.filter((r) => index.kinds[r[1]] === k && index.budgets[r[2]] === b).length;
+  }, [kind, budget]);
+  // Clicks where light `i` is, in the middle of the screen if it is not in view.
+  const click = async (i) => {
+    const at = await page.evaluate((n) => {
+      const l = Race.app.state().field.places[n], plot = document.querySelector('#plot'), sheet = document.querySelector('#sheet');
+      plot.scrollLeft = l.x - plot.clientWidth / 2;
+      scrollTo(0, sheet.getBoundingClientRect().top + scrollY + l.y - innerHeight / 3);
+      const box = sheet.getBoundingClientRect();
+      return [box.left + l.x + 1, box.top + l.y + 1];
+    }, i);
+    await page.mouse.click(...at);
+  };
+  const words = (run, index) => {
+    const names = { single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries', manager_cheap_workers: 'Manager + cheap workers' };
+    const ends = ['Finished', 'Handed in a wrong answer', 'Out of money'];
+    return `${names[index.setups[run[0]].id]}, ${index.levels[run[3]]} steps, task ${run[4] + 1}: ${ends[run[5]]}, $${run[7].toFixed(2)}, ${mmss(run[8])}`;
+  };
+  const index = await page.evaluate(() => { const { runs, levels, setups, scores } = Race.get('index'); return { runs, levels, setups, scores }; });
+
+  await page.evaluate(async () => { await Race.app.open('loose', '0.50', 13, 2); Race.app.pause(); Race.app.seek(0.4); });
+  const before = Date.now();
+  await page.click('#see-all');
+  check('"See all runs" opens the field with its badge', await page.locator('#field').isVisible() && !(await page.locator('#race').isVisible())
+    && await page.locator('#badge').isVisible() && (await state(page)).view === 'field');
+  check('the lanes are on their way', (await field()).settled === false && (await page.locator('#flight').count()) === 1);
+  await settled();
+  check('the move takes about three seconds at most', Date.now() - before < 3600, Date.now() - before);
+  check('nothing of the move is left over the field', (await page.locator('#flight').count()) === 0);
+  let f = await field();
+  check('one light for each recorded run', f.lights === 460 && f.lights === await counted('loose', '0.50'), f.lights);
+  const raced = f.watched.map((r) => index.runs[r]);
+  check('the runs of the race are marked', raced.length === 3 && raced.every((r) => r[1] === 0 && r[2] === 0 && r[3] === 4 && r[4] === 2)
+    && new Set(raced.map((r) => r[0])).size === 3 && !raced.some((r) => index.setups[r[0]].id === 'manager_cheap_workers'), raced);
+  let [wide, inner] = await noSideScroll(page);
+  check('no sideways page scroll in the field', wide <= inner, [wide, inner]);
+  const scroll = await page.evaluate(() => { const p = document.querySelector('#plot'); return p.scrollWidth - p.clientWidth; });
+  check(phone ? 'the field itself scrolls sideways' : 'the whole field is in view', phone ? scroll > 100 : scroll <= 0, scroll);
+  const small = await page.evaluate(() => [...document.querySelectorAll('button, select, input')].filter((e) => e.offsetParent)
+    .map((e) => [e.id || e.textContent, e.getBoundingClientRect()]).filter(([, b]) => b.width < 44 || b.height < 44).map(([n]) => n));
+  check('every control of the field is at least 44 px', small.length === 0, small);
+
+  const cell = index.scores['loose|0.50'];
+  const told = await page.locator('#verdicts li').allInnerTexts();
+  check('the verdicts are the scoring\'s own, beside their setups', told.length === Object.keys(cell.verdicts).length
+    && told[0].startsWith('Manager + workers') && told[0].endsWith(cell.verdicts.manager)
+    && told[1].startsWith('Manager + cheap workers') && told[1].endsWith(cell.verdicts.manager_cheap_workers), told);
+  const text = (await page.locator('#field').innerText()).replace(/\s+/g, ' ');
+  for (const words of ['Task length finished half the time (steps)', 'What the scoring says', 'Finished', 'Handed in a wrong answer', 'Out of money',
+    'Each light is one recorded run of a simulated agent team. Levels have different numbers of runs.', '16.3 (10.0 to 25.5)', '5.3 (below 3 to 8.3)']) {
+    check(`it says "${words}"`, text.includes(words), text);
+  }
+  const counts = await page.locator('#labels .n').allTextContents();
+  check('the number of runs is printed for each setup and level', JSON.stringify(counts)
+    === JSON.stringify(index.setups.flatMap((s) => cell.setups[s.id].runs.map((n) => `${n} runs`))), counts);
+  const inPlace = await page.evaluate(async () => {
+    const plot = document.querySelector('#plot'), out = [];
+    for (const x of [0, 1e4]) {
+      plot.scrollLeft = x;
+      const box = plot.getBoundingClientRect();
+      out.push(...[...document.querySelectorAll('#labels .name')].map((e) => e.getBoundingClientRect()).map((b) => b.left >= box.left && b.right <= box.right));
+    }
+    return out;
+  });
+  check('setup names stay in view', inPlace.length === 16 && inPlace.every(Boolean), inPlace);
+
+  await page.click('#as-table');
+  const cells = await page.locator('#field-table tbody td').allTextContents();
+  check('the table has the shares', JSON.stringify(cells)
+    === JSON.stringify(index.setups.flatMap((s) => cell.setups[s.id].runs.map((n, i) => `${cell.setups[s.id].wins[i]} of ${n}`))), cells);
+  [wide, inner] = await noSideScroll(page);
+  check('the table does not widen the page', wide <= inner, [wide, inner]);
+  await page.click('#as-table');
+  check('and closes again', !(await page.locator('#field-table').isVisible()));
+
+  // The keyboard: arrows move among the lights, Enter watches.
+  await page.focus('#lights');
+  await page.keyboard.press('ArrowRight');
+  f = await field();
+  check('the first arrow picks a run of the race', f.watched.includes(f.selected?.run), f.selected);
+  const first = f.places[f.selected.i];
+  await page.keyboard.press('ArrowRight');
+  f = await field();
+  check('the next moves on that way', f.places[f.selected.i].x > first.x, [first, f.selected]);
+  const target = index.runs[f.selected.run];
+  await page.keyboard.press('Enter');
+  await ready(page);
+  let s = await state(page);
+  check('Enter watches that run', s.view === 'race' && s.steps === index.levels[target[3]] && s.task === target[4]
+    && s.lanes.some((l) => l.setup === index.setups[target[0]].id && !l.missing), s);
+
+  // Back leaves the race as it was.
+  await page.evaluate(() => { Race.app.pause(); Race.app.seek(0.4); });
+  s = await state(page);
+  await page.click('#see-all');
+  await page.click('#back');
+  let now = await state(page);
+  check('"Back to the race" returns to it as it was', now.view === 'race' && now.task === s.task && now.u === s.u && !now.playing
+    && await page.locator('#race').isVisible() && !(await page.locator('#field').isVisible()) && (await page.locator('#flight').count()) === 0, now);
+  check('its lanes are drawn', (await lit(page)).every((n) => n > 200));
+
+  // Another kind and budget; then a light of the setup that is in no lane.
+  await page.click('#see-all');
+  await settled();
+  await page.click('#field-kinds button[value="tight"]');
+  await page.click('#field-budgets button[value="2.00"]');
+  await settled();
+  f = await field();
+  check('kind and budget can be changed in the field', f.kind === 'tight' && f.budget === '2.00' && f.lights === await counted('tight', '2.00')
+    && f.places.every((l) => index.runs[l.run][1] === 1 && index.runs[l.run][2] === 1), [f.kind, f.budget, f.lights]);
+  for (const outcome of [0, 1, 2]) {
+    const i = f.places.findLastIndex((l) => l.outcome === outcome);
+    await click(i);
+    const now1 = await field(), run = index.runs[f.places[i].run];
+    check(`a click picks the light under it and says what it is (${outcome})`, now1.selected?.i === i
+      && (await page.locator('#which-run').innerText()) === words(run, index), [now1.selected, words(run, index)]);
+    const c = index.scores['tight|2.00'].setups[f.places[i].setup], level = f.places[i].level;
+    check('and the count there says how many finished', (await page.locator('#labels .n.told').textContent()) === `${c.wins[level]} of ${c.runs[level]}`);
+  }
+  const cheap = f.places.findIndex((l) => l.setup === 'manager_cheap_workers' && l.outcome === 1);
+  await click(cheap);
+  const box = await page.locator('#watch').boundingBox();
+  check('"Watch this run" is in view', box.height >= 44 && box.y >= 0 && box.y + box.height <= size.height, box);
+  await page.click('#watch');
+  await ready(page);
+  s = await state(page);
+  const run = index.runs[f.places[cheap].run];
+  check('it opens that race, with the setup in a lane', s.view === 'race' && s.kind === 'tight' && s.budget === '2.00' && s.steps === index.levels[run[3]]
+    && s.task === run[4] && s.lanes.some((l) => l.setup === 'manager_cheap_workers' && !l.missing) && await page.locator('#race').isVisible(), s);
+  await page.keyboard.press('Space');
+  check('Space still pauses', (await state(page)).playing === false);
+  check('no errors in the field', errors.length === 0, errors);
+  await context.close();
+
+  const calm = await open(browser, size, { reducedMotion: 'reduce' });
+  await calm.page.click('#see-all');
+  const still = (await state(calm.page)).field;
+  check('reduced motion shows the settled field at once', still.settled && (await calm.page.locator('#flight').count()) === 0);
+  await calm.context.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -453,6 +602,7 @@ async function captions(browser, size) {
       screen = `${size.width} px`;
       await race(browser, size);
       await captions(browser, size);
+      await allRuns(browser, size);
     }
     console.log('all checks passed');
   } catch (e) {

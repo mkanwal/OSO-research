@@ -1,4 +1,5 @@
-// The race view: controls, the playback clock, and keeping the page in step with Race.stateAt.
+// The race view: controls, the playback clock, and keeping the page in step with Race.stateAt; and the way between
+// the race and all runs (field.js).
 (() => {
   const NAMES = {
     single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries',
@@ -29,6 +30,8 @@
   let failed = false;                       // the open task could not be shown
   let wall = 1, seconds = 30, after = AFTERGLOW;
   let lanes = [], asked = 0, frame = 0, before = 0;
+  let all = null;                           // the view of all runs
+  let view = 'race', left = null;           // left: how the race was when all runs were opened
   let captions = [];                        // of the lanes and the task now shown
   const colours = new Map();                // setup id -> its team colour, the same in every lane
 
@@ -258,12 +261,37 @@
     if (now.playing) frame = requestAnimationFrame(tick);
   }
 
+  // ---- between the race and all runs
+
+  function show(which) {
+    view = which;
+    const field = view === 'field';
+    $('race').hidden = field;
+    $('field').hidden = !field;
+    $('clock').hidden = field;
+    $('title').textContent = field ? 'All runs' : 'The race';
+    $('problem').hidden = field || !failed;
+    document.body.classList.toggle('field', field);
+    if (field) return;
+    all.hide();
+    press();
+  }
+
+  // Opens the race of a run picked among all runs. A setup that no lane shows takes the lane of its kind.
+  function watch({ kind, budget, steps, task, setup }) {
+    const sort = (id) => index.setups.find((s) => s.id === id).kind;
+    if (!lanes.some((l) => l.setup === setup)) swap(lanes.find((l) => sort(l.setup) === sort(setup)) ?? lanes[lanes.length - 1], setup);
+    app.open(kind, budget, steps, task);
+    $('play').focus({ preventScroll: true });
+  }
+
   // ---- what other scripts and the tests use
 
   const app = Race.app = {
     // Opens a task at its start. It plays from there, unless the device asks for reduced motion.
     async open(kind, budget, steps, task) {
       const turn = ++asked;
+      if (view === 'field') { show('race'); scrollTo(0, 0); }
       const first = index.races[`${kind}|${budget}|${steps}`]?.[0] ?? 0;
       Object.assign(now, { kind, budget, steps: Number(steps), task: task ?? first, u: 0 });
       race = null;
@@ -303,12 +331,35 @@
       if (now.u >= 1) now.playing = false;
       draw();
     },
+    // Shows all runs of the open race's kind and budget: its lanes shrink into their three lights.
+    field() {
+      if (view === 'field' || !index) return;
+      focusLane(null);
+      left = { playing: now.playing, scroll: scrollY };
+      app.pause();
+      const from = race ? lanes.filter((l) => race.runs[l.setup]).map((l) => {
+        const box = l.canvas.getBoundingClientRect();       // where it is with the page at its top, as all runs open
+        return { setup: l.setup, canvas: l.canvas, box: { left: box.left, top: box.top + scrollY, width: box.width, height: box.height } };
+      }) : [];
+      show('field');
+      scrollTo(0, 0);
+      all.show(now.kind, now.budget, now.steps, now.task, from);
+    },
+    // Back to the race as it was left.
+    back() {
+      if (view !== 'field') return;
+      show('race');
+      scrollTo(0, left.scroll);
+      if (left.playing && !failed) app.play(); else draw();
+      $('see-all').focus({ preventScroll: true });
+    },
     speed(x) { now.speed = Number(x) || 1; $('speed').value = String(now.speed); },
+    // `field` is null in the race; while it shows, the rest still tells of the race it was opened from.
     // `lanes` is empty while a race loads. `drawn` is what Race.drawLane last put on the lane's canvas.
     state() {
       const { kind, budget, steps, task, u, playing } = now;
       return {
-        view: 'race', kind, budget, steps, task, u, playing,
+        view, kind, budget, steps, task, u, playing, field: view === 'field' ? all.state() : null,
         captions: captions.map((c) => ({ ...c, u: c.t / wall })),
         lanes: race ? lanes.map((l) => {
           const s = stateOf(l);
@@ -322,7 +373,7 @@
     failed = true;
     app.pause();
     $('problem').textContent = text;
-    $('problem').hidden = false;
+    $('problem').hidden = view === 'field';
   }
 
   // ---- controls
@@ -346,6 +397,7 @@
     choose('kinds', (v) => [v, now.budget, now.steps]);
     choose('budgets', (v) => [now.kind, v, now.steps]);
     $('another').addEventListener('click', (e) => { another(); release(e, e.currentTarget); });
+    $('see-all').addEventListener('click', () => app.field());
     $('play').addEventListener('click', () => app[now.playing ? 'pause' : 'play']());
     $('timeline').addEventListener('input', (e) => app.seek(e.target.value / 1000));
     $('speed').addEventListener('change', (e) => app.speed(e.target.value));
@@ -369,7 +421,7 @@
     $('map-note').textContent = index.reveal === 'hidden' ? 'Agents are not shown these steps.' : '';
 
     document.addEventListener('keydown', (e) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (view === 'field' || e.altKey || e.ctrlKey || e.metaKey) return;
       const on = e.target.closest?.('button, select');
       if (e.key === 'Escape') { focusLane(null); return; }
       if (e.key === ' ' && !on) {
@@ -392,6 +444,10 @@
     index = value;
     wire();
     buildLanes();
+    all = Race.fieldView({
+      index, names: (id) => NAMES[id] ?? id, teams: colours, outcomes: RESULT, calm, phone, watch, back: () => app.back(),
+    });
+    $('see-all').disabled = false;
     return app.open(OPENING.kind, OPENING.budget, OPENING.steps);
   }).catch((e) => {
     fail('The data did not load. Run the viewer command again, then load this page again.');

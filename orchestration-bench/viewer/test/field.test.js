@@ -1,0 +1,166 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const Race = require('../js/core.js');
+require('../js/field.js');
+
+const IDS = ['single', 'manager', 'manager_cheap_workers', 'best_of_3'];
+const half = (steps, lo, hi, state) => ({ steps, lo, hi, state });
+
+// Two setups on three levels: 2 of 5, 0 of 1 and 40 of 40 runs finished, then 1 of 40, 3 of 3 and 5 of 7.
+function small(halves = [half(4.26, 3.04, 5.96, 'on'), null]) {
+  const cells = [[[2, 5], [0, 1], [40, 40]], [[1, 40], [3, 3], [5, 7]]];
+  const runs = [];
+  cells.forEach((levels, s) => levels.forEach(([wins, n], level) => {
+    for (let task = 0; task < n; task++) runs.push([s, 0, 0, level, task, task < wins ? 0 : 1 + (task % 2), 3, 0.1, 60]);
+  }));
+  runs.push([0, 1, 0, 0, 0, 0, 3, 0.1, 60], [0, 0, 1, 0, 0, 0, 3, 0.1, 60]);              // another kind, another budget
+  const setups = {};
+  ['a', 'b'].forEach((id, s) => { setups[id] = { wins: cells[s].map((c) => c[0]), runs: cells[s].map((c) => c[1]), half: halves[s] }; });
+  return {
+    setups: [{ id: 'a', kind: 'single' }, { id: 'b', kind: 'manager' }], levels: [3, 6, 40], kinds: ['loose', 'tight'],
+    budgets: ['0.50', '2.00'], runs, races: {}, scores: { 'loose|0.50': { setups, verdicts: { b: 'beats neither; as stored' } } },
+  };
+}
+
+const INDEX = path.join(__dirname, '../../build/viewer/data/index.js');
+function real() {
+  if (!fs.existsSync(INDEX)) return null;
+  vm.runInThisContext(fs.readFileSync(INDEX, 'utf8'));
+  return Race.get('index');
+}
+const choices = (index) => index.kinds.flatMap((k) => index.budgets.map((b) => [k, b]));
+
+function closest(lights) {
+  let least = Infinity;
+  lights.forEach((a, i) => lights.slice(i + 1).forEach((b) => { least = Math.min(least, Math.hypot(a.x - b.x, a.y - b.y)); }));
+  return least;
+}
+
+test('one light for each run of that kind, budget and setup, and no other', () => {
+  const index = small();
+  const all = Race.fieldLayout(index, 'loose', '0.50', ['a', 'b'], 700, 300);
+  assert.equal(all.lights.length, 96);
+  assert.deepEqual(all.counts, [[5, 1, 40], [40, 3, 7]]);
+  for (const l of all.lights) {
+    const r = index.runs[l.run];
+    assert.deepEqual([r[0], r[1], r[2], r[3], r[5]], [['a', 'b'].indexOf(l.setup), 0, 0, l.level, l.outcome]);
+  }
+  const one = Race.fieldLayout(index, 'loose', '0.50', ['b'], 700, 300);
+  assert.equal(one.lights.length, 50);
+  assert.ok(one.lights.every((l) => l.setup === 'b'));
+});
+
+test('lights keep clear of one another and stay inside, on a narrow and a wide field', () => {
+  const index = real();
+  for (const width of [360, 1100]) {
+    const cases = [[small(), 'loose', '0.50', ['a', 'b']]];
+    if (index) cases.push(...choices(index).map(([k, b]) => [index, k, b, IDS]));
+    for (const [from, kind, budget, setups] of cases) {
+      const { lights } = Race.fieldLayout(from, kind, budget, setups, width, 400);
+      assert.ok(closest(lights) >= 5, `${width} px, ${kind} ${budget}: ${closest(lights)}`);
+      assert.ok(lights.every((l) => l.x > 2 && l.x < width - 2 && l.y > 2 && l.y < 398));
+    }
+  }
+});
+
+test('the line is at the share finished, over the finished lights and under the others', () => {
+  const f = Race.fieldLayout(small(), 'loose', '0.50', ['a', 'b'], 700, 300);
+  assert.deepEqual(f.lines.map((l) => l.setup), ['a', 'b']);
+  assert.deepEqual(f.lines[0].points.map((p) => [p.share, p.n]), [[2 / 5, 5], [0, 1], [1, 40]]);
+  assert.deepEqual(f.lines[1].points.map((p) => [p.share, p.n]), [[1 / 40, 40], [1, 3], [5 / 7, 7]]);
+  for (const line of f.lines) {
+    line.points.forEach((p, level) => {
+      for (const l of f.lights.filter((x) => x.setup === line.setup && x.level === level)) {
+        assert.ok(l.outcome === 0 ? l.y >= p.y + 4 : l.y <= p.y - 4, `${line.setup} ${level}`);
+        assert.ok(Math.abs(l.x - p.x) <= f.cell / 2);
+      }
+    });
+    const by = [...line.points].sort((a, b) => a.share - b.share);
+    const slope = (by[2].y - by[0].y) / (by[2].share - by[0].share);
+    assert.ok(slope < 0 && Math.abs(by[0].y + slope * (by[1].share - by[0].share) - by[1].y) < 1e-6);      // one even scale
+  }
+});
+
+test('shares and counts are those of the scoring', () => {
+  const index = real();
+  if (!index) return;
+  for (const [kind, budget] of choices(index)) {
+    const f = Race.fieldLayout(index, kind, budget, IDS, 700, 400), cell = index.scores[`${kind}|${budget}`];
+    IDS.forEach((id, i) => {
+      assert.deepEqual(f.counts[i], cell.setups[id].runs);
+      assert.deepEqual(f.lines[i].points.map((p) => p.share), cell.setups[id].wins.map((w, k) => w / cell.setups[id].runs[k]));
+      index.levels.forEach((_, k) => {
+        const here = f.lights.filter((l) => l.setup === id && l.level === k);
+        assert.equal(here.length, cell.setups[id].runs[k]);
+        assert.equal(here.filter((l) => l.outcome === 0).length, cell.setups[id].wins[k]);
+      });
+    });
+    assert.deepEqual(f.verdicts, IDS.map((id) => cell.verdicts[id] ?? null));
+  }
+});
+
+test('the score in words: on the ladder, off it, or none', () => {
+  const texts = (...halves) => Race.fieldLayout(small(halves), 'loose', '0.50', ['a', 'b'], 700, 300).scores.map((s) => s.text);
+  assert.deepEqual(texts(half(16.2596, 10.028, 25.452, 'on'), null), ['16.3 (10.0 to 25.5)', 'no score']);
+  assert.deepEqual(texts(half(0, 0, 4, 'below'), half(80, 30, 90, 'above')), ['below 3', 'above 40']);
+  // An end of the range off the ladder has no number: the scoring writes 0 there for "never finishes half".
+  assert.deepEqual(texts(half(5.33, 0, 8.28, 'on'), half(30, 9, 61, 'on')), ['5.3 (below 3 to 8.3)', '30.0 (9.0 to above 40)']);
+});
+
+test('a score lies on the axis of the levels, and never off it', () => {
+  const at = (h) => Race.fieldLayout(small([h, null]), 'loose', '0.50', ['a', 'b'], 700, 300);
+  const f = at(half(6, 3, 40, 'on')), [a, b, c] = f.lines[0].points.map((p) => p.x);
+  assert.deepEqual([f.scores[0].x, f.scores[0].from, f.scores[0].to].map(Math.round), [b, a, c].map(Math.round));
+  assert.deepEqual([f.scores[0].openLeft, f.scores[0].openRight], [false, false]);
+  const mid = at(half(Math.sqrt(18), 3, 6, 'on')).scores[0];
+  assert.ok(Math.abs(mid.x - (a + b) / 2) < 1e-6);                             // even steps are even ratios
+  const off = at(half(5, 0, 70, 'on')).scores[0];
+  assert.ok(off.from >= 0 && off.from < a && off.to > c && off.to <= 700 && off.openLeft && off.openRight);
+  for (const h of [half(0, 0, 4, 'below'), half(90, 20, 95, 'above')]) assert.equal(at(h).scores[0].x, null);
+  assert.deepEqual([f.scores[1].x, f.scores[1].from, f.scores[1].to], [null, null, null]);
+});
+
+test('a kind and budget without scores or runs gives an empty field', () => {
+  const f = Race.fieldLayout(small(), 'tight', '2.00', ['a', 'b'], 700, 300);
+  assert.equal(f.lights.length, 0);
+  assert.deepEqual(f.counts, [[0, 0, 0], [0, 0, 0]]);
+  assert.deepEqual(f.lines.map((l) => l.points.length), [0, 0]);
+  assert.deepEqual(f.scores.map((s) => s.text), ['no score', 'no score']);
+  assert.deepEqual(f.verdicts, [null, null]);
+});
+
+test('a tap takes the nearest light', () => {
+  const lights = [{ x: 10, y: 10 }, { x: 30, y: 10 }, { x: 30, y: 40 }];
+  assert.equal(Race.nearestLight(lights, 22, 12), 1);
+  assert.equal(Race.nearestLight(lights, 500, 500), 2);
+  assert.equal(Race.nearestLight([], 1, 1), -1);
+});
+
+test('arrow keys go the way they point, and reach every light', () => {
+  const index = real();
+  const cases = [[small(), 'loose', '0.50', ['a', 'b'], 700]];
+  if (index) for (const width of [670, 700]) cases.push(...choices(index).map(([k, b]) => [index, k, b, IDS, width]));
+  for (const [from, kind, budget, setups, width] of cases) {
+    const { lights } = Race.fieldLayout(from, kind, budget, setups, width, 400);
+    const seen = new Set([0]), queue = [0];
+    while (queue.length) {
+      const i = queue.pop(), a = lights[i];
+      for (const [key, dx, dy] of [['ArrowLeft', -1, 0], ['ArrowRight', 1, 0], ['ArrowUp', 0, -1], ['ArrowDown', 0, 1]]) {
+        const j = Race.stepLight(lights, i, key), b = lights[j];
+        assert.ok(j === i || (b.x - a.x) * dx + (b.y - a.y) * dy > 0, key);
+        if (!seen.has(j)) { seen.add(j); queue.push(j); }
+      }
+    }
+    assert.equal(seen.size, lights.length, `${kind} ${budget} ${width}`);
+  }
+});
+
+test('a run in words', () => {
+  const index = small();
+  index.runs[0] = [0, 0, 0, 2, 4, 1, 3, 0.3456, 265.9];
+  assert.equal(Race.runWords(index, 0, 'Single agent', ['Finished', 'Handed in a wrong answer', 'Out of money']),
+    'Single agent, 40 steps, task 5: Handed in a wrong answer, $0.35, 4:25');
+});
