@@ -346,6 +346,7 @@
       f = Race.fieldLayout(index, kind, budget, setups, w, 100);              // for its texts
       const said = strip(0, beside ? 'title beside' : 'title', make('h2', { textContent: UNIT }),
         make('p', { textContent: 'Where the range is wide, only the range is shown.' }),
+        ...(small && w > plot.clientWidth ? [make('p', { className: 'slide', textContent: 'Slide sideways to see every level.' })] : []),
         ...(f.scores.some((s) => s.ceiling !== null) ? [make('p', { className: 'whole', textContent: "The checker's pick is a ceiling: the best the tries could have done had they picked perfectly." })] : []));
       said.firstChild.style.maxWidth = `${plot.clientWidth - (small ? 32 : 56)}px`;
       const told = f.scores.map((s) => strip(0, 'score', make('div', { className: 'own' }, called(s.setup), ' ', make('span', { className: 'value', textContent: s.text })),
@@ -353,11 +354,11 @@
       for (const e of told) e.firstChild.style.maxWidth = `${small ? plot.clientWidth - 32 : left - 34}px`;
       $('labels').replaceChildren(said, ...told);
       const high = (e) => Math.ceil(e.getBoundingClientRect().height);
-      const title = 6 + high(said.firstChild) + (small ? 26 : 24);
+      const title = 6 + high(said.firstChild) + (small ? 26 : 22);
       let below = title;                    // from the last row of lights
       const places = told.map((e) => {
         const own = high(e.querySelector('.own')), at = below;
-        below += small ? Math.max(own + 22, high(e.firstChild)) + 6 : Math.max(36, high(e.firstChild)) + 6;
+        below += small ? Math.max(own + 22, high(e.firstChild)) + 6 : Math.max(36, high(e.firstChild)) + 4;
         return { at, mark: at + (small ? own + 10 : 19) };       // the bar is under a score's words on the phone, and beside them on the big screen
       });
       const least = head + foot + (small ? 86 : 58), under = below + 2;
@@ -367,7 +368,7 @@
       size = { w, h: axis + h + under };
       bars = { top: h + title, title, marks: places.map((p) => h + p.mark), end: h + below };
       sheet.style.cssText = `width:${w}px;height:${size.h}px`;
-      const labels = [Object.assign(strip(small ? 2 : 6, 'dim', 'Steps in the task'), { ariaHidden: 'true' })];
+      const labels = [Object.assign(strip(small ? 2 : 6, 'dim', 'Steps in the task', ...(small && w > plot.clientWidth ? [make('span', { className: 'slide', textContent: ', slide sideways for more' })] : [])), { ariaHidden: 'true' })];
       index.levels.forEach((n, i) => labels.push(at(f.xs[i], small ? 23 : 5, 'level', String(n))));
       const marks = [], rowNames = [];
       f.rows.forEach((row, i) => {
@@ -387,8 +388,16 @@
       told.forEach((e, i) => { e.style.top = `${axis + h + places[i].at}px`; });
       labels.push(said, ...told);
       $('labels').replaceChildren(...labels);
+      const [levels, scale] = $('plot-more').children;           // an arrow at each of the two axes
+      levels.style.top = `${small ? 35 : 16}px`;
+      scale.style.top = `${axis + bars.top - 11}px`;
+      $('plot-more').style.height = `${size.h}px`;
+      more();
       point();
     }
+
+    // Shows at the plot's right edge that it goes on that way.
+    function more() { $('plot-more').hidden = plot.scrollWidth - plot.clientWidth - plot.scrollLeft < 4; }
 
     // What we set the world up to show: each sentence, and under one that the scoring has no verdict on, the two scores
     // or, of short tasks, the two counts.
@@ -601,6 +610,7 @@
       const raced = f.lights.findIndex((l) => landed.has(l.run));
       pick(picked < 0 ? Math.max(0, raced) : Race.stepLight(f.lights, picked, e.key));
     });
+    plot.addEventListener('scroll', more, { passive: true });
     $('watch').addEventListener('click', watchPicked);
     $('back').addEventListener('click', back);
     $('as-table').addEventListener('click', () => {

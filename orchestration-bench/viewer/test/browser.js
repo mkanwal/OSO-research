@@ -1448,7 +1448,7 @@ async function small(browser) {
     && [b.top + 2, b.bottom - 2].every((y) => e.contains(document.elementFromPoint((b.left + b.right) / 2, y))); });
   // A panel is whole, or says that it goes on, until its end is reached.
   const goesOn = (page, q) => page.locator(q).evaluate(async (e) => {
-    const cue = () => { const c = e.querySelector('.cue'); if (!c?.checkVisibility({ visibilityProperty: true })) return false; const b = c.getBoundingClientRect(), p = e.getBoundingClientRect(); return b.bottom <= p.bottom + 1 && b.bottom > p.bottom - 24 && b.height > 20 && c.innerText !== ''; };
+    const cue = () => { const c = e.querySelector('.cue'); if (!c?.checkVisibility({ visibilityProperty: true })) return false; const b = c.getBoundingClientRect(), p = e.getBoundingClientRect(); return b.bottom <= p.bottom + 1 && b.bottom > p.bottom - 2 && b.height > 20 && c.innerText !== ''; };
     const seen = { over: e.scrollHeight - e.clientHeight, start: cue() };
     e.scrollTop = 1e5;
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -1477,6 +1477,8 @@ async function small(browser) {
           if (!phone) {
             const card = await goesOn(page, '#card');
             check("the world's card is whole, or shows that it goes on", card.ok, card);
+            const clear = await page.evaluate(() => { const c = document.querySelector('#card'), e = document.querySelector('#card-changed').getBoundingClientRect(); c.scrollTop = 0; const now = document.querySelector('#card-changed').getBoundingClientRect(), q = c.querySelector('.cue'), over = c.scrollHeight - c.clientHeight > 8; return [now.bottom, over ? q.getBoundingClientRect().top + 14 : c.getBoundingClientRect().bottom, e.height]; });
+            check('what we set up and what was changed are in view before it scrolls', clear[0] <= clear[1], clear);
           }
           await page.click('#card-close');
         }
@@ -1557,7 +1559,7 @@ async function small(browser) {
       screen = `${size.width} px`;
       for (const part of [race, honesty, key, noIndex, access, captions, allRuns, planted, worlds]) if (!parts || parts.includes(part.name)) await part(browser, size);
     }
-    if (parts?.includes('small')) await small(browser);          // still to be met
+    if (!parts || parts.includes('small')) await small(browser);
     console.log(parts ? `the checks of ${parts.join(', ')} passed` : 'all checks passed');
   } catch (e) {
     console.error(e.message);

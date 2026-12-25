@@ -121,10 +121,11 @@
         }) };
       }
       const each = h / 3, fuse = w * 0.317;                 // one above another, each under its name and its short fuse
+      const beside = each < 40 ? 116 : 0;                   // on a short screen there is no room under the name: the map starts after it
       return { copies: [0, 1, 2].map((i) => {
         const y = i * each;
-        const own = copy(-3, y + 11, w + 6, each - 16, { x: w - fuse, y: y + 6, w: fuse }, { x: 0, y: y + 6 }, true);
-        return { ...own, frame: { x: own.x, y: y - 2, w: own.w, h: each - 2 } };        // an outline goes around the name too
+        const own = copy(beside - 3, y + (beside ? 7 : 11), w - beside + 6, each - (beside ? 9 : 16), { x: w - fuse, y: y + 6, w: fuse }, { x: 0, y: y + (beside ? each / 2 + 2 : 6) }, true);
+        return { ...own, frame: { x: -3, y: y - 2, w: w + 6, h: each - 2 } };        // an outline goes around the name too
       }) };
     }
     const side = kind === 'manager' ? 58 : 0;               // the manager sits beside the map

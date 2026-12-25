@@ -41,6 +41,7 @@
       <button id="more-about" type="button" aria-expanded="false" aria-controls="card-rest">More about this world</button>
     </div>
     <div id="card-rest" hidden></div>
+    <span class="cue" aria-hidden="true">More below</span>
   </section>
 
   <div id="lanes"></div>
@@ -52,10 +53,11 @@
 
   <div id="reading">
     <p id="map-note"></p>
-    <button id="marks" type="button" aria-expanded="false" aria-controls="marks-note">What the marks mean</button>
+    <button id="marks" type="button" aria-label="What the marks mean" aria-expanded="false" aria-controls="marks-note">What the marks mean</button>
     <section id="marks-note" aria-labelledby="marks-title" hidden>
       <header><h2 id="marks-title">What the marks mean</h2><button id="marks-close" type="button" aria-label="Close the key to the marks">Close</button></header>
       <ul></ul>
+      <span class="cue" aria-hidden="true">More below</span>
     </section>
   </div>
 
@@ -109,6 +111,7 @@
         <div id="labels"></div>
       </div>
     </div>
+    <div id="plot-more" aria-hidden="true" hidden><i></i><i></i></div>
     <div id="under">
       <p id="field-note"></p>
       <button id="as-table" type="button" aria-expanded="false" aria-controls="field-table">Show as a table</button>

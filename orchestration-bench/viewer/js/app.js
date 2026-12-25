@@ -378,6 +378,7 @@
   function showRest(on) {
     $('card-rest').hidden = !on;
     $('more-about').setAttribute('aria-expanded', String(on));
+    cue($('card'));
   }
 
   // The card is read before a race, not over it: opening it pauses the race, and playing closes it.
@@ -538,7 +539,13 @@
     from.after(note);                       // next in line for the keyboard
     from.setAttribute('aria-expanded', 'true');
     note.hidden = false;
-    if (note === $('marks-note')) drawKey();
+    if (note !== $('marks-note')) return;
+    drawKey();
+    // On the phone the key stands on the play bar, which may have gone up with the page: back, as far as there is page.
+    const bar = $('transport').getBoundingClientRect();
+    if (phone.matches && bar.bottom < innerHeight) scrollBy(0, bar.bottom - innerHeight);
+    note.scrollTop = 0;
+    cue(note);
   }
 
   function closeNote(back = false) {
@@ -555,6 +562,16 @@
       Race.drawMark(sample, mark, [...colours.values()], 66, 66, Math.min(3, devicePixelRatio || 1));
       return make('li', {}, sample, make('span', { textContent: mark.words }));
     }));
+  }
+
+  // A panel that is taller than its place says so at its lower edge, until its end is in view.
+  function cue(panel) {
+    panel.classList.toggle('goes-on', panel.scrollHeight - panel.clientHeight - panel.scrollTop > 8);
+  }
+
+  // The button of the key and the key: on the phone in the play bar, which is always in reach, under a full screen lane too.
+  function placeKey() {
+    if (phone.matches) $('transport').append($('marks'), $('marks-note')); else $('map-note').after($('marks'), $('marks-note'));
   }
 
   // ---- controls
@@ -612,6 +629,11 @@
     });
     try { showCaptions(localStorage.getItem(REMEMBERED) !== 'off'); } catch { /* shown */ }
     wireWorlds(release);
+    placeKey();
+    for (const id of ['card', 'marks-note']) {
+      $(id).addEventListener('scroll', () => cue($(id)), { passive: true });
+      new ResizeObserver(() => cue($(id))).observe($(id));
+    }
     $('marks').addEventListener('click', (e) => (opener === e.currentTarget ? closeNote(true) : openNote(e.currentTarget, $('marks-note'))));
     for (const id of ['badge-close', 'marks-close']) $(id).addEventListener('click', () => closeNote(true));
     // before anything else on the page hears of the key, which would act on it too
@@ -634,10 +656,12 @@
     });
     calm.addEventListener('change', () => { if (calm.matches) app.pause(); });
     phone.addEventListener('change', () => {
+      closeNote();
       focusLane(null);
+      placeKey();
       lanes.forEach((l) => { l.open.disabled = !phone.matches; });      // only the phone has a full screen for a lane
     });
-    document.fonts?.ready.then(draw);
+    document.fonts?.ready.then(() => { draw(); cue($('card')); });
   }
 
   Race.load('sets').then((value) => {
