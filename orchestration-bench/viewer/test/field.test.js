@@ -7,7 +7,7 @@ const Race = require('../js/core.js');
 require('../js/field.js');
 
 const IDS = ['single', 'manager', 'manager_cheap_workers', 'best_of_3'];
-const half = (steps, lo, hi, state) => ({ steps, lo, hi, state });
+const half = (steps, lo, hi, state, middle = true) => ({ steps, lo, hi, state, middle });
 
 // Two setups on three levels: 2 of 5, 0 of 1 and 40 of 40 runs finished, then 1 of 40, 3 of 3 and 5 of 7.
 function small(halves = [half(4.26, 3.04, 5.96, 'on'), null]) {
@@ -108,6 +108,30 @@ test('the score in words: on the ladder, off it, or none', () => {
   assert.deepEqual(texts(half(0, 0, 4, 'below'), half(80, 30, 90, 'above')), ['below 3', 'above 40']);
   // An end of the range off the ladder has no number: the scoring writes 0 there for "never finishes half".
   assert.deepEqual(texts(half(5.33, 0, 8.28, 'on'), half(30, 9, 61, 'on')), ['5.3 (below 3 to 8.3)', '30.0 (9.0 to above 40)']);
+});
+
+test('where the scoring gives no middle, only the range is shown, in words and as a mark', () => {
+  const wide = (steps, lo, hi, state) => Race.fieldLayout(small([half(steps, lo, hi, state, false), null]), 'loose', '0.50', ['a', 'b'], 700, 300).scores[0];
+  assert.equal(wide(16.2596, 10.028, 25.452, 'on').text, '10.0 to 25.5');
+  assert.equal(wide(5.33, 0, 8.28, 'on').text, 'below 3 to 8.3');
+  assert.equal(wide(50, 9, 61, 'above').text, '9.0 to above 40');
+  assert.equal(wide(0, 0, 0, 'below').text, 'below 3');
+  const s = wide(16.2596, 10.028, 25.452, 'on');
+  assert.equal(s.x, null);
+  assert.ok(s.from < s.to);
+});
+
+test('every score of the export says whether it has a middle, and the page follows it', () => {
+  const index = real();
+  if (!index) return;
+  for (const [kind, budget] of choices(index)) {
+    for (const s of Race.fieldLayout(index, kind, budget, IDS, 700, 400).scores) {
+      const { middle } = index.scores[`${kind}|${budget}`].setups[s.setup].half;
+      assert.equal(typeof middle, 'boolean');
+      assert.equal(s.x !== null, middle);
+      assert.equal(s.text.includes('('), middle);
+    }
+  }
 });
 
 test('a score lies on the axis of the levels, and never off it', () => {

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from toy_run import BEST, HERE, MANAGER, SINGLE, Client, right, run, task, wrong
 
-from orchbench import store, viewer
+from orchbench import report, store, viewer
 from orchbench.__main__ import main
 from orchbench.money import dollars
 
@@ -285,11 +285,23 @@ def test_scores_are_copied_not_recomputed(folder, tmp_path):
     assert list(index["scores"]) == ["loose|0.50", "tight|0.50"]
     for cell, got in zip(cells, index["scores"].values()):
         for s, scored in cell["setups"].items():
-            half = scored["fit"] and {k: scored["fit"]["half"][k] for k in ("steps", "lo", "hi", "state")}
+            half = scored["fit"] and {**{k: scored["fit"]["half"][k] for k in ("steps", "lo", "hi", "state")},
+                                      "middle": report.has_middle(scored["fit"]["half"], cell["steps"])}
             assert got["setups"][s] == {"wins": scored["wins"], "runs": scored["runs"], "half": half}
         assert got["verdicts"] == {s: v["text"] for s, v in cell["verdicts"].items()} and got["verdicts"]
     assert index["scores"]["loose|0.50"]["setups"]["manager"]["half"] is None
     assert index["scores"]["loose|0.50"]["setups"]["single"]["wins"] == [1, 2]
+
+
+@pytest.mark.parametrize("lo, hi, middle", [(7.5, 10.8, True), (10.0, 25.5, False), (0.0, 8.3, False),
+                                            (0.0, 0.0, False), (50.0, 60.0, False)])
+def test_a_middle_is_marked_only_where_the_report_gives_one(lo, hi, middle):
+    levels = [3, 4, 6, 9, 13, 19, 28, 40]
+    half = {"q": 0.5, "steps": (lo + hi) / 2, "lo": lo, "hi": hi, "state": "on"}
+    cell = {"steps": levels, "verdicts": {},
+            "setups": {"single": {"wins": [5] * 8, "runs": [10] * 8, "fit": {"half": half}}}}
+    got = viewer.scores_of(cell, levels)["setups"]["single"]["half"]
+    assert got["middle"] is middle and ("middle" in report._steps(half, levels)) is middle
 
 
 def test_the_page_is_copied_beside_the_data_when_there_is_one(folder, tmp_path):

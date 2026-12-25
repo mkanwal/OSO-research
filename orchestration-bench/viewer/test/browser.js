@@ -503,9 +503,12 @@ async function allRuns(browser, size) {
     && told[1].startsWith('Manager + cheap workers') && told[1].endsWith(cell.verdicts.manager_cheap_workers), told);
   const text = (await page.locator('#field').innerText()).replace(/\s+/g, ' ');
   for (const words of ['Task length finished half the time (steps)', 'What the scoring says', 'Finished', 'Handed in a wrong answer', 'Out of money',
-    'Each light is one recorded run of a simulated agent team. Levels have different numbers of runs.', '16.3 (10.0 to 25.5)', '5.3 (below 3 to 8.3)']) {
+    'Each light is one recorded run of a simulated agent team. Levels have different numbers of runs.', 'Where the range is wide, only the range is shown.', '8.8 (7.5 to 10.8)']) {
     check(`it says "${words}"`, text.includes(words), text);
   }
+  const scored = await page.locator('.score .value').allTextContents();
+  check('a wide range stands alone', JSON.stringify(scored)
+    === JSON.stringify(['10.0 to 25.5', '10.6 to 25.7', 'below 3 to 8.3', '8.8 (7.5 to 10.8)']), scored);
   const counts = await page.locator('#labels .n').allTextContents();
   check('the number of runs is printed for each setup and level', JSON.stringify(counts)
     === JSON.stringify(index.setups.flatMap((s) => cell.setups[s.id].runs.map((n) => `${n} runs`))), counts);

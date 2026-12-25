@@ -13,16 +13,26 @@ def _table(head: list[str], rows: list[list]) -> list[str]:
     return ["| " + " | ".join(map(cell, row)) + " |" for row in (head, ["---"] * len(head), *rows)] + [""]
 
 
-def _steps(crossing: dict, ladder: list[int]) -> str:
-    """'7.1 to 12.0, middle 9.2', with anything off the ladder said in words. No middle where the interval is over 1.5
-    rungs wide: it would look like a finding, and can be well off."""
-    def show(n):
-        return f"below {ladder[0]}" if n < ladder[0] else f"above {ladder[-1]}" if n > ladder[-1] else f"{n:.1f}"
+def _show(n: float, ladder: list[int]) -> str:
+    return f"below {ladder[0]}" if n < ladder[0] else f"above {ladder[-1]}" if n > ladder[-1] else f"{n:.1f}"
+
+
+def has_middle(crossing: dict, ladder: list[int]) -> bool:
+    """Whether a middle may be shown. Not where the interval is over 1.5 rungs wide: it would look like a finding, and
+    can be well off. Nor where both ends read the same."""
     lo, hi = crossing["lo"], crossing["hi"]
-    if show(lo) == show(hi):
-        return show(lo)
+    if _show(lo, ladder) == _show(hi, ladder):
+        return False
     rungs = max(1, len(ladder) - 1) * math.log(hi / max(lo, 0.1)) / max(math.log(ladder[-1] / ladder[0]), 1e-9)
-    return f"{show(lo)} to {show(hi)}" + (f", middle {show(crossing['steps'])}" if rungs <= 1.5 else "")
+    return rungs <= 1.5
+
+
+def _steps(crossing: dict, ladder: list[int]) -> str:
+    """'7.1 to 12.0, middle 9.2', with anything off the ladder said in words, and the middle only if it may be shown."""
+    mid, lo, hi = (_show(crossing[k], ladder) for k in ("steps", "lo", "hi"))
+    if lo == hi:
+        return lo
+    return f"{lo} to {hi}" + (f", middle {mid}" if has_middle(crossing, ladder) else "")
 
 
 def _amount(value: float, column: str) -> str:

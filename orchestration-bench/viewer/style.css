@@ -113,6 +113,7 @@ h1 { font-size: 20px; font-weight: 600; }
 .strip.dim, #field-note { color: var(--dim); }
 #field .name { font-weight: 600; font-size: 16px; }
 #field h2 { font-size: 16px; font-weight: 600; }
+.title p { color: var(--dim); font: 400 15px/1.35 var(--text); }
 .score .value { margin-left: 10px; }
 #labels > *, #field-side { transition: opacity 0.35s; }
 #field[data-part="lanes"] #labels > *, #field[data-part="flight"] :is(.n, .score, .title), #field:is([data-part="lanes"], [data-part="flight"]) #field-side,

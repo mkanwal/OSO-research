@@ -5,7 +5,7 @@ import shutil
 from fractions import Fraction
 from pathlib import Path
 
-from orchbench import store
+from orchbench import report, store
 from orchbench.config import load_ladder
 from orchbench.money import dollars
 from orchbench.run import read_log
@@ -150,8 +150,11 @@ def scores_of(cell: dict, levels: list[int]) -> dict:
         by_steps = dict(zip(cell["steps"], counts))
         return [by_steps.get(n, 0) for n in levels]
 
-    return {"setups": {s: {"wins": along(x["wins"]), "runs": along(x["runs"]),
-                           "half": x["fit"] and {k: x["fit"]["half"][k] for k in ("steps", "lo", "hi", "state")}}
+    def half(fit):                          # "middle": whether the report gives the middle, or the range alone
+        return fit and {**{k: fit["half"][k] for k in ("steps", "lo", "hi", "state")},
+                        "middle": report.has_middle(fit["half"], cell["steps"])}
+
+    return {"setups": {s: {"wins": along(x["wins"]), "runs": along(x["runs"]), "half": half(x["fit"])}
                        for s, x in cell["setups"].items()},
             "verdicts": {s: v["text"] for s, v in cell["verdicts"].items()}}
 

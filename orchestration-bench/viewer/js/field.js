@@ -86,11 +86,13 @@
       const half = scored?.setups[setup]?.half;
       if (!half) return { setup, text: 'no score', lo: null, hi: null, x: null, from: null, to: null };
       const at = (n) => (n < first ? ends[0] : n > last ? ends[1] : place(levels, xs, n));
-      const on = half.state === 'on';
+      const on = half.state === 'on', low = words(half.lo), high = words(half.hi);
+      const range = low === high ? low : `${low} to ${high}`;
       return {
         setup, lo: half.lo, hi: half.hi,
-        text: on ? `${half.steps.toFixed(1)} (${words(half.lo)} to ${words(half.hi)})` : `${half.state} ${half.state === 'below' ? first : last}`,
-        x: on ? at(half.steps) : null, from: at(half.lo), to: at(half.hi), openLeft: half.lo < first, openRight: half.hi > last,
+        // the scoring says whether the middle may be shown; where the range is wide it would look like a finding
+        text: !half.middle ? range : on ? `${half.steps.toFixed(1)} (${range})` : `${half.state} ${half.state === 'below' ? first : last}`,
+        x: on && half.middle ? at(half.steps) : null, from: at(half.lo), to: at(half.hi), openLeft: half.lo < first, openRight: half.hi > last,
       };
     });
     return {
@@ -291,13 +293,13 @@
       if (!w) return;
       const head = small ? 27 : 6, foot = 21, left = small ? 0 : 214;
       axis = small ? 48 : 30;
-      const title = small ? 34 : 30, step = small ? 46 : 38;
+      const title = small ? 56 : 51, step = small ? 46 : 38;
       const least = head + foot + (small ? 86 : 58), under = title + step * setups.length + 6;
       const rowH = Math.max(least, small ? 0 : Math.floor((plot.clientHeight - axis - under) / setups.length));
       const h = rowH * setups.length;
       f = Race.fieldLayout(index, kind, budget, setups, w - (small ? 16 : 18), h, { head, foot, left: left + (small ? 16 : 0) });
       size = { w, h: axis + h + under };
-      bars = { top: h + title, step, mark: small ? 33 : 19 };
+      bars = { top: h + title, title, step, mark: small ? 33 : 19 };
       sheet.style.cssText = `width:${w}px;height:${size.h}px`;
       const labels = [Object.assign(strip(small ? 2 : 6, 'dim', 'Steps in the task'), { ariaHidden: 'true' })];
       index.levels.forEach((n, i) => labels.push(at(f.xs[i], small ? 23 : 5, 'level', String(n))));
@@ -308,7 +310,8 @@
         }
         f.counts[i].forEach((n, level) => labels.push(Object.assign(at(f.xs[level], axis + row.bottom + 1, 'n', `${n} runs`), { id: `n-${i}-${level}` })));
       });
-      labels.push(strip(axis + h + 6, 'title', make('h2', { textContent: 'Task length finished half the time (steps)' })));
+      labels.push(strip(axis + h + 6, 'title', make('h2', { textContent: 'Task length finished half the time (steps)' }),
+        make('p', { textContent: 'Where the range is wide, only the range is shown.' })));
       f.scores.forEach((s, i) => labels.push(strip(axis + bars.top + i * step + (small ? 2 : 0), 'score', called(s.setup), make('span', { className: 'value', textContent: s.text }))));
       $('labels').replaceChildren(...labels);
       point();
@@ -463,7 +466,7 @@
 
     const lightAt = (e) => {
       const box = canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top - axis;
-      return y < 0 || y > bars.top - 30 || x < f.xs[0] - f.cell ? -1 : Race.nearestLight(f.lights, x, y);
+      return y < 0 || y > bars.top - bars.title || x < f.xs[0] - f.cell ? -1 : Race.nearestLight(f.lights, x, y);
     };
     const watchPicked = () => {
       const l = f.lights[picked];
