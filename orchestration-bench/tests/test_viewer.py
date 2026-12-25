@@ -109,6 +109,28 @@ def test_the_handed_in_try_and_the_checkers_try(tmp_path):
     assert [e[3] for e in last] == [0, 2]                       # the check of the answer, once for each try
 
 
+def tries_log(*passing):
+    """Tries 1 and 2 gave the same answer, try 3 another, which was handed in. `passing`: whose final check was ok."""
+    a, b = {"target": "s1"}, {"target": "s2"}
+    log = [{"e": "start", "t": 0, "spec": {"run_id": "hand", "budget_usd": "0.50"}}]
+    for name, pieces in (("root/try1", b), ("root/try2", b), ("root/try3", a), ("root", a)):
+        log.append({"e": "propose", "t": 1, "ctx": name, "pieces": pieces})
+    for name, sha in (("root", "s1"), ("root/try1", "s2"), ("root/try2", "s2")):
+        ok = name in passing
+        log.append({"e": "check", "t": 2, "by": name, "level": "final", "ok": ok,
+                    "pieces": {"target": [sha, "ok" if ok else "wrong"]}, "matched": {"target": "target"} if ok else {}})
+    status = "finished" if "root" in passing else "failed"
+    return log + [{"e": "end", "t": 2, "status": status, "stop": "done", "spent": 0, "wall_s": 2, "steps_standing": 1}]
+
+
+@pytest.mark.parametrize("passing, checker", [(("root", "root/try1"), 2), (("root",), 2),
+                                              (("root/try1", "root/try2"), 0), ((), None)])
+def test_the_checker_agrees_with_an_answer_that_passed(passing, checker):
+    """Of an answer handed in that passed, the page must not say that the checker would have picked another."""
+    tl = viewer.timeline(tries_log(*passing), [("target", [])], BEST)
+    assert (tl["handed"], tl["checker"]) == ([2], checker)
+
+
 def test_a_run_refused_at_once_is_still_a_timeline(tmp_path):
     _, _, tl = made(SINGLE, task(4), tmp_path, budget="0.0001")
     assert not calls(tl) and tl["outcome"] == 2 and tl["spent"] == 0
@@ -277,6 +299,7 @@ def test_scores_are_copied_not_recomputed(folder, tmp_path):
         loose = scores["cells"][0]
         loose["setups"]["single"]["wins"] = [1, 2]                  # not what the runs say
         loose["setups"]["manager"]["fit"] = None
+        loose["setups"]["manager"]["notes"] = ["organisation and model choice together", "unfinished: 3 of 5 runs done"]
         scores["cells"].append({**loose, "reveal": "given", "setups": {}, "verdicts": {}})     # not how these runs were
 
     edit_scores(folder, change)
@@ -289,6 +312,10 @@ def test_scores_are_copied_not_recomputed(folder, tmp_path):
                                       "middle": report.has_middle(scored["fit"]["half"], cell["steps"])}
             assert got["setups"][s] == {"wins": scored["wins"], "runs": scored["runs"], "half": half}
         assert got["verdicts"] == {s: v["text"] for s, v in cell["verdicts"].items()} and got["verdicts"]
+        assert got["notes"] == {s: x["notes"] for s, x in cell["setups"].items()}
+    assert index["scores"]["loose|0.50"]["notes"] == {
+        "single": [], "best_of_3": [],
+        "manager": ["organisation and model choice together", "unfinished: 3 of 5 runs done"]}
     assert index["scores"]["loose|0.50"]["setups"]["manager"]["half"] is None
     assert index["scores"]["loose|0.50"]["setups"]["single"]["wins"] == [1, 2]
 
@@ -299,7 +326,7 @@ def test_a_middle_is_marked_only_where_the_report_gives_one(lo, hi, middle):
     levels = [3, 4, 6, 9, 13, 19, 28, 40]
     half = {"q": 0.5, "steps": (lo + hi) / 2, "lo": lo, "hi": hi, "state": "on"}
     cell = {"steps": levels, "verdicts": {},
-            "setups": {"single": {"wins": [5] * 8, "runs": [10] * 8, "fit": {"half": half}}}}
+            "setups": {"single": {"wins": [5] * 8, "runs": [10] * 8, "fit": {"half": half}, "notes": []}}}
     got = viewer.scores_of(cell, levels)["setups"]["single"]["half"]
     assert got["middle"] is middle and ("middle" in report._steps(half, levels)) is middle
 

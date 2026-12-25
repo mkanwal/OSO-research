@@ -21,7 +21,7 @@ function small(halves = [half(4.26, 3.04, 5.96, 'on'), null]) {
   ['a', 'b'].forEach((id, s) => { setups[id] = { wins: cells[s].map((c) => c[0]), runs: cells[s].map((c) => c[1]), half: halves[s] }; });
   return {
     setups: [{ id: 'a', kind: 'single' }, { id: 'b', kind: 'manager' }], levels: [3, 6, 40], kinds: ['loose', 'tight'],
-    budgets: ['0.50', '2.00'], runs, races: {}, scores: { 'loose|0.50': { setups, verdicts: { b: 'beats neither; as stored' } } },
+    budgets: ['0.50', '2.00'], runs, races: {}, scores: { 'loose|0.50': { setups, verdicts: { b: 'beats neither; as stored' }, notes: { a: [], b: ['one thing', 'another'] } } },
   };
 }
 
@@ -121,7 +121,8 @@ test('how the runs of each setup and level ended, counted from the runs', () => 
 test('the score in words: on the ladder, off it, or none', () => {
   const texts = (...halves) => Race.fieldLayout(small(halves), 'loose', '0.50', ['a', 'b'], 700, 300).scores.map((s) => s.text);
   assert.deepEqual(texts(half(16.2596, 10.028, 25.452, 'on'), null), ['16.3 (10.0 to 25.5)', 'no score']);
-  assert.deepEqual(texts(half(0, 0, 4, 'below'), half(80, 30, 90, 'above')), ['below 3', 'above 40']);
+  assert.deepEqual(texts(half(0, 0, 4, 'below'), half(80, 30, 90, 'above')), ['below 3 (below 3 to 4.0)', 'above 40 (30.0 to above 40)']);
+  assert.deepEqual(texts(half(0, 0, 0, 'below'), half(50, 45, 60, 'above')), ['below 3', 'above 40']);       // as the report: once
   // An end of the range off the ladder has no number: the scoring writes 0 there for "never finishes half".
   assert.deepEqual(texts(half(5.33, 0, 8.28, 'on'), half(30, 9, 61, 'on')), ['5.3 (below 3 to 8.3)', '30.0 (9.0 to above 40)']);
 });
@@ -170,6 +171,13 @@ test('a kind and budget without scores or runs gives an empty field', () => {
   assert.deepEqual(f.lines.map((l) => l.points.length), [0, 0]);
   assert.deepEqual(f.scores.map((s) => s.text), ['no score', 'no score']);
   assert.deepEqual(f.verdicts, [null, null]);
+  assert.deepEqual(f.notes, ['', '']);
+});
+
+test("the scoring's notes on a setup are one sentence, or none", () => {
+  const { notes, verdicts } = Race.fieldLayout(small(), 'loose', '0.50', ['a', 'b'], 700, 300);
+  assert.deepEqual(notes, ['', "The scoring's note: one thing; another."]);
+  assert.deepEqual(verdicts, [null, 'beats neither; as stored']);
 });
 
 test('a tap takes the nearest light', () => {

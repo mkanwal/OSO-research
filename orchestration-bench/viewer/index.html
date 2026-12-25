@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>The race</title>
+<meta name="claude:search" content="A replay of recorded benchmark runs in which teams of simulated AI agents work on the same task side by side, each with the same money. Press play to watch agents move across a map of steps while their money burns down, read short captions, then zoom out to see every run as one light, with scores. Dark neon circuit look; a race visualisation and results dashboard.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Sans:wght@400;500&display=swap">
@@ -28,8 +29,16 @@
   <aside id="side">
     <p id="caption" aria-live="polite" aria-atomic="true">Each moving light is an agent at work. A hollow light is an answer being checked. The burning line is the team's money.</p>
     <ul id="board"></ul>
-    <p id="map-note"></p>
   </aside>
+
+  <div id="reading">
+    <p id="map-note"></p>
+    <button id="marks" type="button" aria-expanded="false" aria-controls="marks-note">What the marks mean</button>
+    <section id="marks-note" aria-labelledby="marks-title" hidden>
+      <header><h2 id="marks-title">What the marks mean</h2><button id="marks-close" type="button" aria-label="Close the key to the marks">Close</button></header>
+      <ul></ul>
+    </section>
+  </div>
 
   <div id="transport">
     <button id="play" type="button" aria-label="Play">
@@ -80,6 +89,7 @@
 
   <aside id="field-side">
     <h2>What the scoring says</h2>
+    <p id="not-resolved">"Not resolved" means these runs cannot tell, not that the two are equal.</p>
     <ul id="verdicts"></ul>
     <p id="no-verdicts" hidden>The scoring gives no verdict here.</p>
   </aside>

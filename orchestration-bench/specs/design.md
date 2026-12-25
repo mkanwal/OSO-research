@@ -23,6 +23,7 @@ The page itself never scrolls sideways. Every control is at least 44 px.
 | Disc in the team's colour | a step that is right |
 | Disc with a thin red ring | it passed the checks an agent can see, but is wrong |
 | Red cross on a step | a check caught it, or it broke at the final check |
+| Second ring around the last step | the last step is the whole answer |
 | Bright light, with a ring that closes | an agent at work on that step; the ring is how far its call has come |
 | Hollow light | its answer is being checked |
 | Bright light without a ring | a call that named no step |

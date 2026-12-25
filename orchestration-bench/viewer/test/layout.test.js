@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const Race = require('../js/core.js');
 require('../js/layout.js');
+require('../js/draw.js');
 const { realTask } = require('./fixture.js');
 
 const chain = (n) => Array.from({ length: n }, (_, i) => [`n${i}`, i ? [`n${i - 1}`] : []]);
@@ -83,6 +84,22 @@ test('layout: a box too low for the usual spacing still holds every step inside 
   assert.equal(points.length, 40);
   for (const p of points) assert.ok(p.x >= 8 && p.x <= 192 && p.y >= 8 && p.y <= 32);
   assert.equal(new Set(points.map((p) => `${p.x},${p.y}`)).size, 40);
+});
+
+test("on a phone each try's name is over its own map, and nearer to it than to the map before", () => {
+  for (const [name, nodes] of SHAPES) {
+    for (const h of [150, 520]) {                             // a lane among three, and on the full screen
+      const { copies } = Race.laneLayout('best_of', nodes, 358, h);
+      const box = ({ points, r }) => [Math.min(...points.map((p) => p.y)) - r, Math.max(...points.map((p) => p.y)) + r];
+      copies.forEach((copy, i) => {
+        const [top] = box(copy), over = copy.label.y - 5, under = copy.label.y + 5, label = `${name}, ${h} px, try ${i + 1}`;
+        assert.ok(under <= top, `${label}: ${under} is not over ${top}`);
+        assert.ok(copy.fuse.y <= top, `${label}: the money too`);
+        if (i) assert.ok(over - box(copies[i - 1])[1] > top - under, `${label}: ${over} after ${box(copies[i - 1])[1]}, ${under} before ${top}`);
+        assert.ok(copy.y >= 0 && copy.y + copy.h <= h + 1e-9, label);
+      });
+    }
+  }
 });
 
 test('layout: the real task', { skip: realTask() ? false : 'no exported data in build/' }, () => {

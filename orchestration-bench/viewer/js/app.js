@@ -35,7 +35,7 @@
   let view = 'race', left = null;           // left: how the race was when all runs were opened
   let captions = [];                        // of the lanes and the task now shown
   let told = -Infinity;                     // when the lanes were last put in words
-  let opener = null;                        // the badge that the note was opened from
+  let opener = null, note = null;           // the note that is open, and the badge or button it was opened from
   const colours = new Map();                // setup id -> its team colour, the same in every lane
 
   // ---- lanes
@@ -108,7 +108,7 @@
     if (lane && !phone.matches) return;
     if (lane || was) closeNote();
     lanes.forEach((l) => { l.el.classList.toggle('focus', l === lane); l.el.inert = !!lane && l !== lane; });
-    for (const id of ['top', 'side', 'choose']) $(id).inert = !!lane;
+    for (const id of ['top', 'side', 'reading', 'choose']) $(id).inert = !!lane;
     // the caption goes where the eyes are: between the full screen lane's map and its words
     if (lane) lane.el.insertBefore($('caption'), lane.stage.nextSibling);
     else if (was) $('side').prepend($('caption'));
@@ -397,31 +397,40 @@
     $('problem').hidden = view === 'field';
   }
 
-  // ---- the badge, and the note it opens
+  // ---- the badge and the key to the marks, and the note that each opens
 
   // With simulated agents the badge is a button that opens the note; otherwise it only says what the runs are.
   function badge(props) {
     if (!index.simulated) return make('p', { ...props, textContent: 'Recorded runs' });
     const b = make('button', { ...props, type: 'button', textContent: 'Simulated agents', ariaExpanded: 'false' });
     b.setAttribute('aria-controls', 'badge-note');
-    b.addEventListener('click', () => (opener === b ? closeNote(true) : openNote(b)));
+    b.addEventListener('click', () => (opener === b ? closeNote(true) : openNote(b, $('badge-note'))));
     return b;
   }
 
-  function openNote(from) {
+  function openNote(from, panel) {
     closeNote();
-    opener = from;
-    from.after($('badge-note'));            // next in line for the keyboard, and in view beside it
+    [opener, note] = [from, panel];
+    from.after(note);                       // next in line for the keyboard
     from.setAttribute('aria-expanded', 'true');
-    $('badge-note').hidden = false;
+    note.hidden = false;
+    if (note === $('marks-note')) drawKey();
   }
 
   function closeNote(back = false) {
     if (!opener) return;
-    $('badge-note').hidden = true;
+    note.hidden = true;
     opener.setAttribute('aria-expanded', 'false');
     if (back) opener.focus({ preventScroll: true });
-    opener = null;
+    opener = note = null;
+  }
+
+  function drawKey() {                      // each time it opens, as the screen may have changed
+    $('marks-note').querySelector('ul').replaceChildren(...Race.marks.map((mark) => {
+      const sample = make('canvas', { role: 'img', ariaLabel: mark.name });
+      Race.drawMark(sample, mark, [...colours.values()], 66, 66, Math.min(3, devicePixelRatio || 1));
+      return make('li', {}, sample, make('span', { textContent: mark.words }));
+    }));
   }
 
   // ---- controls
@@ -457,7 +466,8 @@
     });
     try { showCaptions(localStorage.getItem(REMEMBERED) !== 'off'); } catch { /* shown */ }
     $('badge').replaceWith(badge({ id: 'badge', className: 'badge' }));
-    $('badge-close').addEventListener('click', () => closeNote(true));
+    $('marks').addEventListener('click', (e) => (opener === e.currentTarget ? closeNote(true) : openNote(e.currentTarget, $('marks-note'))));
+    for (const id of ['badge-close', 'marks-close']) $(id).addEventListener('click', () => closeNote(true));
     // before anything else on the page hears of the key, which would act on it too
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !opener) return;
@@ -497,7 +507,8 @@
     $('see-all').disabled = false;
     return app.open(OPENING.kind, OPENING.budget, OPENING.steps);
   }).catch((e) => {
-    fail('The data did not load. Run the viewer command again, then load this page again.');
+    if (!index) $('badge').hidden = $('race').hidden = true;      // neither has anything to show, and no button would work
+    fail('The recorded runs could not be loaded. Reload the page.');
     throw e;
   });
 })();

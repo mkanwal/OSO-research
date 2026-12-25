@@ -120,10 +120,11 @@
           return copy(x - 3, 18, cw + 6, h - 34, { x, y: h - 7, w: cw }, { x, y: 7 }, true);
         }) };
       }
-      const each = h / 3;                                   // one above another, with room for words beside the short fuse
+      const each = h / 3, fuse = w * 0.317;                 // one above another, each under its name and its short fuse
       return { copies: [0, 1, 2].map((i) => {
         const y = i * each;
-        return copy(-3, y, w + 6, each - 15, { x: 0, y: y + each - 9, w: w * 0.317 }, { x: w * 0.317 + 12, y: y + each - 9 }, true);
+        const own = copy(-3, y + 11, w + 6, each - 16, { x: w - fuse, y: y + 6, w: fuse }, { x: 0, y: y + 6 }, true);
+        return { ...own, frame: { x: own.x, y: y - 2, w: own.w, h: each - 2 } };        // an outline goes around the name too
       }) };
     }
     const side = kind === 'manager' ? 58 : 0;               // the manager sits beside the map
@@ -404,6 +405,9 @@
       ring(ctx, home, 15, colour, 1.8, 1, call.p);
       light(ctx, home, 5.2, colour, 1, fx, 0, drawn);
     } else dot(ctx, home, 4, colour, 0.75);
+  }
+
+  function nameManager(ctx, home) {
     ctx.fillStyle = DIM;
     ctx.font = '500 12px "Chakra Petch", ui-sans-serif, system-ui, sans-serif';
     ctx.textAlign = 'center';
@@ -455,6 +459,14 @@
     ctx.fillText(note ? `Try ${i + 1}, ${note}` : `Try ${i + 1}`, label.x, label.y + 4);
   }
 
+  function outline(ctx, { x, y, w, h }) {                   // the try the checker would have picked
+    ctx.setLineDash([5, 4]);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(x - 4, y, w + 8, h - 1);
+    ctx.setLineDash([]);
+  }
+
   // ---- the lane
 
   // `layout` is from Race.laneLayout; `state` is from Race.stateAt, with `fuses` (dollars) and `fx` added.
@@ -482,7 +494,10 @@
       drawn.bright.push(bright);
       drawMap(ctx, copy, state.steps[i], nodes.length - 1, team, fx, i, drawn);
       if (state.outcome === 0 && (!several || picked) && fx.motion && fx.ended < SURGE_FOR) surge(ctx, copy, team, fx.ended, drawn);
-      if (layout.home) drawManager(ctx, layout.home, state.agents, team, fx, drawn);
+      if (layout.home) {
+        drawManager(ctx, layout.home, state.agents, team, fx, drawn);
+        nameManager(ctx, layout.home);
+      }
       for (const a of mine) drawAgent(ctx, copy, layout.home, state.steps[i], a, team, fx, drawn);
       drawCaught(ctx, copy, state.steps[i], fx, i);
       const share = Math.max(0, 1 - state.spent[i] / state.fuses[i]);
@@ -491,16 +506,55 @@
       ctx.globalAlpha = 1;
       if (copy.label) words(ctx, copy.label, i, state, fx);
       if (several && state.over && state.checker === i && !picked) {
-        ctx.setLineDash([5, 4]);
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 1.2;
-        ctx.strokeRect(copy.x - 4, copy.y, copy.w + 8, copy.h - 1);
-        ctx.setLineDash([]);
+        outline(ctx, copy.frame ?? copy);
         drawn.outlined = i;
       }
     });
     ctx.restore();
     return drawn;
+  };
+
+  // ---- the key
+
+  // The marks of the race, each with its name in specs/design.md, its meaning, and how to draw a sample of it around
+  // the middle of a small canvas. The samples come from the brushes of the lanes, so they are the marks themselves.
+  const STILL = { lit: [], wrong: [], broke: [], pulses: [], warned: null, ended: null, tries: [], phase: 0, motion: false };
+  const NOTED = () => ({ redRings: [], crosses: [], agents: [], fuses: [], effects: [] });
+  const SPOT = { points: [{ x: 0, y: 0 }], traces: [], r: 4.4, start: { x: 0, y: 0 } };
+  const step = (state, last = -1) => (ctx, [team]) => drawMap(ctx, SPOT, [state], last, team, STILL, 0, NOTED());
+  const agent = (to, checking, state = 0) => (ctx, [team]) => {
+    if (to !== null) step(state)(ctx, [team]);
+    drawAgent(ctx, SPOT, null, [state], { i: 0, role: 'solver', from: null, to, p: 0.7, checking }, team, STILL, NOTED());
+  };
+  Race.marks = [
+    ['Dim ring', 'a step not yet right', step(0)],
+    ["Disc in the team's colour", "a step that is right, in its team's colour", step(RIGHT)],
+    ['Disc with a thin red ring', 'passed the checks an agent sees, but wrong', step(LOOKS_RIGHT)],
+    ['Red cross on a step', 'wrong, caught by a check or the final check', step(BROKEN)],
+    ['Second ring around the last step', 'the last step, which is the whole answer', step(0, 0)],
+    ['Bright light, with a ring that closes', 'an agent at work; its ring closes as it works', agent(0, false)],
+    ['Hollow light', 'an answer being checked', agent(0, true)],
+    ['Bright light without a ring', 'an agent whose call named no step', agent(null, false)],
+    ['Ring beside the map', 'the manager', (ctx, [, team]) => drawManager(ctx, SPOT.points[0], [], team, STILL, NOTED())],
+    ['Burning line', "the team's money; each try has its own", (ctx, [team]) => drawFuse(ctx, { x: -18, y: 0, w: 36 }, 0.62, false, false, false, team, STILL, 0, NOTED())],
+    ['Outline around a try', 'the try the checker would have picked', (ctx, [, , team]) => {
+      drawMap(ctx, { points: [{ x: -8, y: 0 }, { x: 8, y: 0 }], traces: [{ a: 0, b: 1, path: measured([{ x: -8, y: 0 }, { x: 8, y: 0 }]) }], r: 3.4 }, [RIGHT, RIGHT], -1, team, STILL, 0, NOTED());
+      outline(ctx, { x: -14, y: -10, w: 28, h: 21 });
+    }],
+    ['Small marks under the timeline', 'the moments of the captions', (ctx, teams) => {
+      line(ctx, [{ x: -18, y: -4 }, { x: 18, y: -4 }], INK, 2.6);
+      teams.slice(0, 3).forEach((team, i) => line(ctx, [{ x: 12 * (i - 1), y: 3 }, { x: 12 * (i - 1), y: 7 }], team, 2));
+    }],
+  ].map(([name, words, draw]) => ({ name, words, draw }));
+
+  // Draws a sample in a canvas of w x h; `teams` are the colours of the setups, in order.
+  Race.drawMark = (canvas, mark, teams, w, h, scale) => {
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(scale, 0, 0, scale, (w / 2) * scale, (h / 2) * scale);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    mark.draw(ctx, teams);
   };
 })();
 

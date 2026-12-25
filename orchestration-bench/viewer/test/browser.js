@@ -1,5 +1,6 @@
 // Checks the built page in a real browser, on a phone and a big screen: node viewer/test/browser.js build/viewer
 // Prints one line per check and stops with exit code 1 at the first that fails.
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
@@ -444,6 +445,82 @@ async function honesty(browser, size) {
   await real.close();
 }
 
+// The marks of the race that specs/design.md explains, by their names there.
+const MARKS = fs.readFileSync(path.join(__dirname, '../../specs/design.md'), 'utf8').split('### What each mark means')[1].split('###')[0]
+  .split('\n').filter((l) => l.startsWith('| ')).map((l) => l.split('|')[1].trim()).filter((n) => n !== 'Mark' && !n.startsWith('All runs:'));
+
+// The key to the marks: a button in the race's controls opens it; its Close button and Escape shut it.
+async function key(browser, size) {
+  const { page, errors, context } = await open(browser, size);
+  const phone = size.width < 900, button = page.locator('#marks'), note = page.locator('#marks-note');
+  const focused = (selector) => page.evaluate((s) => document.activeElement.matches(s), selector);
+  const opened = async () => (await note.isVisible()) && (await button.getAttribute('aria-expanded')) === 'true';
+  const shut = async () => !(await note.isVisible()) && (await button.getAttribute('aria-expanded')) === 'false';
+  check('the key to the marks has a button', (await button.count()) === 1 && (await button.evaluate((e) => e.tagName)) === 'BUTTON'
+    && (await button.innerText()) === 'What the marks mean' && await shut());
+  const box = await button.boundingBox();
+  const bare = await button.evaluate((e) => { const b = e.getBoundingClientRect(); return [b.top + 2, b.bottom - 2].every((y) => document.elementFromPoint(b.left + 20, y) === e); });
+  check('of at least 44 px, in view as the page opens', box.width >= 44 && box.height >= 44 && bare, box);
+  await button.focus();
+  await page.keyboard.press('Enter');
+  check('it opens the key', await opened());
+  await page.keyboard.press('Tab');
+  check('whose Close button comes next for the keyboard', await focused('#marks-close'));
+  const close = await page.locator('#marks-close').boundingBox();
+  check('and is at least 44 px', close.width >= 44 && close.height >= 44, close);
+  const at = await page.evaluate(() => {
+    const n = document.querySelector('#marks-note'), b = n.getBoundingClientRect();
+    const stages = [...document.querySelectorAll('.lane')].map((e) => e.getBoundingClientRect());
+    return { inside: b.left >= 0 && b.right <= innerWidth && b.top >= 0 && b.bottom <= innerHeight, whole: n.scrollHeight <= n.clientHeight + 1,
+      overLanes: stages.some((s) => s.right > b.left + 1 && s.left < b.right && s.bottom > b.top && s.top < b.bottom),
+      overPlay: document.querySelector('#transport').getBoundingClientRect().top < b.bottom - 1, box: [b.left, b.top, b.right, b.bottom] };
+  });
+  check(`the key is all in view and leaves the play bar${phone ? '' : ' and the lanes'} free`, at.inside && at.whole && !at.overPlay && (phone || !at.overLanes), at);
+  const entries = await page.evaluate(() => [...document.querySelectorAll('#marks-note li')].map((li) => {
+    const c = li.querySelector('canvas'), { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+    let lit = 0;
+    for (let i = 0; i < data.length; i += 4) lit += data[i + 3] > 60 && Math.max(data[i], data[i + 1], data[i + 2]) > 60;
+    return { name: c.getAttribute('aria-label'), role: c.getAttribute('role'), lit, picture: c.toDataURL(), words: li.innerText.trim(), wide: c.getBoundingClientRect().width };
+  }));
+  check(`it has one entry for each of the ${MARKS.length} marks of the design record`, MARKS.length > 10
+    && JSON.stringify(entries.map((e) => e.name)) === JSON.stringify(MARKS), [entries.map((e) => e.name), MARKS]);
+  check('each with a drawn sample and a few plain words', entries.every((e) => e.role === 'img' && e.lit > 15 && e.wide >= 20
+    && e.words && e.words.split(/\s+/).length <= 10), entries.map((e) => [e.name, e.lit, e.words]));
+  check('and no two samples look the same', new Set(entries.map((e) => e.picture)).size === entries.length);
+  const playing = (await state(page)).playing;
+  await page.click('#play');
+  check('the race plays and pauses while the key is open', (await state(page)).playing === !playing && await opened());
+  await page.keyboard.press('Escape');
+  check('Escape closes it, back to its button', await shut() && await focused('#marks'));
+  await button.click();
+  await page.click('#marks-close');
+  check('and so does Close', await shut() && await focused('#marks'));
+  await button.click();
+  await page.click('#badge');
+  check('only one note is open at a time', await shut() && await page.locator('#badge-note').isVisible());
+  await page.keyboard.press('Escape');
+  await button.click();
+  await page.evaluate(() => Race.app.field());
+  await page.evaluate(() => Race.app.back());
+  check('it does not wait for the way back from all runs', await shut());
+  check('no errors with the key', errors.length === 0, errors);
+  await context.close();
+}
+
+// The index does not load: the page says so in words for a reader, and shows no empty badge.
+async function noIndex(browser, size) {
+  const context = await browser.newContext({ viewport: size }), page = await context.newPage();
+  await page.route(/^https?:|data\/index\.js/, (route) => route.abort());
+  await page.goto(page0);
+  await page.locator('#problem').waitFor({ state: 'visible', timeout: 5000 });
+  check('without the index the page says what to do', (await page.locator('#problem').innerText()) === 'The recorded runs could not be loaded. Reload the page.',
+    await page.locator('#problem').innerText());
+  check('and shows no empty badge', !(await page.locator('#badge').evaluate((e) => e.checkVisibility())));
+  const on = await page.evaluate(() => [...document.querySelectorAll('button')].filter((e) => e.checkVisibility() && !e.disabled).map((e) => e.id));
+  check('nor a button that does nothing', on.length === 0, on);
+  await context.close();
+}
+
 // Contrast of text, names and focus rings of controls, and the text that stands for each canvas.
 async function access(browser, size) {
   const { page, errors, context } = await open(browser, size);
@@ -518,6 +595,9 @@ async function access(browser, size) {
   await page.click('#badge');
   await look('at its end, with the note open');
   await page.click('#badge-close');
+  await page.click('#marks');
+  await look('at its end, with the key open');
+  await page.click('#marks-close');
 
   // Every text drawn in a canvas, on --bg: before, half way and at the end of a race of every kind, budget and level.
   const drawnTexts = async (where, texts) => {
@@ -787,11 +867,14 @@ async function allRuns(browser, size) {
   const told = await page.locator('#verdicts li').allInnerTexts();
   check('the verdicts are the scoring\'s own, beside their setups', told.length === Object.keys(cell.verdicts).length
     && told[0].startsWith('Manager + workers') && told[0].endsWith(cell.verdicts.manager)
-    && told[1].startsWith('Manager + cheap workers') && told[1].endsWith(cell.verdicts.manager_cheap_workers), told);
+    && told[1].startsWith('Manager + cheap workers') && told[1].includes(cell.verdicts.manager_cheap_workers), told);
+  const NOTED = "The scoring's note: organisation and model choice together.";
+  check('with its note on a setup, after the verdict', told[1].endsWith(NOTED) && !told[0].includes('note'), told);
   const text = (await page.locator('#field').innerText()).replace(/\s+/g, ' ');
   for (const words of ['Task length finished half the time (steps)', 'What the scoring says', 'Finished', 'Handed in a wrong answer', 'Out of money',
     'The line is the share that finished at each level. Finished runs lie under it, the others over it. Where a light sits within its group means nothing more.',
-    'Each light is one recorded run of a simulated agent team. Levels have different numbers of runs.', 'Where the range is wide, only the range is shown.', '8.8 (7.5 to 10.8)']) {
+    'Each light is one recorded run of a simulated agent team. Levels have different numbers of runs.', 'Where the range is wide, only the range is shown.', '8.8 (7.5 to 10.8)',
+    'What the scoring says "Not resolved" means these runs cannot tell, not that the two are equal.']) {
     check(`it says "${words}"`, text.includes(words), text);
   }
   const key = await page.evaluate(() => {
@@ -849,7 +932,7 @@ async function allRuns(browser, size) {
   check('setup names stay in view', inPlace.length === 16 && inPlace.every(Boolean), inPlace);
 
   await page.click('#as-table');
-  const rows = await page.locator('#field-table tbody tr').evaluateAll((all) => all.map((tr) => [...tr.children].map((e) => e.textContent)));
+  const rows = await page.locator('#field-table tbody tr').evaluateAll((all) => all.map((tr) => [...tr.children].map((e) => e.textContent.trim())));
   const ended = (setup, level, outcome) => index.runs.filter((r) => index.setups[r[0]].id === setup && r[1] === 0 && r[2] === 0 && r[3] === level && r[5] === outcome).length;
   const names = ['Single agent', 'Manager + workers', 'Manager + cheap workers', 'Three separate tries'];
   check('the table says how many finished, were wrong and ran out of money', JSON.stringify(rows) === JSON.stringify(index.setups.flatMap((s, i) => [
@@ -857,6 +940,7 @@ async function allRuns(browser, size) {
     ['Finished', ...cell.setups[s.id].runs.map((n, level) => `${cell.setups[s.id].wins[level]} of ${n}`)],
     ['Handed in a wrong answer', ...index.levels.map((_, level) => String(ended(s.id, level, 1)))],
     ['Out of money', ...index.levels.map((_, level) => String(ended(s.id, level, 2)))],
+    ...(cell.verdicts[s.id] ? [['What the scoring says', `${cell.verdicts[s.id]}${s.id === 'manager_cheap_workers' ? ` ${NOTED}` : ''}`]] : []),
   ])), rows);
   [wide, inner] = await noSideScroll(page);
   check('the table does not widen the page', wide <= inner, [wide, inner]);
@@ -955,6 +1039,8 @@ async function allRuns(browser, size) {
       screen = `${size.width} px`;
       await race(browser, size);
       await honesty(browser, size);
+      await key(browser, size);
+      await noIndex(browser, size);
       await access(browser, size);
       await captions(browser, size);
       await allRuns(browser, size);

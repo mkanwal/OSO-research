@@ -123,7 +123,8 @@ def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args:
         "outcome": 0 if end["status"] == "finished" else ENDINGS.get((end["status"], end["stop"]), 3),
         "status": end["status"], "stop": end["stop"], "standing": end["steps_standing"],
         "unplaced": len(unplaced), "agents": agents, "fuses": fuses_of(start["spec"]["budget_usd"], setup_args),
-        "handed": handed, "checker": min(passed, default=None),
+        # where the answer handed in passed, its own try: the checker would not have picked another
+        "handed": handed, "checker": min(passed & set(handed) or passed, default=None),
         "ev": sorted(ev, key=lambda x: x[1]),
     }
 
@@ -156,7 +157,8 @@ def scores_of(cell: dict, levels: list[int]) -> dict:
 
     return {"setups": {s: {"wins": along(x["wins"]), "runs": along(x["runs"]), "half": half(x["fit"])}
                        for s, x in cell["setups"].items()},
-            "verdicts": {s: v["text"] for s, v in cell["verdicts"].items()}}
+            "verdicts": {s: v["text"] for s, v in cell["verdicts"].items()},
+            "notes": {s: x["notes"] for s, x in cell["setups"].items()}}
 
 
 def put(path: Path, key: str, data: dict) -> None:

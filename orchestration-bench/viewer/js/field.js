@@ -88,11 +88,11 @@
       if (!half) return { setup, text: 'no score', lo: null, hi: null, x: null, from: null, to: null };
       const at = (n) => (n < first ? ends[0] : n > last ? ends[1] : place(levels, xs, n));
       const on = half.state === 'on', low = words(half.lo), high = words(half.hi);
-      const range = low === high ? low : `${low} to ${high}`;
+      const range = low === high ? low : `${low} to ${high}`, middle = on ? half.steps.toFixed(1) : `${half.state} ${half.state === 'below' ? first : last}`;
       return {
         setup, lo: half.lo, hi: half.hi,
         // the scoring says whether the middle may be shown; where the range is wide it would look like a finding
-        text: !half.middle ? range : on ? `${half.steps.toFixed(1)} (${range})` : `${half.state} ${half.state === 'below' ? first : last}`,
+        text: !half.middle || low === high ? range : `${middle} (${range})`,
         x: on && half.middle ? at(half.steps) : null, from: at(half.lo), to: at(half.hi), openLeft: half.lo < first, openRight: half.hi > last,
       };
     });
@@ -106,6 +106,7 @@
         return n;
       })),
       verdicts: setups.map((id) => scored?.verdicts[id] ?? null),
+      notes: setups.map((id) => (scored?.notes[id]?.length ? `The scoring's note: ${scored.notes[id].join('; ')}.` : '')),
     };
   };
 
@@ -158,12 +159,27 @@
     ctx.fill();
   }
 
+  // The glow of each colour is painted once and then stamped, as a frame of the move has hundreds of them.
+  const stamps = new Map();
+  function stamp(colour) {
+    if (!stamps.has(colour)) {
+      const c = document.createElement('canvas'), R = 64;
+      c.width = c.height = 2 * R;
+      const pen = c.getContext('2d'), g = pen.createRadialGradient(R, R, 0, R, R, R);
+      const at = (a) => colour + Math.round(255 * a).toString(16).padStart(2, '0');
+      g.addColorStop(0, at(0.55)); g.addColorStop(0.45, at(0.2)); g.addColorStop(1, at(0));
+      pen.fillStyle = g;
+      pen.fillRect(0, 0, 2 * R, 2 * R);
+      stamps.set(colour, c);
+    }
+    return stamps.get(colour);
+  }
+
   function glow(ctx, x, y, r, colour, strength) {
-    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-    const at = (a) => colour + Math.round(255 * a * strength).toString(16).padStart(2, '0');
-    g.addColorStop(0, at(0.55)); g.addColorStop(0.45, at(0.2)); g.addColorStop(1, at(0));
-    ctx.fillStyle = g;
-    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
+    const keep = ctx.globalAlpha;
+    ctx.globalAlpha = keep * strength;
+    ctx.drawImage(stamp(colour), x - r, y - r, 2 * r, 2 * r);
+    ctx.globalAlpha = keep;
   }
 
   function stroke(ctx, points, colour, width) {
@@ -333,8 +349,10 @@
     }
 
     function verdicts() {
-      $('verdicts').replaceChildren(...f.verdicts.flatMap((text, i) => (text === null ? []
-        : [make('li', {}, called(setups[i]), make('span', { className: 'verdict', textContent: text }))])));
+      // of each setup, what the scoring says: the verdict, then its note, which belongs to the verdict
+      const said = f.verdicts.map((text, i) => [['verdict', text], ['note', f.notes[i]]].filter(([, words]) => words));
+      $('verdicts').replaceChildren(...said.flatMap((parts, i) => (!parts.length ? []
+        : [make('li', {}, called(setups[i]), ...parts.map(([className, textContent]) => make('span', { className, textContent })))])));
       $('no-verdicts').hidden = f.verdicts.some((v) => v !== null);
       const other = f.endings.some((byLevel) => byLevel.some((n) => n[3] > 0)), endings = [FINISHED, WRONG, MONEY, ...(other ? [3] : [])];
       $('key-other').hidden = !other;
@@ -349,7 +367,9 @@
               const p = line.points.find((x) => x.level === level);
               return make('td', { textContent: outcome !== FINISHED ? String(f.endings[i][level][outcome])
                 : p ? `${p.wins} of ${p.n}` : `${f.counts[i][level]} runs` });
-            }))))));
+            }))),
+          ...(said[i].length ? [make('tr', {}, make('th', { scope: 'row', textContent: 'What the scoring says' }),
+            make('td', { className: 'said', colSpan: index.levels.length }, ...said[i].flatMap(([className, textContent]) => [make('span', { className, textContent }), ' '])))] : []))));
       $('field-table').replaceChildren(table);
     }
 

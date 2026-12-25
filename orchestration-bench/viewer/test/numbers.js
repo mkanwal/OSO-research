@@ -1,6 +1,6 @@
 // The Lead's number check: what the built page shows against the run folder it was made from.
 //   node viewer/test/numbers.js build/viewer runs/practice-toy
-// Everything expected is worked out here from results.jsonl, scores.json and, for the count of each try, the run's own log; nothing is taken from the page's own code or
+// Everything expected is worked out here from results.jsonl, scores.json, report.md and, for the count of each try, the run's own log; nothing is taken from the page's own code or
 // data files. The page is used as a person would, by its buttons, and read from the screen. The one help it gives is where a
 // light lies (Race.app.state().field.places x and y), so that it can be clicked. Lists every mismatch; exit code 1 if any.
 const fs = require('node:fs');
@@ -10,6 +10,8 @@ const { chromium } = require('playwright');
 
 const [built = 'build/viewer', folder = 'runs/practice-toy'] = process.argv.slice(2);
 const results = fs.readFileSync(path.join(folder, 'results.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+const report = fs.readFileSync(path.join(folder, 'report.md'), 'utf8');
+const MEANING = '"Not resolved" means these runs cannot tell, not that the two are equal.';     // on the page, and in the report's own words
 const { cells } = JSON.parse(fs.readFileSync(path.join(folder, 'scores.json'), 'utf8'));
 
 const LABEL = {
@@ -191,7 +193,8 @@ async function field(page, lights) {
         about: texts('#about')[0], counts: texts('#labels .n'), head: texts('#field-table thead th'),
         table: [...document.querySelectorAll('#field-table tbody')].map((b) => [...b.rows].map((row) => texts('th, td', row))),
         scores: [...document.querySelectorAll('#labels .score')].map((e) => [texts('.name', e)[0], texts('.value', e)[0]]),
-        verdicts: [...document.querySelectorAll('#verdicts li')].map((e) => [texts('.name', e)[0], texts('.verdict', e)[0]]),
+        verdicts: [...document.querySelectorAll('#verdicts li')].map((e) => [texts('.name', e)[0], texts('.verdict', e)[0] ?? null, texts('.note', e)[0] ?? null]),
+        meaning: texts('#not-resolved')[0],
       };
     });
     same('number of runs', where, seen.about, `${runs.length} runs, ${kind}, $${budget} each`);
@@ -212,7 +215,13 @@ async function field(page, lights) {
       });
       same('score text', at, seen.scores[i].join(': '), `${LABEL[setup]}: ${score(scored.fit.half)}`);
     });
-    same('verdict texts', where, JSON.stringify(seen.verdicts), JSON.stringify(Object.entries(cell.verdicts).map(([s, v]) => [LABEL[s], v.text])));
+    const said = setups.map((s) => [LABEL[s], cell.verdicts[s]?.text ?? null, cell.setups[s].notes.length ? `The scoring's note: ${cell.setups[s].notes.join('; ')}.` : null])
+      .filter(([, verdict, note]) => verdict || note);
+    same('verdict texts', where, JSON.stringify(seen.verdicts.map((v) => v.slice(0, 2))), JSON.stringify(said.map((v) => v.slice(0, 2))));
+    same("the scoring's notes on setups", where, JSON.stringify(seen.verdicts.map((v) => [v[0], v[2]])), JSON.stringify(said.map((v) => [v[0], v[2]])));
+    same('verdicts and notes in the table', where, JSON.stringify(seen.table.map((b) => [b[0][0], b.find((row) => row[0] === 'What the scoring says')?.[1].replace(/\s+/g, ' ')]).filter((x) => x[1])),
+      JSON.stringify(said.map(([name, ...texts]) => [name, texts.filter(Boolean).join(' ')])));
+    same('what "not resolved" means, report.md', where, seen.meaning, MEANING, seen.meaning === MEANING && report.includes(MEANING));
     if (!lights) continue;
 
     const lying = () => page.evaluate(() => Race.app.state().field.places.map(({ x, y }) => ({ x, y })));
