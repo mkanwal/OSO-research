@@ -29,11 +29,15 @@ A **set** is one run folder on the page: `Practice run` (stage 1's runs), or a p
 |---|---|---|
 | What is different here (`about`) | the first sentence | the others |
 | What we planted, and the fixed sentence, in one dashed frame | all of it | |
+| `Also follows from our settings:` (`beside`), last in the same frame, in the three worlds that have it | all of it, a paragraph for each sentence | |
 | `Changed after a first look:` | the first sentence | the others, under the same words |
 | `As recorded in the settings:` | | the recorded note, word for word, where the world has one |
 
-- **All runs in a world.** The heading names the world. A block `What we set up`, in the dashed frame, holds the planted sentences, the fixed sentence and the first sentence of what was changed. On the big screen it is over the lights, with `What the scoring says` on its right. On the phone it is above `What the scoring says`, under the lights and scores, so there the fixed sentence also stands by itself above the lights. On both it is read before the lights by a screen reader, and the table opens with it. On the big screen the card leaves out its own dashed frame in all runs, as the block is there.
-- **What stands under a planted sentence.** Nothing, where the scoring compares the two setups: its verdict stands with the scoring. Otherwise the two score texts under `Task length finished half the time (steps):`, or for a pattern about short tasks the counts at the first three levels, and then `The scoring makes no comparison of these two.` The page never says whether a planted pattern was found.
+- **All runs in a world.** The heading names the world. A block `What we set up`, in the dashed frame, holds the planted sentences, the fixed sentence, what also follows from our settings where the world has it, and the first sentence of what was changed. On the big screen it is over the lights, with `What the scoring says` on its right. On the phone it is above `What the scoring says`, under the lights and scores, so there the fixed sentence also stands by itself above the lights. On both it is read before the lights by a screen reader, and the table opens with it. On the big screen the card leaves out its own dashed frame in all runs, as the block is there.
+- **What also follows from our settings.** A world can show a pattern that we did not plant in so many words, or a verdict that rests on a setting. The sentences that explain it are the optional key `beside` of the world in `configs/world-notes.json`; the exporter passes them on as `world.beside`, null without them. They stand under the fixed words `Also follows from our settings:` where the pattern is seen: on the card, in the block and in the table's caption, each time right after the fixed sentence. Agents get stuck (why the manager's lead rests on fresh conversations), Hard to choose (why the manager runs out of money, and what a red ring means there) and Slips add up (why the separate tries are ahead) have them; the other worlds and `Practice run` show no such words. Each is worded as what our settings do or what we expect of them, never as a finding.
+- **How it fits.** At 390×844 the fixed sentence ends on the first screen of the card and of all runs in every world; in the three worlds the card then goes on below, with the page. At 1200×800 the card of those three is taller than its place and scrolls, with `More below`: everything to the fixed sentence is in view, what was changed and the buttons come after scrolling. The other three cards are whole. In all runs there the block takes about 350 to 520 px, so in Hard to choose only the first row of lights is over the bottom bar until scrolled.
+- **Where the checks mark no single step** (Hard to choose; `marks` is false in the set's index, worked out from its logs): a step that is wrong and unmarked still has the red ring, but it has passed nothing. There the key says `wrong, but no check has marked it`, a lane in words says `1 step is wrong, but no check has marked it`, and the caption `an answer passed the checks the agent can see, but it was wrong. The agent could not tell.` comes only when the whole answer has passed those checks. Until 2026-12-25 the caption came at the first such step, which was false in nearly every race of that world: in `single__1.00__toy-quiet-loose-013-0000` it was dated 0:28, at a check that the answer failed; the answer first passed at 4:09.
+- **What stands under a planted sentence.** Nothing, where the scoring compares the two setups (`compared` of the pair, which the exporter takes from the contrasts in `scores.json`): its verdict stands with the scoring. Otherwise the two score texts under `Task length finished half the time (steps):`, or for a pattern about short tasks the counts at the first three levels, and then `The scoring makes no comparison of these two.` The page never says whether a planted pattern was found.
 - **The checker's pick.** Under the score of the three tries, in every set: `With the checker's pick: <score>`. It has no bar and no lights.
 - **Dashes mean "made by us":** the badge, the card's frame and the block share them.
 - Pictures: `docs/race/world-card-wide.png`, `world-card-phone.png`, `world-all-runs-wide.png`, `world-all-runs-phone.png`, all of Long conversations tire.
@@ -44,7 +48,7 @@ A **set** is one run folder on the page: `Practice run` (stage 1's runs), or a p
 |---|---|
 | Dim ring | a step not yet right |
 | Disc in the team's colour | a step that is right |
-| Disc with a thin red ring | it passed the checks an agent can see, but is wrong |
+| Disc with a thin red ring | it passed the checks an agent can see, but is wrong; where the checks mark no single step, only that it is wrong and unmarked |
 | Red cross on a step | a check caught it, or it broke at the final check |
 | Second ring around the last step | the last step is the whole answer |
 | Bright light, with a ring that closes | an agent at work on that step; the ring is how far its call has come |
@@ -70,6 +74,7 @@ The log holds a call's cost once, at its end. While a call is running, the dolla
 - Outcomes: `Finished`, `Handed in a wrong answer`, `Out of money`. Setups: `Single agent`, `Manager + workers`, `Three separate tries`, `Manager + cheap workers`, and in one world `Single agent, clears its memory`. Kinds of task, where they are chosen: `Loose`, `Tight`.
 - Worlds, as named on screen: `Plain`, `Long conversations tire`, `Agents get stuck`, `Shared blind spots`, `Hard to choose`, `Slips add up`.
 - Every world, on its card and in all runs: `We set this world up to produce this pattern. It shows what the benchmark can see, not how real agents behave.`
+- Over the sentences of `beside`: `Also follows from our settings:`
 - What we planted always starts with `We set this up so that` and says `should`:
 
 | `expect` in `configs/practice-worlds.json` | Sentence |
@@ -115,14 +120,14 @@ Two scripts, both of 2026-12-25, compare what the built page shows with the run 
 
 | Set | Ends of races and all runs, `numbers.js` | During a race, `mid.js` |
 |---|---|---|
-| `Practice run`, 1,840 runs | 30,416 | 121,217 |
-| `Plain`, 240 runs | 3,483 | 6,283 |
-| `Long conversations tire`, 320 runs | 5,801 | 12,523 |
-| `Agents get stuck`, 240 runs | 3,604 | 6,277 |
-| `Shared blind spots`, 240 runs | 3,260 | 11,763 |
-| `Hard to choose`, 240 runs | 3,319 | 10,980 |
-| `Slips add up`, 240 runs | 3,341 | 8,632 |
-| **All seven: values compared, mismatches** | **53,224, 0** | **177,675, 0** |
+| `Practice run`, 1,840 runs | 30,416 | 122,093 |
+| `Plain`, 240 runs | 3,485 | 6,283 |
+| `Long conversations tire`, 320 runs | 5,803 | 12,523 |
+| `Agents get stuck`, 240 runs | 3,630 | 6,277 |
+| `Shared blind spots`, 240 runs | 3,262 | 11,763 |
+| `Hard to choose`, 240 runs | 3,348 | 11,057 |
+| `Slips add up`, 240 runs | 3,357 | 8,720 |
+| **All seven: values compared, mismatches** | **53,301, 0** | **178,716, 0** |
 
 `numbers.js` takes about 3 minutes for `Practice run` and half a minute for a world. `mid.js` takes about 2 minutes for all seven.
 
@@ -134,7 +139,7 @@ One thing comes from the page's own state: where the lights of all runs lie, and
 
 Compared, in every set:
 - Every run at the end of a race, on the big screen: steps right, outcome sentence, outcome, dollars and time in the list, dollars left, and the screen reader text. Those that the race's own buttons do not reach are opened through their light in all runs. On the phone, one task for each kind, budget and level: steps, outcome sentence, screen reader text.
-- The caption of how a lane ended, in every race above, on both screens: time and dollars of a finished run, steps right and step count of a run out of money, and for a wrong answer that the caption says so (it has no number). Some lane ends have no caption, because the page keeps captions apart (193 in `Practice run`, 80 in the worlds); every race showed at least one.
+- The caption of how a lane ended, in every race above, on both screens: time and dollars of a finished run, steps right and step count of a run out of money, and for a wrong answer that the caption says so (it has no number). Some lane ends have no caption, because the page keeps captions apart (193 in `Practice run`, 83 in the worlds); every race showed at least one.
 - Three separate tries: the final count of each try. The page gives it as a number only in the text for a screen reader; on the map it is the number of lit steps. The expected count is the pieces of the try's last proposal that the log's `result` lines match with a step.
 - Every light: each run has exactly one, and its sentence gives the right outcome, dollars, time and share finished.
 - Every kind and budget in all runs, on both screens: runs, finished, wrong answers and out of money for each setup and level, the score texts, the line of the checker's pick, the verdict texts, the scoring's notes on setups (beside the verdicts and in the table), the headings of the scores and of the verdicts, and the sentence on "not resolved", which must also be in `report.md`.
@@ -143,7 +148,7 @@ Compared, in every set:
 And of the worlds, on both screens:
 - The names in the chooser and their order, the name of the set shown, the badge, and that `Practice run` has no card and no block.
 - The card: every text, in order, as it opens and with more, in the race and in all runs. Then all the text the card shows, its buttons' words included, whatever it stands in, so that there is no other text on it. Only the words `More below` at its end may be there or not.
-- The block `What we set up` and the caption of the table: every sentence, the scores or the counts under it, and `The scoring makes no comparison of these two.` exactly where `scores.json` holds no contrast of the two.
+- The block `What we set up` and the caption of the table: every sentence, what also follows from our settings with its heading (from `configs/world-notes.json`, or that there is none), the scores or the counts under a planted sentence, and `The scoring makes no comparison of these two.` exactly where `scores.json` holds no contrast of the two.
 - That each folder's `world.json` agrees with the config on name, pattern, note and money.
 
 Two faults were the script's, not the page's. Its very first run reported 78 mismatches (77 runs met twice as a light, and so 77 not met): it clicked where the lights had been before the rows were laid out again. It now asks for the places again. When stage 2 changed the order of the setups it reported 508: it read the rows by their place, in the order of `scores.json`. It now reads the name of each row.
@@ -157,7 +162,8 @@ Compared:
 - steps right: the pieces that, when last checked before that moment, were `ok` and matched the step; of the three tries, the best one's
 - dollars spent and dollars left: the cost of every call in the log up to that moment, that of a call under way spread evenly over it, as the page does
 - the clock and the time beside the dollars
-- the number in `{n} workers were on different steps at once` and the time in front of that caption, against the first moment at which workers' calls on different steps overlap in the log. In 229 more lanes workers overlapped and the page has no such caption, because it keeps captions apart.
+- the number in `{n} workers were on different steps at once` and the time in front of that caption, against the first moment at which workers' calls on different steps overlap in the log. In 203 more lanes workers overlapped and the page has no such caption, because it keeps captions apart.
+- the caption that a wrong answer passed the checks an agent can see: its words and the time in front of it, against the first check in the log that such an answer passed. Where no check of the set's logs ever marks a single step, only a check of the whole answer counts
 
 The page's data holds times to 0.01 s and dollars to 6 places. So a moment is moved to the nearest place on the timeline that is at least 0.02 s from every call, check and full second, and an amount within $0.00005 of half a cent may be rounded either way.
 
@@ -165,14 +171,13 @@ The page's data holds times to 0.01 s and dollars to 6 places. So a moment is mo
 
 - the state of single steps during a race (only how many are right), and where the agents are
 - during a race: the runs of tasks that not all three main setups ran, the phone, each try's own count, and the fuses of single tries
-- the captions of other moments before a lane's end and the time in front of them, and what a caption says of the pick of the tries
+- the captions of the other moments before a lane's end (the plan, a caught answer) and the time in front of them, and what a caption says of the pick of the tries
 - the marks for the try handed in and the checker's pick
 - where lines, bars and lights are drawn (only the numbers in words)
 - fixed words with no number in them: the badge's note, the key, the notes under the lights, `The scoring gives no verdict here.`, `slide sideways for more`
 - text that should not be there, anywhere but on a world's card, in the block `What we set up` and in the caption of the table: a sentence added elsewhere would not be reported
 - on the card, words that are not text of the page: those drawn by its style sheet, and names given only to a screen reader
 - whether the sentences of `configs/world-notes.json` are true of the settings: only that the page shows them unchanged
-- that the scoring's own "cannot tell: too few runs" is not on the page (it is not exported)
 - the recorded data itself: a mistake in `results.jsonl` or `scores.json` would show on the page unchanged
 
 The first four are covered by the exporter's and the page's own tests, not by an independent reading of the logs.
@@ -200,8 +205,12 @@ Each script was tried on copies of the page with one thing wrong, and reported e
 | `Tight` shown for loose tasks (Plain) | `mid.js` | 8 |
 | `$0.400` shown for $0.40 (Plain) | `mid.js` | 8 |
 | A folder that cannot be read, between two good ones | both | 1 each, the others checked |
+| One sentence of `beside` changed, `more tasks` for `longer tasks` (Slips add up) | `numbers.js` | 18 |
+| One sentence of `beside` removed (Agents get stuck) | `numbers.js` | 48 |
+| A pair the scoring compared said not to be compared (Slips add up) | `numbers.js` | 6 |
+| The set said to have checks that mark steps, so the caption comes too early (Hard to choose) | `mid.js` | 95 |
 
-The last nine passed, or in the case of the folder ended the whole run, before a review of 2026-12-25; the scripts were then mended. Until then an added sentence on a card was not reported, though this record said it was.
+The nine before the last four passed, or in the case of the folder ended the whole run, before a review of 2026-12-25; the scripts were then mended. Until then an added sentence on a card was not reported, though this record said it was.
 
 ### Known to be weak
 
@@ -215,3 +224,10 @@ The last nine passed, or in the case of the folder ended the whole run, before a
 - `--t4` stands for a different setup in `Practice run` and in Long conversations tire (`specs/style.md`). A set with five setups would need a fifth colour.
 - The team colours are lighter than the chart validator's band for dark screens; kept on purpose (`specs/style.md`).
 - With no network the page uses the device's own fonts.
+- The scoring's own line on whether the tasks are sound is not exported or shown. In Hard to choose it reads `cannot tell: too few runs`; the other cells read that the share finished falls with length. The page shows only the wide score.
+- At 1200×800 in a world the scores of all runs begin under the bottom bar, as the block `What we set up` takes the upper part; in Hard to choose the second and third rows of lights do too.
+- On a phone all runs opens with `We set this world up to produce this pattern` and no pattern in sight: the planted sentences, and what also follows from our settings, come after the lights and scores.
+- The plain world's recorded note covers Agents get stuck, Shared blind spots, Hard to choose and Slips add up, and is not shown there word for word, only in plain words.
+- An open panel may stay over the control that has the keyboard after a resize or a rotation, until the keyboard next moves.
+- The lights' spoken description has the fixed sentence and what was changed, not what also follows from our settings; a screen reader meets that in the block before the lights and in the table.
+- In Hard to choose a failed check of the whole answer is not shown as an event of its own; the card and the block say so in words.
