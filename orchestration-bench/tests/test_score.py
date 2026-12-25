@@ -3,6 +3,7 @@ import json
 import sys
 from dataclasses import asdict, replace
 from functools import lru_cache
+from itertools import combinations
 from math import comb
 from types import SimpleNamespace
 
@@ -29,11 +30,12 @@ def even(d, s, lam=0.0):
     return lambda n: (1 - lam) / (1 + np.exp(s * (np.log2(np.asarray(n) / 3) / UNIT - d)))
 
 
-CURVES = {                     # below a slope of 1 per rung an even curve misses the bias mark at 5 runs: up to 0.24 rung
+CURVES = {
     "shallow": even(3.5, 1),
     "early": even(1.5, 1.5), "middle": even(3.5, 1.5), "late": even(5.5, 1.5), "steep": even(3, 3),
     "5% random failure": even(3.5, 1.5, 0.05), "steep, 5% random failure": even(4, 3, 0.05),
     "0.9^steps": lambda n: 0.9 ** np.asarray(n, float), "0.95^steps": lambda n: 0.95 ** np.asarray(n, float),
+    "0.96^steps": lambda n: 0.96 ** np.asarray(n, float),
 }
 
 
@@ -56,6 +58,45 @@ TWO_PARTS = {
     "loss as a power, cliff at 27": lambda n: np.exp(-0.15 * np.asarray(n, float) ** 0.35) * cliff(n, 27, 7),
     "30% random failure": even(3.5, 2, 0.3), "straight line": lambda n: np.clip(1 - np.asarray(n) / 45, 0, 1),
 }
+
+
+def drops(*parts):
+    """Shares that are lost around some number of steps each, at this fall in log-odds per rung."""
+    return lambda n: sum(share / (1 + (np.asarray(n) / at) ** (fall / UNIT / np.log(2))) for share, at, fall in parts)
+
+
+def through(*rates):
+    """The rates at the rungs, joined by lines in log-odds."""
+    odds = np.log(np.array(rates) / (1 - np.array(rates)))
+    return lambda n: 1 / (1 + np.exp(-np.interp(np.log2(n), np.log2(STEPS), odds)))
+
+
+def shelf(high, end, at):
+    """Lost at once down to a shelf, then a cliff; moved so that it crosses 50% at `at` steps."""
+    curve = lambda n: (high + (1 - high) * np.exp(-np.asarray(n) / 2)) * cliff(n, end, 10)
+    return lambda n: curve(np.asarray(n) * true_crossing(curve, 0.5) / at)
+
+
+# Curves made to break the fit by someone who had not built it, and kept because an earlier fit went wrong on them.
+HOSTILE = {
+    **{f"drop at 7 to a shelf of {1 - low:.2f}, cliff at 27": drops((low, 7, 5), (1 - low, 27, 5))
+       for low in (0.36, 0.42, 0.54, 0.58, 0.7)},
+    "drop at 16, cliff at 34": drops((0.25, 16, 6), (0.75, 34, 6)),
+    "three drops": drops((0.3, 5, 5), (0.35, 13, 5), (0.35, 30, 5)),
+    "shelf of 0.55": shelf(0.55, 10, 9), "shelf of 0.6": shelf(0.6, 26, 21),
+    "30% random failure, shallow": even(4, 1, 0.3),
+}
+# Rungs off any smooth curve, with where the closest never-rising curve crosses 50%.
+UNEVEN = {
+    "a rung too easy": (18.1, through(.97, .93, .85, .68, .80, .45, .15, .03)),
+    "a rung too hard": (20.0, through(.95, .9, .66, .84, .75, .55, .2, .04)),
+    "uneven, steep": (14.6, through(0.998, 0.997, 0.997, 0.830, 0.675, 0.152, 0.019, 0.006)),
+    "uneven, shallow": (15.0, through(0.811, 0.843, 0.696, 0.497, 0.601, 0.338, 0.242, 0.175)),
+}
+
+
+# Curves of these two lists whose intervals hold the truth less than 90% of the time, by (runs per rung, placed).
+KNOWN = {}
 
 
 def true_crossing(curve, q):
@@ -85,13 +126,13 @@ def experiment(curve, each, extra, rng):
     return tuple(wins), tuple(runs)
 
 
-def coverage_and_bias(curve, each, extra, repeats):
+def coverage_and_bias(curve, each, extra, repeats, truths=None):
     """{q: (share of 95% intervals holding the truth, mean error in rungs, its standard error)}, on the ladder only."""
     rng = np.random.default_rng(7)
     crossings = [both_crossings(*experiment(curve, each, extra, rng)) for _ in range(repeats)]
     out = {}
     for q, found in zip((0.5, 0.8), zip(*crossings)):
-        truth = true_crossing(curve, q)
+        truth = truths.get(q, 0) if truths else true_crossing(curve, q)
         if 3 <= truth <= 40:
             error = np.log2(np.clip([c.steps for c in found], 3, 40) / truth) / UNIT
             out[q] = np.mean([c.lo <= truth <= c.hi for c in found]), error.mean(), error.std() / repeats ** 0.5
@@ -123,6 +164,11 @@ def test_intervals_hold_the_truth_on_steep_curves_quick(name, each, extra):
 def test_intervals_hold_the_truth_on_two_part_curves_quick(name):
     for held, _, _ in coverage_and_bias(TWO_PARTS[name], 100, 0, 200).values():
         assert held >= 0.90 - 3 * (0.09 / 200) ** 0.5
+
+
+@pytest.mark.parametrize("name", list(HOSTILE)[1:4] + ["shelf of 0.6"])
+def test_intervals_hold_the_truth_on_hostile_curves_quick(name):
+    assert coverage_and_bias(HOSTILE[name], 5, 0, 200)[0.5][0] >= 0.90 - 3 * (0.09 / 200) ** 0.5
 
 
 def test_very_many_runs_do_not_make_a_wrong_interval_sure():
@@ -163,8 +209,52 @@ def test_marks_in_full(each, extra, most_bias):
     assert missed <= ({"shallow"} if (each, extra) == (5, 0) else set())  # a known miss of the plan's mark: +0.21 rung
 
 
+@pytest.mark.slow
+@pytest.mark.parametrize("each,extra", [(5, 0), (5, 40), (20, 0), (100, 0)])
+def test_hostile_curves_in_full(each, extra):
+    found = {(name, q): v for name, curve in HOSTILE.items()
+             for q, v in coverage_and_bias(curve, each, extra, 1000).items()}
+    for name, (truth, curve) in UNEVEN.items():
+        found[name, 0.5] = coverage_and_bias(curve, each, extra, 1000, {0.5: truth})[0.5]
+    for key, (held, bias, _) in found.items():
+        print(key, f"held {held:.3f}, bias {bias:+.3f}")
+    assert {key for key, (held, _, _) in found.items() if held < 0.90} <= KNOWN.get((each, extra), set())
+    assert min(held for held, _, _ in found.values()) >= 0.75
+
+
+def crossing_at(at):
+    """Curves of unlike shapes that all cross 50% at the same number of steps: any winner between them is wrong."""
+    move = lambda curve: lambda n: curve(np.asarray(n) * true_crossing(curve, 0.5) / at)
+    return {"steep": lambda n: cliff(n, at, 10), "p^steps": lambda n: 0.5 ** (np.asarray(n) / at),
+            "even": lambda n: cliff(n, at, 5.4), "levels off at 0.55": shelf(0.55, 26, at),
+            "levels off at 0.6": shelf(0.6, 26, at), "drop to a shelf of 0.42": move(drops((0.58, 7, 5), (0.42, 27, 5))),
+            "drop to a shelf of 0.7": move(drops((0.3, 6, 5), (0.7, 22, 5)))}
+
+
+def wrong_winners(at, each, extra, repeats):
+    """{pair: share of experiments that name a winner}"""
+    rng = np.random.default_rng(8)
+    fits = {name: [Fit(STEPS, *experiment(curve, each, extra, rng)) for _ in range(repeats)]
+            for name, curve in crossing_at(at).items()}
+    return {(a, b): np.mean([compare(x, y, 0.5, 0.975).winner is not None for x, y in zip(fits[a], fits[b])])
+            for a, b in combinations(fits, 2)}
+
+
+def test_unlike_shapes_that_cross_at_one_place_rarely_get_a_winner_quick():
+    assert max(wrong_winners(11, 5, 0, 60).values()) <= 0.03 + 3 * (0.03 * 0.97 / 60) ** 0.5
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("at", [11, 21])
+@pytest.mark.parametrize("each,extra", [(5, 0), (5, 40), (100, 0)])
+def test_unlike_shapes_that_cross_at_one_place_rarely_get_a_winner(at, each, extra):
+    wrong = wrong_winners(at, each, extra, 300)
+    print(*(f"{pair}: {share:.3f}" for pair, share in wrong.items()), sep="\n")
+    assert max(wrong.values()) <= 0.03 + 3 * (0.03 * 0.97 / 300) ** 0.5
+
+
 def test_two_copies_of_one_setup_rarely_differ(rng):
-    named = [compare(*(Fit(STEPS, *experiment(CURVES["middle"], 5, 0, rng)) for _ in "ab"), 0.5, 0.95, rng).winner is not None
+    named = [compare(*(Fit(STEPS, *experiment(CURVES["middle"], 5, 0, rng)) for _ in "ab"), 0.5, 0.95).winner is not None
              for _ in range(300)]
     assert np.mean(named) <= 0.07 + 3 * (0.07 * 0.93 / 300) ** 0.5
 
@@ -182,17 +272,17 @@ def test_crossing_curve_and_slope_match_a_known_curve():
             assert fit.slope() == pytest.approx(slope, rel=0.08)
 
 
-def test_random_failure_is_fitted_up_to_half_and_said_when_high(folder):
+def test_random_failure_is_fitted_up_to_half():
     curve = even(3.5, 2, 0.35)
-    fit = Fit(STEPS, np.round(curve(STEPS) * 10_000), [10_000] * 8)
-    half, truth = fit.crossing(0.5), true_crossing(curve, 0.5)
+    half, truth = Fit(STEPS, np.round(curve(STEPS) * 10_000), [10_000] * 8).crossing(0.5), true_crossing(curve, 0.5)
     assert half.lo < truth < half.hi and abs(np.log2(half.steps / truth)) / UNIT < 0.2
-    assert fit.random_failure() > 0.8 and Fit(STEPS, np.round(even(3.5, 2)(STEPS) * 40), [40] * 8).random_failure() < 0.01
-    assert Fit(STEPS, np.round(CURVES["0.9^steps"](STEPS) * 40), [40] * 8).random_failure() < 0.3      # never levels off
-    scores, text = scored(folder({**WINS, "team": [14, 14, 14, 14, 14, 13, 3, 0]}))
-    notes = {s: any("whatever the steps" in n for n in x["notes"]) for s, x in scores["cells"][0]["setups"].items()}
-    assert notes == {"single": False, "tries": False, "team": True, "mixed": False}
-    assert "may often fail whatever the steps: go by the intervals" in text
+
+
+def test_the_report_gives_no_middle_where_the_interval_is_wide():
+    fits = [Fit(STEPS, wins, [5] * 8).crossing(0.5) for wins in ([5, 5, 5, 3, 3, 2, 1, 0], [5, 5, 5, 5, 0, 0, 0, 0], [0] * 8, [5] * 8)]
+    assert fits[0].lo < 8 < fits[0].hi                     # a curve that is lost at once down to a shelf crosses at 8
+    assert [report._steps(asdict(c), list(STEPS)) for c in fits] == \
+        ["6.6 to 34.0", "9.1 to 12.8, middle 10.8", "below 3", "above 40"]
 
 
 def test_all_pass_all_fail_and_one_rung():
@@ -219,14 +309,14 @@ def test_bad_counts_are_refused():
 
 def test_compare_names_the_setup_that_gets_further_and_only_when_clear(rng):
     far, near = Fit(STEPS, [40, 40, 40, 40, 38, 20, 2, 0], [40] * 8), Fit(STEPS, [40, 38, 20, 2, 0, 0, 0, 0], [40] * 8)
-    c = compare(far, near, 0.5, 0.95, rng)
+    c = compare(far, near, 0.5, 0.95)
     assert c.winner == "a" and 1 < c.lo < c.ratio < c.hi and c.ratio == pytest.approx(19 / 6, rel=0.1)
-    assert compare(near, far, 0.5, 0.95, rng).winner == "b"
-    assert compare(far, far, 0.5, 0.95, rng).winner is None
+    assert compare(near, far, 0.5, 0.95).winner == "b"
+    assert compare(far, far, 0.5, 0.95).winner is None
     top = Fit(STEPS, [100] * 8, [100] * 8)
-    assert compare(top, top, 0.5, 0.95, rng) == Contrast(1, 1, 1, None)  # both off the ladder: cut to it
+    assert compare(top, top, 0.5, 0.95) == Contrast(1, 1, 1, None)  # both off the ladder: cut to it
     with pytest.raises(ValueError):
-        compare(far, Fit([3, 4], [1, 1], [5, 5]), 0.5, 0.95, rng)
+        compare(far, Fit([3, 4], [1, 1], [5, 5]), 0.5, 0.95)
 
 
 def test_next_rung_takes_the_thinnest_rung_where_the_outcome_is_open():
@@ -388,7 +478,7 @@ def test_a_ranking_experiment(folder):
 def test_a_win_that_fails_the_strict_level_is_not_firm(folder, monkeypatch):
     levels = []
 
-    def fake(a, b, q, level, rng):
+    def fake(a, b, q, level):
         levels.append((q, round(level, 6)))
         return Contrast(4 * q, 1.1, 3, "a" if level < 0.98 else None)
     monkeypatch.setattr(score, "compare", fake)
@@ -414,7 +504,7 @@ def test_loose_and_tight_tasks_are_never_pooled(folder):
 def test_a_ladder_or_rung_without_results_is_said_first_and_still_counts(folder, monkeypatch):
     levels = []
 
-    def fake(a, b, q, level, rng):
+    def fake(a, b, q, level):
         levels.append(round(level, 6))
         return Contrast(2, 1.1, 3, "a")
     monkeypatch.setattr(score, "compare", fake)

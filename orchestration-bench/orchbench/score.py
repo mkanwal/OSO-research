@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 from functools import lru_cache
 from itertools import combinations
 from pathlib import Path
+from statistics import NormalDist
 from typing import Literal
 
 import numpy as np
@@ -23,6 +24,8 @@ DRAWS = 20_000
 CURVES = 400_000
 ROOT = 1.0969815577985598      # root**8 = root + 1: its powers spread points evenly
 AT_LEAST = 200                 # curves that must share the weight: if fewer do, none is quite the true one
+FEW_RUNS = 1.25                # how much worse than the many-runs rule allows a curve may fit and still count
+CELLS = 20                     # per rung, where two setups are compared
 COLUMNS = ("dollars", "wall_s", "fresh_in", "cache_write", "cache_read", "output")
 
 # ---- hardest task ----------------------------------------------------------------------------
@@ -31,7 +34,7 @@ COLUMNS = ("dollars", "wall_s", "fresh_in", "cache_write", "cache_read", "output
 @dataclass(frozen=True)
 class Crossing:
     q: float
-    steps: float               # posterior median, not cut to the ladder; 0 = never finishes that often
+    steps: float               # posterior median, kept in the interval, not cut to the ladder; 0 = never that often
     lo: float                  # 95% interval
     hi: float
     state: Literal["on", "below", "above"]
@@ -61,27 +64,24 @@ def _curves(steps: tuple[int, ...]):
     log = np.log2(steps)
     unit = (log[-1] - log[0]) / (len(steps) - 1) if len(steps) > 1 else 1.0
     x = (log - log[0]) / unit
-    u = (0.5 + np.outer(ROOT ** -np.arange(1, 8), np.arange(1, CURVES + 1))) % 1            # fills the 7 dimensions evenly
+    u = (0.5 + np.outer(ROOT ** -np.arange(1, 8), np.arange(1, CURVES + 1))) % 1       # fills the 7 dimensions evenly
     z = np.linspace(-5, 5, 4001)
     d = -3 + (x[-1] + 4.5) * u[0]
     s = 1.5 * np.exp(0.8 * np.interp(u[1], _normal(z), z))           # a fixed budget can end a curve steeply
     lost = np.select([u[2] < 0.15, u[2] < 0.3], [0, 1], u[3])
     rate = 0.02 * 150 ** u[4]
-    bend = np.where(u[5] < 0.5, 1, 0.5 * 16 ** (2 * u[5] - 1))       # 0.5 to 8
-
-    def left(x):
-        """Share not lost early, for every curve, at one x or one for each."""
-        return 1 - lost * -np.expm1(-(rate * 2 ** (log[0] + unit * x)) ** bend)
+    bend = np.where(u[5] < 0.3, 1, 0.5 * 32 ** ((u[5] - 0.3) / 0.7))           # 0.5 to 16: a share can go all at once
 
     def finish(x):
+        """P(finish) of every curve, at one x or one for each."""
+        left = 1 - lost * -np.expm1(-(rate * 2 ** (log[0] + unit * x)) ** bend)
         z = s * (d - x)
         cliff = np.select([u[6] < 0.4, u[6] < 0.6], [_normal(z), 1 / (1 + np.exp(np.clip(-1.7 * z, -50, 50)))],
                           np.exp(-np.log(2) * np.exp(np.minimum(-1.18 * z, 6))))            # falls faster at its foot
-        return left(x) * cliff
+        return left * cliff
     p = np.clip([finish(at) for at in x], 1e-12, 1 - 1e-12)
-    at_once = (1 - left(0) >= 0.15) & (1 - left(0) >= lost / 2)
     fast = (a.astype(np.float32) for a in (p, np.log(p), np.log1p(-p)))      # studies fit many thousands
-    return log[0], unit, len(steps) - 1, finish, at_once, *fast
+    return log[0], unit, len(steps) - 1, finish, *fast
 
 
 @lru_cache(maxsize=32)
@@ -103,8 +103,16 @@ def _quantile(values, order, weight, q):
     return values[order[np.minimum(np.searchsorted(total, np.asarray(q) * total[-1]), len(order) - 1)]]
 
 
+def _allowed(level: float) -> float:
+    """How far below the best curve's log-likelihood a curve may lie and still count, for an interval of this level."""
+    return FEW_RUNS * NormalDist().inv_cdf((1 + level) / 2) ** 2 / 2
+
+
 class Fit:
-    """Chance of finishing against steps: an early loss, then a cliff, weighed by the results."""
+    """Chance of finishing against steps: an early loss, then a cliff, weighed by the results.
+
+    An interval holds every crossing that some curve explains nearly as well as the best curve does. How likely a
+    curve was thought beforehand plays no part in it: with few runs that would hide what the runs cannot rule out."""
 
     def __init__(self, steps: Sequence[int], wins: Sequence[int], runs: Sequence[int]):
         self.steps = tuple(int(n) for n in steps)
@@ -113,17 +121,23 @@ class Fit:
             raise ValueError("one count of wins, within its runs, is needed per rung")
         *_, self._p, log_p, log_not_p = _curves(self.steps)
         w = wins @ log_p + (runs - wins) @ log_not_p
-        w -= w.max()
+        share = np.clip(wins / np.maximum(runs, 1), 1e-12, 1 - 1e-12, dtype=float)
+        misfit = 2 * (wins @ np.log(share) + (runs - wins) @ np.log1p(-share) - w.max())
+        by_chance = max(1, len(runs) - 4)                  # a curve's height, two places and steepness take up 4 rungs
+        w = (w - w.max()) * by_chance / max(misfit, by_chance)       # rungs off any smooth curve: trusted less
         while (v := np.exp(w)).sum() ** 2 < AT_LEAST * (v @ v):
             w *= 0.8                                       # trust the runs less, until enough curves share the weight
-        self._weight = v / v.sum()
+        self._weight, self._log = v / v.sum(), w
 
     def _to_steps(self, x):
         low, unit, *_ = _curves(self.steps)
         return 2.0 ** (low + unit * x)
 
     def crossing(self, q: float) -> Crossing:
-        lo, mid, hi = _quantile(*_crossings(self.steps, q), self._weight, [0.025, 0.5, 0.975])
+        at, order = _crossings(self.steps, q)
+        near = at[self._log >= -_allowed(0.95)]
+        lo, hi = near.min(), near.max()
+        mid = np.clip(_quantile(at, order, self._weight, 0.5), lo, hi)
         top = _curves(self.steps)[2]
         state = "below" if mid < -1e-9 else "above" if mid > top + 1e-9 else "on"
         return Crossing(q, *(float(self._to_steps(x)) for x in (mid, lo, hi)), state)
@@ -139,30 +153,21 @@ class Fit:
         fall = -np.diff(np.log(p / (1 - p)), axis=0)[0] / 0.1
         return float(_quantile(fall, np.argsort(fall), self._weight, 0.5))
 
-    def random_failure(self) -> float:
-        """Chance that 15% of runs or more are lost by the first rung, and at most as many again later, before the
-        cliff. The curve is then flat, and the middle of an interval can be well off."""
-        return float(self._weight[_curves(self.steps)[4]].sum())
 
-    def sample(self, q: float, n: int, rng) -> np.ndarray:
-        """Draws of the crossing, in steps."""
-        at, order = _crossings(self.steps, q)
-        return self._to_steps(_quantile(at, order, self._weight, rng.random(n)))
-
-
-def _contrast(ratios, level: float, more_wins: bool) -> Contrast:
-    lo, mid, hi = np.quantile(ratios, [(1 - level) / 2, 0.5, (1 + level) / 2])
-    larger = "a" if lo > 1 else "b" if hi < 1 else None
-    winner = larger if more_wins or larger is None else "ab".replace(larger, "")
-    return Contrast(float(mid), float(lo), float(hi), winner)
-
-
-def compare(a: Fit, b: Fit, q: float, level: float, rng) -> Contrast:
-    """Ratio of the steps at which a and b finish a share q, both cut to the ladder. More wins."""
+def compare(a: Fit, b: Fit, q: float, level: float) -> Contrast:
+    """Ratio of the steps at which a and b finish a share q, both cut to the ladder. More wins. The interval holds
+    every ratio that some pair of curves explains nearly as well as the best pair does."""
     if a.steps != b.steps:
         raise ValueError("two ladders are never compared")
-    x, y = (np.clip(f.sample(q, DRAWS, rng), f.steps[0], f.steps[-1]) for f in (a, b))
-    return _contrast(x / y, level, more_wins=True)
+    _, unit, top, *_ = _curves(a.steps)
+    at, best = _crossings(a.steps, q)[0], np.full((2, top * CELLS + 1), -np.inf)     # of the curves that cross there
+    for row, f in zip(best, (a, b)):
+        near = f._log >= -_allowed(level)
+        np.maximum.at(row, np.rint(np.clip(at[near], 0, top) * CELLS).astype(int), f._log[near])
+    i, j = np.nonzero(best[0][:, None] + best[1] >= -_allowed(level))
+    lo, hi = (2.0 ** (unit * (i - j)[k] / CELLS) for k in ((i - j).argmin(), (i - j).argmax()))
+    x, y = (np.clip(f.crossing(q).steps, f.steps[0], f.steps[-1]) for f in (a, b))
+    return Contrast(float(np.clip(x / y, lo, hi)), float(lo), float(hi), "a" if lo > 1 else "b" if hi < 1 else None)
 
 
 def next_rung(steps: Sequence[int], wins: Sequence[int], runs: Sequence[int]) -> int:
@@ -247,7 +252,9 @@ def compare_cost(a: list[RunResult], b: list[RunResult], column: str, cap: Money
     """Ratio of cost per finished task; less wins. None if either has no finished run, or used none of this."""
     if not all(any(r.status == "finished" for r in runs) and _spend(runs, column).any() for runs in (a, b)):
         return None
-    return _contrast(_cost_draws(a, column, cap, rng) / _cost_draws(b, column, cap, rng), level, more_wins=False)
+    ratios = _cost_draws(a, column, cap, rng) / _cost_draws(b, column, cap, rng)
+    lo, mid, hi = np.quantile(ratios, [(1 - level) / 2, 0.5, (1 + level) / 2])
+    return Contrast(float(mid), float(lo), float(hi), "a" if hi < 1 else "b" if lo > 1 else None)
 
 # ---- a whole experiment ----------------------------------------------------------------------
 
@@ -289,8 +296,6 @@ def _score_setup(args: dict, steps: list[int], runs: list[RunResult], planned: i
     settings = list(_settings(args))
     if len({v for k, v in settings if k.endswith("model")}) > 1:
         out["notes"].append("organisation and model choice together")
-    if fit and fit.random_failure() > 0.3:
-        out["notes"].append("may often fail whatever the steps: go by the intervals, their middle may be well off")
     done = len({re.sub(r"\.r\d+$", "", r.run_id) for r in runs})
     if done < planned:
         out["notes"].append(f"unfinished: {done} of {planned} runs done")
@@ -304,7 +309,7 @@ def _score_setup(args: dict, steps: list[int], runs: list[RunResult], planned: i
 
 
 def _score_teams(cell: dict, fits: dict[str, Fit | None], kinds: dict[str, str], baselines: list[str],
-                 n_cells: int, rng) -> None:
+                 n_cells: int) -> None:
     """Each team against each baseline, and the verdict. Adds "contrasts" and "verdicts" to the cell."""
     teams = [s for s in fits if s not in baselines]
     level = 1 - 0.05 / max(1, len(teams) * len(baselines))
@@ -313,10 +318,10 @@ def _score_teams(cell: dict, fits: dict[str, Fit | None], kinds: dict[str, str],
         found = {}
         for base in baselines:
             if fits[team] and fits[base]:
-                c = found[base] = compare(fits[team], fits[base], 0.5, level, rng)
-                firm = c.winner is not None and compare(fits[team], fits[base], 0.5, strict, rng).winner == c.winner
+                c = found[base] = compare(fits[team], fits[base], 0.5, level)
+                firm = c.winner is not None and compare(fits[team], fits[base], 0.5, strict).winner == c.winner
                 cell["contrasts"].append({"team": team, "baseline": base, "half": asdict(c), "firm": firm,
-                                          "most": asdict(compare(fits[team], fits[base], 0.8, level, rng))})
+                                          "most": asdict(compare(fits[team], fits[base], 0.8, level))})
         by_kind = {kinds[b]: b for b in baselines}
         if len(baselines) != 2 or set(by_kind) != {"single", "best_of"}:
             text, firm = "no verdict: it needs one single agent and one set of separate tries as baselines", False
@@ -390,7 +395,7 @@ def score_experiment(folder: Path) -> dict:
             sound = falls_with_steps(cell["setups"][single]["wins"], cell["setups"][single]["runs"], rng)
         cell["tasks"] = {"state": sound[0], "why": sound[1]}
         if ranking:
-            _score_teams(cell, fits, kinds, exp["baselines"], len(cells), rng)
+            _score_teams(cell, fits, kinds, exp["baselines"], len(cells))
         for n in exp["cost_steps"]:
             valid = {s: [r for r in rs if r.steps == n and r.status != "void"] for s, rs in here.items()}
             cell["costs"] += _score_costs(n, valid, dollars(budget), ranking, rng)

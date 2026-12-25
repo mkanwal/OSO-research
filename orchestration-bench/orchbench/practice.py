@@ -58,7 +58,7 @@ class Size:
 
 SLOPES = {"0.95^steps (shallow, the headline)": lambda steps: 0.95**steps,
           **{f"log-odds fall {s} per rung": falling(s) for s in (1, 2, 4)}}
-FULL = Size(Path("results/practice-2026-12-24"), 4, 2000, RUNGS, 4000, 1000, 99, (5, 10, 20, 40, 100),
+FULL = Size(Path("results/practice-2026-12-24-rescored"), 4, 2000, RUNGS, 4000, 1000, 99, (5, 10, 20, 40, 100),
             (5, 10, 20, 40, 80), tuple(SLOPES), (0.5, 1, 2),
             (("toy", False, 40), ("code", False, 9), ("code", True, 9), ("lean", False, 9),
              ("lean", True, 9)), 5)
@@ -386,7 +386,7 @@ def try_out(curves: dict[str, np.ndarray], pairs: list[tuple[str, str]], level: 
     for _ in range(trials):
         fits = {name: observe(rates, each, extra, rng) for name, rates in curves.items()}
         crossings.append({(name, q): f.crossing(q) for name, f in fits.items() for q in (0.5, 0.8)})
-        winners.append([score.compare(fits[a], fits[b], 0.5, level, rng).winner for a, b in pairs])
+        winners.append([score.compare(fits[a], fits[b], 0.5, level).winner for a, b in pairs])
     return crossings, winners
 
 

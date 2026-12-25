@@ -1,4 +1,5 @@
 """Turns the scores of one experiment into report.md. Computes nothing: every figure comes from score.py."""
+import math
 from pathlib import Path
 
 NAMES = {"dollars": "Dollars", "wall_s": "Wall-clock seconds", "fresh_in": "Fresh input tokens",
@@ -13,11 +14,15 @@ def _table(head: list[str], rows: list[list]) -> list[str]:
 
 
 def _steps(crossing: dict, ladder: list[int]) -> str:
-    """'9.2 (7.1 to 12)', with anything off the ladder said in words."""
+    """'7.1 to 12.0, middle 9.2', with anything off the ladder said in words. No middle where the interval is over 1.5
+    rungs wide: it would look like a finding, and can be well off."""
     def show(n):
         return f"below {ladder[0]}" if n < ladder[0] else f"above {ladder[-1]}" if n > ladder[-1] else f"{n:.1f}"
-    middle = {"on": show(crossing["steps"]), "below": "below the first rung", "above": "above the last rung"}
-    return f"{middle[crossing['state']]} ({show(crossing['lo'])} to {show(crossing['hi'])})"
+    lo, hi = crossing["lo"], crossing["hi"]
+    if show(lo) == show(hi):
+        return show(lo)
+    rungs = max(1, len(ladder) - 1) * math.log(hi / max(lo, 0.1)) / max(math.log(ladder[-1] / ladder[0]), 1e-9)
+    return f"{show(lo)} to {show(hi)}" + (f", middle {show(crossing['steps'])}" if rungs <= 1.5 else "")
 
 
 def _amount(value: float, column: str) -> str:
@@ -37,7 +42,7 @@ def _cell(cell: dict, ranking: bool) -> list[str]:
         out += [f"- **{team}** {v['text']}.{' What it beats, it beats firmly.' if v['firm'] else ''}"
                 for team, v in cell["verdicts"].items()]
         out += [""]
-    out += ["**Hardest task, in steps** (95% interval in brackets)", ""]
+    out += ["**Hardest task, in steps** (95% interval, and its middle where it is narrow)", ""]
     rows = []
     for name, s in setups.items():
         lines = [(name, s["fit"], "; ".join(s["notes"]))]
