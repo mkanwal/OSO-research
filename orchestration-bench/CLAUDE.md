@@ -62,7 +62,8 @@ Additions and tightenings of firm rules for this project. A loosening is listed 
   - The exporter's tests: `python3 -m pytest -q -m "not slow" tests/test_viewer.py -p no:cacheprovider`
   - The race page's unit tests: `node --test viewer/test/*.test.js`
   - The race page in a browser, on a phone and a big screen: `python3 -m orchbench viewer runs/practice-toy --out build/viewer && node viewer/test/browser.js build/viewer`
-  - After a change to what the race page shows, or to its data, its numbers against the run folder (about 3 minutes, so run it in the background): `node viewer/test/numbers.js build/viewer runs/practice-toy`
+  - After a change to what the race page shows, or to its data, its numbers against the run folder, at the end of a race and during it (about 3 minutes each, so run them in the background): `node viewer/test/numbers.js build/viewer runs/practice-toy` and `node viewer/test/mid.js build/viewer runs/practice-toy`
+  - After a change to `orchbench/report.py`: `python3 -m pytest -q tests/test_together.py -m "not slow" -p no:cacheprovider`
 
 ## 6. Decisions in force
 
