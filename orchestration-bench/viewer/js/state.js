@@ -34,6 +34,7 @@
     }
     if (breaks) {
       for (const node of looked) steps[node] = BROKEN;
+      // steps this check itself set to looks right
       steps.forEach((s, node) => { if (s === LOOKS_RIGHT) steps[node] = BROKEN; });
     }
   }
@@ -62,7 +63,7 @@
         const [, when, i, left] = e;
         const fuse = fuseOf(timeline, timeline.agents[i]);
         // left is null for a refusal that was not about money
-        if (left !== null && fuse !== null && !over && t < when + FLICKER * timeline.wall) flicker[fuse] = true;
+        if (left !== null && fuse !== null && t < when + FLICKER * timeline.wall) flicker[fuse] = true;
       } else {
         const [, from, until, i, cost, targets] = e;
         const agent = timeline.agents[i];

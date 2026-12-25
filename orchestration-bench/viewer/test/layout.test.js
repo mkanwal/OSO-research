@@ -49,12 +49,12 @@ test('layout: 3 to 40 steps, chain and wide, at 360 and 1100 px: inside the box,
 test('layout: a dependency is never drawn to the right of its dependant on the same row', () => {
   for (const [name, nodes] of SHAPES) {
     for (const [w, h] of SIZES) {
-      const { points } = Race.layoutMap(nodes, w, h);
+      const { points, rows } = Race.layoutMap(nodes, w, h);
       const index = new Map(nodes.map(([n], i) => [n, i]));
       nodes.forEach(([, deps], i) => {
         for (const d of deps) {
           const from = points[index.get(d)];
-          if (from.y === points[i].y) assert.ok(from.x < points[i].x, `${name} at ${w}x${h}: ${d} before ${i}`);
+          if (rows === 1 || from.y === points[i].y) assert.ok(from.x < points[i].x, `${name} at ${w}x${h}: ${d} before ${i}`);
         }
       });
     }

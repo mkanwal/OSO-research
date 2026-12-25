@@ -123,6 +123,14 @@ test('a fuse flickers for a while after its agent is refused money', () => {
   assert.deepEqual(at(28).flicker, [false, false, false]);       // a refusal that was not about money
 });
 
+test('a refusal at the very end of the run still flickers', () => {
+  const tl = timeline();
+  tl.ev.push(['r', tl.wall, 1, 0.01]);
+  assert.deepEqual(at(tl.wall, tl).flicker, [false, true, false]);
+  assert.deepEqual(at(tl.wall + 0.01 * tl.wall, tl).flicker, [false, true, false]);
+  assert.deepEqual(at(tl.wall + 0.021 * tl.wall, tl).flicker, [false, false, false]);
+});
+
 test('the tries picked and the checker show only once over', () => {
   assert.deepEqual([at(99).over, at(99).picked, at(99).checker, at(99).outcome, at(99).words],
     [false, [], null, null, '']);
