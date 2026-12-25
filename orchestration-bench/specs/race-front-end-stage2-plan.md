@@ -153,17 +153,26 @@ As built in Task 2:
 - [ ] **Step 2 to 4:** Run (fail), implement, run (pass); screenshots of two worlds at both sizes, read them.
 - [ ] **Step 5: Commit** `git add viewer` — "Viewer: all runs in a world, with what we set up beside what the scoring says".
 
-### Task 5: Phone gaps left by stage 1
+### Task 5: Small screens, and what the reviews of Tasks 3 and 4 carried forward
 
 **Files:** Modify `viewer/*`.
 
 - [ ] **Step 1: Failing browser checks:**
+  - **A planted pattern about short tasks** (ruled by the PM after Task 4). For a pair with `short` in the data (`pairs[i].short = {steps, a: {wins, runs}, b: {wins, runs}}`), the block `What we set up` shows under that sentence, in place of the two task-length score texts: `On tasks of {steps, as "3, 4 and 6"} steps: {A's label} finished {wins} of {runs}, {B's label} finished {wins} of {runs}.` and then `The scoring makes no comparison of these two.` The labels are the on-screen setup labels; the numbers come from the data.
+  - **What was changed, in all runs too** (ruled by the PM after Task 4's review). In a world whose `changed` is not null, the block `What we set up` shows, after the fixed honesty sentence, `Changed after a first look:` and the first `changed` sentence, exactly as the world's card does. (In "Long conversations tire" that sentence says the expected order confirms nothing; it must stand in the same view as the scoring's verdicts.)
+  - **Reading order.** In all runs, a screen reader meets the fixed honesty sentence and the block `What we set up` before any score or light, on both screens (in the document's order, or by `aria` means that a test can check; an element removed with `display: none` does not count).
+  - **The card is announced.** When a world is chosen with the keyboard and its card opens by itself, focus moves to the card's name (`tabindex="-1"`), so a screen reader reads the card.
+  - **A first index that fails to load** shows its message and no empty labels or inert controls; choosing another set recovers. **A race file arriving after a switch of set** is ignored (a check for each: both behaviours exist or nearly, neither is tested).
+  - **No old lane names under a new world's name** while the next set's index loads.
+  - **The bar with `Watch this run`** never covers a score on the first screen in `Practice run` at 1200×800.
+  - **A pair naming the checker's pick of a setup that has no `ceiling`** shows `no score`, never `null`.
   - at 360×640 and at 900×700 the page does not scroll sideways (`document.documentElement.scrollWidth <= innerWidth`), in the race and in all runs, on `Practice run` and one world, with the web fonts replaced by the fallback fonts as well.
   - at 390×664 the buttons `What the marks mean` and `About this world` can be reached without scrolling past the play bar (for example in the header or the controls row that is on screen).
   - the key can be opened from a full screen lane on the phone.
-  - at 1200×690 the key and the world's card do not need scrolling inside their panels, or scroll with a visible cue.
+  - at 1200×690 and at 900×690 the key and the world's card do not need scrolling inside their panels, or scroll with a visible cue; at 900×690 the tries' names do not touch their maps.
+  - on the phone, in all runs, a viewer can tell that scores past the first screen's width exist (a visible cue that the plot scrolls sideways), in a world with four setups.
 - [ ] **Step 2 to 4:** Run (fail), implement, run (pass); screenshots at those sizes, read them.
-- [ ] **Step 5: Commit** `git add viewer` — "Viewer: small phones and short screens".
+- [ ] **Step 5: Commit** `git add viewer`, in two or three commits by theme — "Viewer: what we set up, complete in all runs", "Viewer: small phones and short screens".
 
 ### Task 6: Checks on every set, records, pictures
 
