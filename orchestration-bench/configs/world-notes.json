@@ -22,27 +22,38 @@
    "Here, in each conversation, every step has a chance of 15 in 100 that the agent never gets it right in that conversation, however often it tries.",
    "In a fresh conversation the chance is drawn anew, so another agent, or the same one starting over, may get past the step.",
    "In the plain world four answers in a row without progress make the single agent, and each of the separate tries, start a fresh conversation; here they start one only when too little money is left to go on with the old one, and a run may spend $1.00, against $0.40 there."],
+  "beside": [
+   "Each of the manager's workers starts a fresh conversation; the single agent and the separate tries start one only when too little money is left to go on with the old one.",
+   "An agent that is stuck on a step may get past it in a fresh conversation.",
+   "We expect the manager with workers to finish longer tasks than the single agent only because of that."],
   "changed": [
    "We made the agents more likely to get a step right than they were at first, as in every world except Long conversations tire."]},
  "shared blind spots": {
   "about": [
    "Here every step of a task has a chance of 7 in 100 of being a blind spot: a step that agents never get right, however often they try.",
-   "The blind spots of a task are the same for every agent, so neither a fresh conversation nor another agent gets past them.",
+   "The blind spots of a task are the same for every agent: neither a fresh conversation nor another agent gets past them, so a task with a blind spot is finished by no setup.",
    "A run may spend $1.00, against $0.40 in the plain world."],
   "changed": [
    "We made the agents more likely to get a step right than they were at first, as in every world except Long conversations tire."]},
  "hard to choose": {
   "about": [
    "Here the checks an agent can see tell only whether the whole answer passes them, never which step is wrong, so an agent may redo a step that was right.",
-   "About 3 in 10 wrong answers to a step look right even to these checks, and only the hidden check at the end finds them; a run may spend $1.00, against $0.40 in the plain world.",
+   "About 3 in 10 wrong answers to a step also pass these checks, and only the hidden check at the end finds them; a run may spend $1.00, against $0.40 in the plain world.",
    "When the separate tries end with different answers that passed the checks they can see, some right and some wrong, the agent that picks one takes a right one only about 2 times in 10."],
+  "beside": [
+   "No check marks a single step here, so a manager's worker hands back its first complete answer to a step, right or wrong.",
+   "The manager then has one step redone at a time and each time also pays for a call that reads the whole answer, so we expect it to run out of money sooner than the single agent on long tasks.",
+   "A red ring here means only that the step is wrong and that no check has marked it.",
+   "About 7 in 10 wrong answers to a step make the whole answer fail the checks an agent can see, and such a failed check is not shown here as caught."],
   "changed": [
    "We made the agents more likely to get a step right than they were at first, as in every world except Long conversations tire.",
    "We also made fewer wrong answers look right, 3 in 10 where it was 5 in 10, so that the task lengths finished half the time would fall within the lengths we test."]},
  "slips add up": {
   "about": [
    "Here about 21 in 100 wrong answers to a step look right: the checks an agent can see let them through, and only the hidden check at the end finds them.",
-   "The agent takes such a step as done, and one of them is enough to make the whole answer wrong; a longer task has more steps where it can happen, and a run may spend $20.00, against $0.40 in the plain world.",
-   "When the separate tries end with different answers that passed the checks they can see, the agent that picks one always takes a right one if there is one."],
+   "The agent takes such a step as done, and one of them is enough to make the whole answer wrong; a longer task has more steps where it can happen, and a run may spend $20.00, against $0.40 in the plain world."],
+  "beside": [
+   "When the separate tries end with different answers that passed the checks they can see, the agent that picks one always takes a right one if there is one.",
+   "We expect the separate tries to finish longer tasks than the single agent and the manager because of that."],
   "changed": [
    "We made the agents more likely to get a step right than they were at first, as in every world except Long conversations tire."]}}
