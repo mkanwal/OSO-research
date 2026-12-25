@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>The race</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=IBM+Plex+Sans:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <h1>The race</h1>
+  <button id="badge" type="button" aria-expanded="false" aria-controls="badge-note"></button>
+  <p id="about"></p>
+  <p id="clock"><span id="now">0:00</span> <span id="whole"></span></p>
+  <p id="badge-note" hidden></p>
+</header>
+
+<main id="race">
+  <div id="lanes"></div>
+
+  <aside id="side">
+    <p id="caption" aria-live="polite">Each moving light is an agent at work. The burning line is its team's money.</p>
+    <ul id="board"></ul>
+    <p id="map-note"></p>
+  </aside>
+
+  <div id="transport">
+    <button id="play" type="button" aria-label="Play">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15l12.5-7.5z"/><path class="i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/><path class="i-again" d="M12 5a7 7 0 1 0 7 7h-2.4A4.6 4.6 0 1 1 12 7.4V11l6-4.8L12 1.4z"/></svg>
+    </button>
+    <div id="track">
+      <div id="ticks" aria-hidden="true"></div>
+      <input id="timeline" type="range" min="0" max="1000" step="1" value="0" aria-label="Time in the race">
+    </div>
+    <select id="speed" aria-label="Speed">
+      <option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option>
+    </select>
+  </div>
+
+  <div id="choose">
+    <div class="pick" id="pick-levels"><span id="l-levels">Steps in the task</span><span id="which"></span><div id="levels" class="seg" role="group" aria-labelledby="l-levels"></div></div>
+    <div class="pick"><span id="l-kinds">Kind of task</span><div id="kinds" class="seg" role="group" aria-labelledby="l-kinds"></div></div>
+    <div class="pick"><span id="l-budgets">Money for each team</span><div id="budgets" class="seg" role="group" aria-labelledby="l-budgets"></div></div>
+    <div id="more">
+      <button id="another" type="button">Another task</button>
+      <button id="captions-toggle" type="button" aria-pressed="true">Captions on</button>
+      <button id="see-all" type="button" disabled>See all runs</button>
+    </div>
+  </div>
+</main>
+<p id="problem" role="alert" hidden></p>
+
+<script src="js/core.js"></script>
+<script src="js/state.js"></script>
+<script src="js/layout.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
