@@ -519,6 +519,7 @@
 
   // The marks of the race, each with its name in specs/design.md, its meaning, and how to draw a sample of it around
   // the middle of a small canvas. The samples come from the brushes of the lanes, so they are the marks themselves.
+  // Last, where it differs, the meaning in a set whose checks mark no single step (`marks` of its index).
   const STILL = { lit: [], wrong: [], broke: [], pulses: [], warned: null, ended: null, tries: [], phase: 0, motion: false };
   const NOTED = () => ({ redRings: [], crosses: [], agents: [], fuses: [], effects: [] });
   const SPOT = { points: [{ x: 0, y: 0 }], traces: [], r: 4.4, start: { x: 0, y: 0 } };
@@ -530,7 +531,7 @@
   Race.marks = [
     ['Dim ring', 'a step not yet right', step(0)],
     ["Disc in the team's colour", "a step that is right, in its team's colour", step(RIGHT)],
-    ['Disc with a thin red ring', 'passed the checks an agent sees, but wrong', step(LOOKS_RIGHT)],
+    ['Disc with a thin red ring', 'passed the checks an agent sees, but wrong', step(LOOKS_RIGHT), 'wrong, but no check has marked it'],
     ['Red cross on a step', 'wrong, caught by a check or the final check', step(BROKEN)],
     ['Second ring around the last step', 'the last step, which is the whole answer', step(0, 0)],
     ['Bright light, with a ring that closes', 'an agent at work; its ring closes as it works', agent(0, false)],
@@ -546,7 +547,7 @@
       line(ctx, [{ x: -18, y: -4 }, { x: 18, y: -4 }], INK, 2.6);
       teams.slice(0, 3).forEach((team, i) => line(ctx, [{ x: 12 * (i - 1), y: 3 }, { x: 12 * (i - 1), y: 7 }], team, 2));
     }],
-  ].map(([name, words, draw]) => ({ name, words, draw }));
+  ].map(([name, words, draw, unmarked]) => ({ name, words, draw, unmarked }));
 
   // Draws a sample in a canvas of w x h; `teams` are the colours of the setups, in order.
   Race.drawMark = (canvas, mark, teams, w, h, scale) => {

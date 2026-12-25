@@ -116,15 +116,14 @@
     };
   };
 
-  // Each planted sentence of a world, and what stands under it. The scoring has a verdict on a team only, against the
-  // setups that have none (the baselines), and none on a checker's pick. Where it has `compared` the two setups of a
-  // sentence, the verdict stands with the scoring. Otherwise `scores` are the two setups' score texts, in the order of the
+  // Each planted sentence of a world, and what stands under it. Where the scoring has `compared` the two setups of a
+  // sentence, as the data says, the verdict stands with the scoring. Otherwise `scores` are the two setups' score texts, in the order of the
   // sentence. A score is a task length, so a sentence about short tasks has `short` in its place: how many of the runs
   // at those `steps` finished, as the data has them.
-  Race.setUp = (world, { scores, verdicts }) => {
-    const row = ({ setup }) => scores.findIndex((s) => s.setup === setup), judged = (side) => verdicts[row(side)] !== null;
+  Race.setUp = (world, { scores }) => {
+    const row = ({ setup }) => scores.findIndex((s) => s.setup === setup);
     return world.planted.map((sentence, i) => {
-      const { a, b, short = null } = world.pairs[i], compared = !a.ceiling && !b.ceiling && judged(a) !== judged(b);
+      const { a, b, compared, short = null } = world.pairs[i];
       return {
         sentence, compared,
         scores: compared || short ? null : [a, b].map((side) => ({ ...side, text: scores[row(side)][side.ceiling ? 'ceiling' : 'text'] ?? 'no score' })),
@@ -414,6 +413,10 @@
       $('set-up').hidden = $('field-first').hidden = !world;
       $('set-up').querySelector('ul').replaceChildren(...(world ? setUp('li') : []));
       $('set-up-honest').textContent = $('field-first').textContent = world ? honest : '';
+      const beside = world?.beside ?? [], also = $('set-up-beside').firstElementChild.textContent;
+      const besides = () => beside.map((textContent) => make('p', { textContent }));
+      $('set-up-beside').hidden = !beside.length;
+      $('set-up-beside').lastElementChild.replaceChildren(...besides());
       const [changed = ''] = world?.changed ?? [], heading = $('set-up-changed').firstElementChild.textContent;
       $('set-up-changed').hidden = !changed;
       $('set-up-changed').lastElementChild.textContent = changed;
@@ -430,6 +433,7 @@
       $('key-other').hidden = !other;
       const table = make('table', {},
         make('caption', {}, `How the runs ended, ${kind} tasks, $${budget} for each team`, ...(world ? [make('strong', { textContent: 'What we set up' }), ...setUp('p'), make('p', { textContent: honest }),
+          ...(beside.length ? [make('p', { textContent: also }), ...besides()] : []),
           ...(changed ? [make('p', { textContent: `${heading} ${changed}` })] : [])] : [])),
         make('thead', {}, make('tr', {}, make('th', { scope: 'col', textContent: 'Steps in the task' }),
           ...index.levels.map((n) => make('th', { scope: 'col', textContent: String(n) })))),

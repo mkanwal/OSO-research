@@ -82,6 +82,8 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 #card-planted { list-style: none; padding: 0; }
 #card-planted li + li { margin-top: 8px; }
 #card-note { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-weight: 500; }
+#card-beside { margin-top: 12px; }
+#card-beside p + p { margin-top: 8px; }
 #card-changed { margin-top: 14px; }
 #card-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 #card #card-watch { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
@@ -204,7 +206,8 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
 :is(#set-up, #field-table caption) .short .name { margin-right: 0; }
 #set-up :is(.unit, .none) { color: var(--dim); }
 #set-up > p { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
-#set-up-changed { margin-top: 10px; }
+#set-up :is(#set-up-beside, #set-up-changed) { margin-top: 10px; }
+#set-up-beside p + p { margin-top: 6px; }
 #set-up h3 { font: 500 15px/1.35 var(--label); color: var(--dim); }
 #set-up .name, #field-table caption .name { margin-right: 4px; font-family: var(--label); }
 #field-note { font: 400 15px/1.4 var(--text); }
@@ -355,6 +358,9 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
     #race > #card #card-setup { padding: 4px 14px; }
     #race > #card #card-planted li + li { margin-top: 4px; }
     #race > #card #card-note { margin-top: 5px; padding-top: 5px; }
+    #race > #card #card-beside { margin-top: 6px; }
+    #race > #card #card-beside h3 { margin: 0; }
+    #race > #card #card-beside p + p { margin-top: 4px; }
     #race > #card #card-changed { margin-top: 6px; }
     #race > #card #card-changed h3 { margin: 0; }
     #race > #card #card-buttons { margin-top: 8px; }

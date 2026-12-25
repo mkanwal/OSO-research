@@ -144,7 +144,7 @@
   function caption() {                      // the captions of the open race, and their marks under the timeline
     captions = race ? Race.captions(lanes.map((l) => ({
       setup: l.setup, label: NAMES[l.setup] ?? l.setup, timeline: race.runs[l.setup] ?? null,
-    })), race.nodes.length) : [];
+    })), race.nodes.length, index.marks) : [];
     $('ticks').replaceChildren(...captions.map((c) => {
       const tick = make('i');
       tick.style.left = `${(c.t / wall) * 100}%`;
@@ -248,7 +248,7 @@
     const time = performance.now();
     if (now.playing && time - told < RETELL) return;
     told = time;
-    for (const lane of lanes) set(lane.story, race ? Race.laneText(NAMES[lane.setup] ?? lane.setup, stateOf(lane), race.nodes.length, lane.fx) : '');
+    for (const lane of lanes) set(lane.story, race ? Race.laneText(NAMES[lane.setup] ?? lane.setup, stateOf(lane), race.nodes.length, lane.fx, index.marks) : '');
     $('timeline').setAttribute('aria-valuetext', race ? `${$('now').textContent} of ${Race.mmss(wall)}` : 'No race');
   }
 
@@ -367,6 +367,8 @@
     $('card-name').textContent = title;
     $('card-about').textContent = of.about[0];
     $('card-planted').replaceChildren(...of.planted.map((textContent) => make('li', { textContent })));
+    $('card-beside').hidden = !of.beside;
+    $('card-beside').lastElementChild.replaceChildren(...sentences(of.beside ?? []));
     $('card-changed').hidden = !changed.length;
     $('card-changed').lastElementChild.textContent = changed[0] ?? '';
     $('card-rest').replaceChildren(...sentences(of.about.slice(1)), ...under($('card-changed').firstElementChild.textContent, changed.slice(1)),
@@ -570,7 +572,7 @@
     $('marks-note').querySelector('ul').replaceChildren(...Race.marks.map((mark) => {
       const sample = make('canvas', { role: 'img', ariaLabel: mark.name });
       Race.drawMark(sample, mark, [...colours.values()], 66, 66, Math.min(3, devicePixelRatio || 1));
-      return make('li', {}, sample, make('span', { textContent: mark.words }));
+      return make('li', {}, sample, make('span', { textContent: index?.marks === false ? mark.unmarked ?? mark.words : mark.words }));
     }));
   }
 

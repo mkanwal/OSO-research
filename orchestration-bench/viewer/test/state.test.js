@@ -262,5 +262,8 @@ test('a lane in words with one map', () => {
   assert.strictEqual(tell(31, one, 'Single agent'), 'Single agent. 1 of 3 steps right. 1 step looks right but is wrong. Too little left for the next call.');
   const done = { ...one, outcome: 0, standing: 3, ev: [['k', 90, 0, 0, true, true, [[0, 1], [1, 1], [2, 1]]]] };
   assert.strictEqual(tell(100, done, 'Single agent'), 'Single agent. 3 of 3 steps right. Finished in 1:40 for $0.29.');
+  // where the checks mark no single step, a red ring has passed nothing
+  assert.strictEqual(Race.laneText('Single agent', Race.stateAt(one, N, 31), N, Race.effects(one, 31, RATE), false),
+    'Single agent. 1 of 3 steps right. 1 step is wrong, but no check has marked it. Too little left for the next call.');
   assert.strictEqual(Race.laneText('Single agent', Race.stateAt(null, N, 5), N), 'Single agent. This setup did not run this task.');
 });

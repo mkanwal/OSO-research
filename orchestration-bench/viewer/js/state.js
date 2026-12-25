@@ -109,13 +109,16 @@
   Race.warning = ({ warned }) => (warned ? `${warned.try === null ? 'Too' : `Try ${warned.try + 1}: too`} little left for the next call` : '');
 
   // A lane in words, for those who cannot see its map: `state` is what Race.stateAt gave, `fx` what Race.effects gave.
-  Race.laneText = (label, state, nodeCount, fx) => {
+  // `marked` is false in a set whose checks mark no single step: there a step with a red ring has passed nothing.
+  Race.laneText = (label, state, nodeCount, fx, marked = true) => {
     if (state.missing) return `${label}. ${state.words}.`;
     const several = state.steps.length > 1;
     const marks = (steps) => {                                  // what a red ring and a cross say on the map
       const count = (which) => steps.reduce((n, s) => n + (s === which), 0);
       const looks = count(LOOKS_RIGHT), broke = count(BROKEN);
-      return [looks && `${number(looks, 'step')} ${looks === 1 ? 'looks right but is' : 'look right but are'} wrong`,
+      const ringed = marked ? `${looks === 1 ? 'looks right but is' : 'look right but are'} wrong`
+        : `${looks === 1 ? 'is' : 'are'} wrong, but no check has marked ${looks === 1 ? 'it' : 'them'}`;
+      return [looks && `${number(looks, 'step')} ${ringed}`,
         broke && `${number(broke, 'step')} broke at the final check`].filter(Boolean);
     };
     const say = [label], count = `${state.right} of ${nodeCount} steps`;

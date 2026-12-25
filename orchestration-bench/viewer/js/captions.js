@@ -11,6 +11,20 @@
   const firstCheck = (timeline, state, more = () => true) => timeline.ev.find(
     (e) => e[0] === 'k' && !e[4] && e[6].some(([, s]) => s === state) && more(e));
 
+  // The first check an agent can see that an answer with a wrong step passed. Where the checks mark single steps, that is
+  // one step's answer. Where they mark none, only a check that the whole answer passed says so (its state may be older).
+  function firstPassed(timeline, marked) {
+    if (marked) return firstCheck(timeline, LOOKS_RIGHT);
+    const held = new Map();                   // scope -> the state of its steps
+    return timeline.ev.find(([type, , , scope, final, ok, changed]) => {
+      if (type !== 'k' || final) return false;
+      const steps = held.get(scope) ?? new Map();
+      held.set(scope, steps);
+      for (const [node, state] of changed) steps.set(node, state);
+      return ok && [...steps.values()].includes(LOOKS_RIGHT);
+    });
+  }
+
   // The call a check cost, if work went on after it: the first by the agent checked, or by one of its try on a step
   // it got wrong.
   const costsACall = ({ agents, ev }) => ([, t, agent, , , , changed]) => ev.find((e) => e[0] === 'c' && e[1] >= t
@@ -42,7 +56,7 @@
 
   // Every caption one lane has to say: what happened, the time `at` of it, and `last`, the latest moment at which the
   // caption may come up: soon after for a moment of the race, any time later for how a lane ended.
-  function moments({ label: team, timeline }, nodeCount, end, apart) {
+  function moments({ label: team, timeline }, nodeCount, end, apart, marked) {
     const found = [];
     const say = (at, last, key, what) => found.push({ at, last: Math.min(last, end), key, text: `${team}: ${what}` });
     const moment = (at, key, what) => say(at, at + apart, key, what);
@@ -55,7 +69,7 @@
     const caught = firstCheck(timeline, WRONG, costsACall(timeline));
     // dated when that call starts: until then the check had cost nothing
     if (caught) moment(costsACall(timeline)(caught)[1], 'caught', 'a check caught a wrong answer. It cost another call.');
-    const looks = firstCheck(timeline, LOOKS_RIGHT);
+    const looks = firstPassed(timeline, marked);
     if (looks) {
       moment(looks[1], 'looks', 'an answer passed the checks the agent can see, but it was wrong. The agent could not tell.');
     }
@@ -73,13 +87,14 @@
 
   // lanes: [{setup, label, timeline}] -> [{t, at, lane, key, text}] in order of `t`, the moment each comes up; `at`,
   // never later, is the time of what it tells. Each is placed, in order of `at`, at its first free moment, or not at
-  // all. One that has no free moment takes the place of lower ones, never of higher ones.
-  Race.captions = (lanes, nodeCount) => {
+  // all. One that has no free moment takes the place of lower ones, never of higher ones. `marked`: whether the checks of
+  // the set mark single steps.
+  Race.captions = (lanes, nodeCount, marked = true) => {
     const end = Math.max(0, ...lanes.map((l) => l.timeline?.wall ?? 0));
     const apart = APART * end;
     const near = (a, b) => Math.abs(a - b) < apart - 1e-9;       // the slack keeps sums of times from missing a slot
     const all = lanes.flatMap((l, lane) => (l.timeline
-      ? moments(l, nodeCount, end, apart).map((m) => ({ ...m, lane, rank: ORDER.indexOf(m.key) })) : []));
+      ? moments(l, nodeCount, end, apart, marked).map((m) => ({ ...m, lane, rank: ORDER.indexOf(m.key) })) : []));
     all.sort((a, b) => a.at - b.at || a.rank - b.rank || a.lane - b.lane);
 
     let taken = [];

@@ -90,6 +90,16 @@ test('looks: the first step that only looks right, not by the hidden check', () 
   assert.deepStrictEqual(only(timeline({ agents: solver, ev: [check(6, 0, [[0, 1]]), check(100, 0, [[1, 2]], true)] }), 'looks'), []);
 });
 
+test('looks, where the checks mark no single step: only once the whole answer passed with a wrong step in it', () => {
+  const passes = (t, changed) => ['k', t, 0, 0, false, true, changed];
+  const looks = (...ev) => Race.captions([lane(timeline({ agents: solver, ev }))], 13, false).filter((c) => c.key === 'looks').map((c) => c.at);
+  assert.deepStrictEqual(looks(check(6, 0, [[0, 2]]), check(40, 0, [[1, 1]])), []);                          // the whole answer failed each time
+  assert.deepStrictEqual(looks(check(6, 0, [[0, 2]]), check(40, 0, [[1, 1]]), passes(60, [])), [60]);        // its wrong step is older than the check
+  assert.deepStrictEqual(looks(check(6, 0, [[0, 2]]), passes(60, [[0, 1]])), []);                            // mended by then
+  assert.deepStrictEqual(looks(check(6, 0, [[0, 2]]), ['k', 100, 0, 0, true, true, []]), []);                // the hidden check
+  assert.deepStrictEqual(looks(['k', 6, 0, 1, false, false, [[0, 2]]], passes(60, [[0, 1]])), []);           // another try's
+});
+
 test('money: the last refusal of a lane that ran out of money', () => {
   const ev = [refused(50, 0), refused(60, 0), refused(70, 0, null)];
   assert.deepStrictEqual(only(timeline({ outcome: 2, standing: 6, agents: solver, ev }), 'money'), [
