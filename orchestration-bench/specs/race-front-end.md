@@ -131,7 +131,7 @@ The Storyteller writes them; the Lead checks each against the log fields it uses
 
 ## 6. The look (to become `specs/style.md`)
 
-Night circuit, as in the mockup (`docs/cards/race-look-1.mockups.py`, `night()`): near-black blue ground with a faint dot grid; thin lines; team colours cyan, amber and pink, plus one more for the fourth setup; glow only on things that are lit or moving; red with a cross for wrong or stopped, never colour alone. Labels in Chakra Petch; captions and longer text in a plainer face at 15 px or more, because the card noted small text is harder to read in this look. One dark theme by choice. The Designer validates the colours for colour-blind separation against the dark ground before the build (`dataviz` skill).
+Night circuit, as in the mockup (`docs/cards/race-look-1.mockups.py`, `night()`): near-black blue ground with a faint dot grid; thin lines; team colours cyan, amber and pink, plus violet for the fourth setup (see `specs/style.md`); glow only on things that are lit or moving; red with a cross for wrong or stopped, never colour alone. Labels in Chakra Petch; captions and longer text in a plainer face at 15 px or more, because the card noted small text is harder to read in this look. One dark theme by choice. The Designer validates the colours for colour-blind separation against the dark ground before the build (`dataviz` skill).
 
 ## 7. How it is made (PM's calls; the client handed over the how)
 
