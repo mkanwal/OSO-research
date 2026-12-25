@@ -1,5 +1,6 @@
 // All runs of one kind and budget: every run a light, the share finished as a line, the scores under them.
 //   Race.fieldLayout(index, kind, budget, setups, width, height, room)   where everything goes, and what it says
+//   Race.setUp(world, layout)               what we set a world up to show, with the scores where no verdict speaks of it
 //   Race.nearestLight, Race.stepLight       which light a tap or an arrow key means
 //   Race.runWords                           one run as a sentence
 //   Race.fieldView(options)                 the view on the page: moves, picking, the table
@@ -83,16 +84,21 @@
 
     const words = (n) => (n < first ? `below ${first}` : n > last ? `above ${last}` : n.toFixed(1));
     const ends = [left + 3, width - 3];
+    const text = (half) => {
+      if (!half) return 'no score';
+      const low = words(half.lo), high = words(half.hi), range = low === high ? low : `${low} to ${high}`;
+      const middle = half.state === 'on' ? half.steps.toFixed(1) : `${half.state} ${half.state === 'below' ? first : last}`;
+      // the scoring says whether the middle may be shown; where the range is wide it would look like a finding
+      return !half.middle || low === high ? range : `${middle} (${range})`;
+    };
     const scores = setups.map((setup) => {
-      const half = scored?.setups[setup]?.half;
-      if (!half) return { setup, text: 'no score', lo: null, hi: null, x: null, from: null, to: null };
+      const of = scored?.setups[setup], half = of?.half;
+      const said = { setup, text: text(half), ceiling: of?.ceiling ? text(of.ceiling.half) : null };       // of the tries: with the checker's pick
+      if (!half) return { ...said, lo: null, hi: null, x: null, from: null, to: null };
       const at = (n) => (n < first ? ends[0] : n > last ? ends[1] : place(levels, xs, n));
-      const on = half.state === 'on', low = words(half.lo), high = words(half.hi);
-      const range = low === high ? low : `${low} to ${high}`, middle = on ? half.steps.toFixed(1) : `${half.state} ${half.state === 'below' ? first : last}`;
+      const on = half.state === 'on';
       return {
-        setup, lo: half.lo, hi: half.hi,
-        // the scoring says whether the middle may be shown; where the range is wide it would look like a finding
-        text: !half.middle || low === high ? range : `${middle} (${range})`,
+        ...said, lo: half.lo, hi: half.hi,
         x: on && half.middle ? at(half.steps) : null, from: at(half.lo), to: at(half.hi), openLeft: half.lo < first, openRight: half.hi > last,
       };
     });
@@ -110,6 +116,18 @@
     };
   };
 
+  // Each planted sentence of a world. The scoring has a verdict on a team only, against the setups that have none (the
+  // baselines), and none on a checker's pick. Where it compares the two setups of a sentence, `scores` is null: the
+  // verdict stands with the scoring. Otherwise they are the two setups' score texts, in the order of the sentence.
+  Race.setUp = (world, { scores, verdicts }) => {
+    const row = ({ setup }) => scores.findIndex((s) => s.setup === setup), judged = (side) => verdicts[row(side)] !== null;
+    return world.planted.map((sentence, i) => {
+      const { a, b } = world.pairs[i];
+      if (!a.ceiling && !b.ceiling && judged(a) !== judged(b)) return { sentence, scores: null };
+      return { sentence, scores: [a, b].map((side) => ({ ...side, text: scores[row(side)][side.ceiling ? 'ceiling' : 'text'] })) };
+    });
+  };
+
   Race.nearestLight = (lights, x, y) => {
     let best = -1, least = Infinity;
     lights.forEach((l, i) => {
@@ -119,6 +137,7 @@
     return best;
   };
 
+  const UNIT = 'Task length finished half the time (steps)', PICKED = "With the checker's pick:";
   const WAYS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
   // The light an arrow key leads to from light `i`: the nearest that way, sideways distance counting more.
@@ -243,13 +262,13 @@
       }
     }
 
-    const { top, step, mark } = bars, end = top + step * f.scores.length;
+    const { top, marks, end } = bars;
     ctx.globalAlpha = p.scores;
     for (const x of f.xs) stroke(ctx, [[x, top], [x, end]], faint(LINE, 0.75), 1);
     ctx.globalAlpha = 1;
     if (p.scores > 0) f.scores.forEach((s, i) => {
       if (s.from === null) return;
-      const team = teams.get(s.setup), y = top + i * step + mark, k = settle(p.scores);
+      const team = teams.get(s.setup), y = marks[i], k = settle(p.scores);
       const centre = s.x ?? (s.from + s.to) / 2, from = mix(centre, s.from, k), to = mix(centre, s.to, k);
       ctx.globalAlpha = k;
       stroke(ctx, [[from, y], [to, y]], faint(team, 0.6), 3);
@@ -277,17 +296,18 @@
   const SHRUNK = 0.85, LANDED = 1.3, FILL = [1.15, 1.9], DRAW = [1.8, 2.4], SCORE = [2.35, 2.8], END = 2.8;
 
   // options: names (setup id -> label), teams (setup id -> colour), outcomes (words by code),
-  // calm and phone (media queries), watch(run), back(). `use(index)` gives it the set of runs to show, before `show`.
-  Race.fieldView = ({ names, teams, outcomes, calm, phone, watch, back }) => {
+  // calm and phone (media queries), honest (the sentence that says what a world is), watch(run), back().
+  // `use(index, world)` gives it the set of runs to show, before `show`; `world` is null where nothing was set up.
+  Race.fieldView = ({ names, teams, outcomes, calm, phone, honest, watch, back }) => {
     const $ = (id) => document.getElementById(id);
     const make = (tag, props = {}, ...children) => {
       const e = Object.assign(document.createElement(tag), props);
       e.append(...children);
       return e;
     };
-    let index = null, setups = [];
+    let index = null, world = null, setups = [];
     const plot = $('plot'), sheet = $('sheet'), canvas = $('lights');
-    let kind = '', budget = '', f = null, size = { w: 0, h: 0 }, bars = { top: 0, step: 0, mark: 0 }, axis = 0;
+    let kind = '', budget = '', f = null, size = { w: 0, h: 0 }, bars = { top: 0, title: 0, marks: [], end: 0 }, axis = 0;
     let from = [], landed = new Set();        // the runs of the race that was open
     let open = false, picked = -1, over = -1, start = 0, frame = 0, clock = END, flight = null;
 
@@ -317,13 +337,30 @@
       const head = small ? 27 : 6, foot = 21, left = small ? GUTTER : 214;
       axis = small ? 48 : 30;
       const beside = !small && w >= 720;    // room for the two texts over the scores in one line
-      const title = small ? 74 : beside ? 51 : 71, step = small ? 46 : 38;
-      const least = head + foot + (small ? 86 : 58), under = title + step * setups.length + 6;
+      // The words under the lights come first, as they say how much room they take: each score as high as its words.
+      f = Race.fieldLayout(index, kind, budget, setups, w, 100);              // for its texts
+      const said = strip(0, beside ? 'title beside' : 'title', make('h2', { textContent: UNIT }),
+        make('p', { textContent: 'Where the range is wide, only the range is shown.' }),
+        ...(f.scores.some((s) => s.ceiling !== null) ? [make('p', { className: 'whole', textContent: "The checker's pick is a ceiling: the best the tries could have done had they picked perfectly." })] : []));
+      said.firstChild.style.maxWidth = `${plot.clientWidth - (small ? 32 : 56)}px`;
+      const told = f.scores.map((s) => strip(0, 'score', make('div', { className: 'own' }, called(s.setup), ' ', make('span', { className: 'value', textContent: s.text })),
+        ...(s.ceiling === null ? [] : [make('span', { className: 'ceiling', textContent: `${PICKED} ${s.ceiling}` })])));
+      for (const e of told) e.firstChild.style.maxWidth = `${small ? plot.clientWidth - 32 : left - 34}px`;
+      $('labels').replaceChildren(said, ...told);
+      const high = (e) => Math.ceil(e.getBoundingClientRect().height);
+      const title = 6 + high(said.firstChild) + (small ? 26 : 24);
+      let below = title;                    // from the last row of lights
+      const places = told.map((e) => {
+        const own = high(e.querySelector('.own')), at = below;
+        below += small ? Math.max(own + 22, high(e.firstChild)) + 6 : Math.max(36, high(e.firstChild)) + 6;
+        return { at, mark: at + (small ? own + 10 : 19) };       // the bar is under a score's words on the phone, and beside them on the big screen
+      });
+      const least = head + foot + (small ? 86 : 58), under = below + 2;
       const rowH = Math.max(least, small ? 0 : Math.floor((plot.clientHeight - axis - under) / setups.length));
       const h = rowH * setups.length;
       f = Race.fieldLayout(index, kind, budget, setups, w - (small ? 16 : 18), h, { head, foot, left });
       size = { w, h: axis + h + under };
-      bars = { top: h + title, title, step, mark: small ? 33 : 19 };
+      bars = { top: h + title, title, marks: places.map((p) => h + p.mark), end: h + below };
       sheet.style.cssText = `width:${w}px;height:${size.h}px`;
       const labels = [Object.assign(strip(small ? 2 : 6, 'dim', 'Steps in the task'), { ariaHidden: 'true' })];
       index.levels.forEach((n, i) => labels.push(at(f.xs[i], small ? 23 : 5, 'level', String(n))));
@@ -341,14 +378,26 @@
       } else labels.push(...marks.map(([word, y]) => at(f.xs[0] - f.cell / 2 - 10, y, 'mark', word)));
       labels.push(...rowNames);
       index.levels.forEach((n, i) => labels.push(at(f.xs[i], axis + bars.top - 21, 'scale', String(n))));     // the axis again, at the lines under the scores
-      labels.push(strip(axis + h + 6, beside ? 'title beside' : 'title', make('h2', { textContent: 'Task length finished half the time (steps)' }),
-        make('p', { textContent: 'Where the range is wide, only the range is shown.' })));
-      f.scores.forEach((s, i) => labels.push(strip(axis + bars.top + i * step + (small ? 2 : 0), 'score', called(s.setup), make('span', { className: 'value', textContent: s.text }))));
+      said.style.top = `${axis + h + 6}px`;
+      told.forEach((e, i) => { e.style.top = `${axis + h + places[i].at}px`; });
+      labels.push(said, ...told);
       $('labels').replaceChildren(...labels);
       point();
     }
 
+    // What we set the world up to show: each sentence, and under one that the scoring has no verdict on, the two scores.
+    function setUp(tag) {
+      return Race.setUp(world, f).map(({ sentence, scores }) => make(tag, {}, make('span', { className: 'planted', textContent: sentence }), ...(!scores ? [] : [
+        ' ', make('span', { className: 'unit', textContent: `${UNIT}:` }),
+        ...scores.flatMap((s) => [' ', make('span', { className: 'one' }, called(s.setup), ' ', make('span', { className: 'value', textContent: s.ceiling ? `${PICKED} ${s.text}` : s.text }))]),
+        ' ', make('span', { className: 'none', textContent: 'The scoring makes no comparison of these two.' })])));
+    }
+
     function verdicts() {
+      $('set-up').hidden = $('field-first').hidden = !world;
+      $('set-up').querySelector('ul').replaceChildren(...(world ? setUp('li') : []));
+      $('set-up').lastElementChild.textContent = $('field-first').textContent = world ? honest : '';
+
       // of each setup, what the scoring says: the verdict, then its note, which belongs to the verdict
       const said = f.verdicts.map((text, i) => [['verdict', text], ['note', f.notes[i]]].filter(([, words]) => words));
       $('verdicts').replaceChildren(...said.flatMap((parts, i) => (!parts.length ? []
@@ -357,7 +406,7 @@
       const other = f.endings.some((byLevel) => byLevel.some((n) => n[3] > 0)), endings = [FINISHED, WRONG, MONEY, ...(other ? [3] : [])];
       $('key-other').hidden = !other;
       const table = make('table', {},
-        make('caption', { textContent: `How the runs ended, ${kind} tasks, $${budget} for each team` }),
+        make('caption', {}, `How the runs ended, ${kind} tasks, $${budget} for each team`, ...(world ? [make('strong', { textContent: 'What we set up' }), ...setUp('p'), make('p', { textContent: honest })] : [])),
         make('thead', {}, make('tr', {}, make('th', { scope: 'col', textContent: 'Steps in the task' }),
           ...index.levels.map((n) => make('th', { scope: 'col', textContent: String(n) })))),
         ...f.lines.map((line, i) => make('tbody', {},
@@ -502,7 +551,7 @@
       if (i < 0) return;
       const x = f.lights[i].x, view = plot.clientWidth;          // keep it in view, with some of its surroundings
       if (x < plot.scrollLeft + edge() + 24 || x > plot.scrollLeft + view - 24) plot.scrollTo({ left: x - (view + edge()) / 2 });
-      const y = canvas.getBoundingClientRect().top + axis + f.lights[i].y, floor = innerHeight - (phone.matches ? $('picked').offsetHeight : 0);
+      const y = canvas.getBoundingClientRect().top + axis + f.lights[i].y, floor = innerHeight - $(phone.matches ? 'picked' : 'field-bar').offsetHeight;
       if (y < 24 || y > floor - 24) scrollBy(0, y - floor / 2);
     }
 
@@ -572,8 +621,8 @@
     }
 
     return {
-      use(value) {
-        index = value;
+      use(value, of) {
+        [index, world] = [value, of];
         setups = index.setups.map((s) => s.id);
         f = null;                           // laid out anew by `show`
         Race.choices($('field-kinds'), index.kinds, 'kind', (k) => k[0].toUpperCase() + k.slice(1));

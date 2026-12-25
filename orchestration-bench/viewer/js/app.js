@@ -295,13 +295,15 @@
 
   function show(which) {
     closeNote();
+    if (!$('card').hidden && view !== which) showCard(false);
     view = which;
     const field = view === 'field';
     $('race').hidden = field;
     $('field').hidden = !field;
     $('clock').hidden = field;
-    $('about-world').hidden = field || !world();
-    $('title').textContent = field ? 'All runs' : 'The race';
+    $('about-world').hidden = !world();
+    $(which).prepend($('card'));            // the card of a world is read in both
+    $('title').textContent = !field ? 'The race' : world() ? `All runs: ${sets.find((s) => s.id === now.set).name}` : 'All runs';
     $('problem').hidden = field || !failed;
     document.body.classList.toggle('field', field);
     if (field) return;
@@ -331,7 +333,7 @@
     Race.choices($('budgets'), index.budgets, 'budget', (b) => `$${b}`);
     $('field-note').textContent = `Each light is one recorded run of ${index.simulated ? 'a simulated' : 'an'} agent team. Levels have different numbers of runs.`;
     $('map-note').textContent = index.reveal === 'hidden' ? 'Agents are not shown these steps.' : '';
-    all.use(index);
+    all.use(index, world());
     $('see-all').disabled = false;
     $('lanes').inert = $('choose').inert = false;
   }
@@ -563,10 +565,14 @@
       e.preventDefault();
       choices[Race.clamp(choices.indexOf(document.activeElement) + way, 0, choices.length - 1)].focus();
     });
-    $('about-world').addEventListener('click', () => showCard($('card').hidden));
+    $('about-world').addEventListener('click', () => {
+      showCard($('card').hidden);
+      if (!$('card').hidden && view === 'field') scrollTo(0, 0);
+    });
     $('card-close').addEventListener('click', () => { showCard(false); $('about-world').focus({ preventScroll: true }); });
     $('more-about').addEventListener('click', () => showRest($('card-rest').hidden));
     $('card-watch').addEventListener('click', () => {
+      if (view === 'field') app.back();
       app.play();                           // which closes the card
       if (phone.matches) scrollTo(0, 0);    // where the lanes now are
       $('play').focus({ preventScroll: true });
@@ -626,7 +632,7 @@
 
   Race.load('sets').then((value) => {
     sets = value;
-    all = Race.fieldView({ names: (id) => NAMES[id] ?? id, teams: colours, outcomes: RESULT, calm, phone, watch, back: () => app.back() });
+    all = Race.fieldView({ names: (id) => NAMES[id] ?? id, teams: colours, outcomes: RESULT, calm, phone, honest: $('card-note').textContent, watch, back: () => app.back() });
     wire();
     return app.set(sets[0].id);
   }).catch((e) => {

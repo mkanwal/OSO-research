@@ -85,6 +85,8 @@
 </main>
 
 <main id="field" hidden>
+  <p id="field-first" hidden></p>
+  <div id="field-grid">
   <ul id="key">
     <li><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="12" fill="#e8eefc" opacity=".12"/><circle r="8" fill="#e8eefc" opacity=".2"/><circle r="4.4" fill="#e8eefc"/></svg>Finished</li>
     <li><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="4" fill="#5b6681"/><path d="M-4.6-4.6 4.6 4.6M-4.6 4.6 4.6-4.6" stroke="#ff5c5c" stroke-width="1.8" stroke-linecap="round"/></svg>Handed in a wrong answer</li>
@@ -106,12 +108,19 @@
     </div>
   </div>
 
+  <section id="set-up" aria-labelledby="set-up-title" hidden>
+    <h2 id="set-up-title">What we set up</h2>
+    <ul></ul>
+    <p></p>
+  </section>
+
   <aside id="field-side">
     <h2>What the scoring says</h2>
     <p id="not-resolved">"Not resolved" means these runs cannot tell, not that the two are equal.</p>
     <ul id="verdicts"></ul>
     <p id="no-verdicts" hidden>The scoring gives no verdict here.</p>
   </aside>
+  </div>
 
   <div id="field-bar">
   <div id="picked">

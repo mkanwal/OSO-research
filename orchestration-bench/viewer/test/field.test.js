@@ -212,3 +212,67 @@ test('a run in words', () => {
   assert.equal(Race.runWords(index, 0, 'Single agent', ['Finished', 'Handed in a wrong answer', 'Out of money']),
     'Single agent, 40 steps, task 5: Handed in a wrong answer, $0.35, 4:25');
 });
+
+// Setups a, b, c ... on eight levels, 45 runs at one level of each and 5 to 15 at the others, as the worlds have them.
+function many(n) {
+  const levels = [3, 4, 6, 9, 13, 19, 28, 40], runs = [], setups = {}, ids = ['a', 'b', 'c', 'd', 'e'].slice(0, n);
+  ids.forEach((id, s) => {
+    const of = levels.map((_, i) => (i === 3 + (s % 4) ? 45 : 5 + 5 * ((i + s) % 3))), wins = of.map((x, i) => Math.round(x * (1 - i / 7)));
+    of.forEach((x, level) => { for (let task = 0; task < x; task++) runs.push([s, 0, 0, level, task, task < wins[level] ? 0 : 1 + (task % 2), 3, 0.1, 60]); });
+    setups[id] = { wins, runs: of, half: half(10, 5, 20, 'on') };
+  });
+  return { ids, index: { setups: ids.map((id) => ({ id, kind: 'manager' })), levels, kinds: ['loose'], budgets: ['1.00'], runs, races: {},
+    scores: { 'loose|1.00': { setups, verdicts: {}, notes: {} } } } };
+}
+
+test('three and five setups: every run has a place in its own row, and no two lights overlap', () => {
+  for (const n of [3, 5]) {
+    const { ids, index } = many(n);
+    for (const [width, rowH, room] of [[706, 134, { head: 27, foot: 21, left: 50 }], [858, 85, { head: 6, foot: 21, left: 214 }]]) {      // the least room on the phone and beside the key
+      const f = Race.fieldLayout(index, 'loose', '1.00', ids, width, rowH * n, room);
+      assert.deepEqual([...new Set(f.lights.map((l) => l.run))].sort((a, b) => a - b), index.runs.map((_, i) => i));
+      assert.deepEqual([f.rows.length, f.scores.length, f.lines.length], [n, n, n]);
+      assert.ok(closest(f.lights) >= 5, `${n} setups, ${width} px: ${closest(f.lights)}`);
+      for (const l of f.lights) {
+        const row = f.rows[ids.indexOf(l.setup)];
+        assert.ok(l.x > room.left && l.x < width && l.y > row.top && l.y < row.bottom, `${n} setups, ${width} px: ${l.setup} ${l.x} ${l.y}`);
+      }
+      f.rows.slice(1).forEach((row, i) => assert.ok(row.top > f.rows[i].bottom));
+    }
+  }
+});
+
+test("the checker's pick is a second text of a best-of setup, by the same rules, and nothing else", () => {
+  const index = small();
+  const of = (value) => {
+    index.scores['loose|0.50'].setups.b.ceiling = value;
+    const f = Race.fieldLayout(index, 'loose', '0.50', ['a', 'b'], 700, 300);
+    assert.equal(f.lights.length, 96);
+    assert.deepEqual([f.rows.length, f.lines.length, f.scores.length, f.scores[0].ceiling], [2, 2, 2, null]);
+    return f.scores[1].ceiling;
+  };
+  assert.equal(of(undefined), null);
+  assert.equal(of({ wins: [], runs: [], half: null }), 'no score');
+  assert.equal(of({ half: half(16.83, 14.91, 18.66, 'on') }), '16.8 (14.9 to 18.7)');
+  assert.equal(of({ half: half(29.1, 15.29, 67.25, 'on', false) }), '15.3 to above 40');
+  assert.equal(of({ half: half(5.87, 0, 18.06, 'on', false) }), 'below 3 to 18.1');
+});
+
+test('what we set up stands beside the scores where the scoring does not compare the two', () => {
+  const index = small([half(4.26, 3.04, 5.96, 'on'), half(5, 0, 20, 'on', false)]);
+  index.setups.push({ id: 'c', kind: 'best_of' });
+  index.scores['loose|0.50'].setups.c = { wins: [1, 1, 1], runs: [5, 5, 5], half: half(6, 4, 8, 'on'), ceiling: { half: half(30, 9, 61, 'on') } };
+  const f = Race.fieldLayout(index, 'loose', '0.50', ['a', 'b', 'c'], 700, 300), side = (setup, ceiling = false) => ({ setup, ceiling });
+  const pair = (a, b) => ({ a, b, relation: '>' });
+  const said = Race.setUp({ planted: ['one', 'two', 'three', 'four'], pairs: [pair(side('b'), side('a')), pair(side('a'), side('b')), pair(side('c'), side('a')), pair(side('c', true), side('c'))] }, f);
+  assert.deepEqual(said, [
+    { sentence: 'one', scores: null },                  // b has a verdict, against a and c
+    { sentence: 'two', scores: null },
+    { sentence: 'three', scores: [{ ...side('c'), text: '6.0 (4.0 to 8.0)' }, { ...side('a'), text: '4.3 (3.0 to 6.0)' }] },
+    { sentence: 'four', scores: [{ ...side('c', true), text: '30.0 (9.0 to above 40)' }, { ...side('c'), text: '6.0 (4.0 to 8.0)' }] },
+  ]);
+  // a team's own ceiling has no verdict either, and two teams are not compared with one another
+  index.scores['loose|0.50'].verdicts.c = 'as stored';
+  const g = Race.fieldLayout(index, 'loose', '0.50', ['a', 'b', 'c'], 700, 300);
+  assert.deepEqual(Race.setUp({ planted: ['x', 'y'], pairs: [pair(side('c', true), side('a')), pair(side('b'), side('c'))] }, g).map((x) => x.scores !== null), [true, true]);
+});

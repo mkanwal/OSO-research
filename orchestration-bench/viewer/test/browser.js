@@ -607,6 +607,12 @@ async function access(browser, size) {
   await page.click('#world');
   await look('with the choice of worlds open');
   await page.keyboard.press('Escape');
+  await page.evaluate(() => Race.app.set('world-hard-to-choose'));
+  await page.click('#see-all');
+  await page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
+  await page.click('#as-table');
+  await page.click('#about-world');
+  await look('in all runs of a world, with its table and card');
   await page.evaluate(() => Race.app.set('practice'));
 
   // Every text drawn in a canvas, on --bg: before, half way and at the end of a race of every kind, budget and level.
@@ -1042,6 +1048,120 @@ async function allRuns(browser, size) {
   await calm.context.close();
 }
 
+// A score as the report words it, worked out here from the stored numbers.
+function scoreText(half, levels) {
+  if (!half) return 'no score';
+  const first = levels[0], last = levels[levels.length - 1], word = (n) => (n < first ? `below ${first}` : n > last ? `above ${last}` : n.toFixed(1));
+  const range = word(half.lo) === word(half.hi) ? word(half.lo) : `${word(half.lo)} to ${word(half.hi)}`;
+  return half.middle && range.includes(' to ') ? `${half.state === 'on' ? half.steps.toFixed(1) : word(half.state === 'below' ? 0 : Infinity)} (${range})` : range;
+}
+
+const UNIT = 'Task length finished half the time (steps)';
+const NO_COMPARISON = 'The scoring makes no comparison of these two.';
+const CEILING = "The checker's pick is a ceiling: the best the tries could have done had they picked perfectly.";
+const PICKED = "With the checker's pick:";
+// The pairs of the config's `expect` that the scoring has a verdict on: a team against a baseline.
+const compared = (a, b) => ['single', 'best_of_3'].includes(b) !== ['single', 'best_of_3'].includes(a) && ![a, b].some((x) => x.includes("checker's"));
+
+// All runs of one set, which is open: its scores, and in a world what we set up beside what the scoring says.
+async function setField(page, size, set) {
+  const phone = size.width < 900, tidy = (x) => x.replace(/\s+/g, ' ').trim();
+  const index = await page.evaluate(() => { const { scores, levels, setups } = theIndex(); return { scores, levels, setups: setups.map((x) => x.id) }; });
+  const { field } = await state(page), cell = index.scores[`${field.kind}|${field.budget}`];
+  const value = (id, ceiling) => scoreText(ceiling ? cell.setups[id].ceiling.half : cell.setups[id].half, index.levels);
+  const see = (q) => page.locator(q).isVisible();
+
+  const scores = await page.locator('#labels .score').evaluateAll((all) => all.map((e) => ['.name', '.value', '.ceiling'].map((q) => e.querySelector(q)?.textContent.replace(/\s+/g, ' ').trim() ?? null)));
+  check(`${set.name}: a score for each setup, and the checker's pick under the tries' own`, JSON.stringify(scores) === JSON.stringify(index.setups.map((id) => [SETUPS[id], value(id),
+    cell.setups[id].ceiling ? `${PICKED} ${value(id, true)}` : null])) && scores.filter((x) => x[2]).length === 1, scores);
+  check(`${set.name}: the checker's pick is said to be a ceiling`, (await page.locator('.title').innerText()).includes(CEILING));
+  const laid = await page.evaluate(() => {
+    const box = (e) => e.getBoundingClientRect(), all = [...document.querySelectorAll('#labels .score')], axis = box(document.querySelector('#labels .scale'));
+    const plot = box(document.querySelector('#plot'));
+    const parts = all.map((e) => [...e.querySelectorAll('.name, .value, .ceiling')].map(box));
+    return { below: parts[0][0].top >= axis.bottom - 1, apart: parts.slice(1).every((p, i) => p[0].top >= Math.max(...parts[i].map((b) => b.bottom)) - 1),
+      inside: Math.max(...parts[parts.length - 1].map((b) => b.bottom)) <= box(document.querySelector('#sheet')).bottom,
+      across: parts.flat().every((b) => b.left >= plot.left && b.right <= Math.min(plot.right, innerWidth)),
+      clear: innerWidth < 900 || parts.flat().every((b) => b.right <= box(document.querySelector('#lights')).left + 214) };
+  });
+  check(`${set.name}: the scores touch neither one another nor the axis, and are whole`, Object.values(laid).every(Boolean), laid);
+
+  if (!set.world) {
+    check(`${set.name}: nothing is said to be set up`, !(await see('#set-up')) && !(await see('#field-first')) && !(await see('#about-world'))
+      && (await page.locator('#title').innerText()) === 'All runs' && !(await page.locator('#field').innerText()).includes('We set this'));
+    return;
+  }
+  check(`${set.name}: the heading names the world`, tidy(await page.locator('#title').innerText()) === `All runs: ${set.name}`, await page.locator('#title').innerText());
+  check(`${set.name}: its one kind and budget are text`, tidy(await page.locator('#field-choose').innerText()) === `Kind of task Loose Money for each team $${field.budget}`
+    && (await page.locator('#field-choose button').count()) === 0);
+  const { expect } = CONFIG.worlds[set.name[0].toLowerCase() + set.name.slice(1)];
+  const under = ([a, , b]) => (compared(a, b) ? [] : [`${UNIT}:`, ...[a, b].map((x) => {
+    const id = x.split(' ')[0], ceiling = x.includes("checker's");
+    return `${SETUPS[id]} ${ceiling ? `${PICKED} ` : ''}${value(id, ceiling)}`;
+  }), NO_COMPARISON]);
+  const wanted = set.world.planted.map((x, i) => [x, ...under(expect[i])].join(' '));
+  const items = (await page.locator('#set-up li').evaluateAll((all) => all.map((e) => e.innerText))).map(tidy);
+  check(`${set.name}: what we set up, with the two scores where the scoring compares nothing`, JSON.stringify(items) === JSON.stringify(wanted)
+    && (await page.locator('#set-up h2').innerText()) === 'What we set up' && (await page.locator('#set-up > p').innerText()) === PLANTED, items);
+  const verdicts = (await page.locator('#verdicts li').evaluateAll((all) => all.map((e) => e.innerText))).map(tidy);
+  check(`${set.name}: the verdicts are the scoring's own and no more`, JSON.stringify(verdicts) === JSON.stringify(index.setups.filter((id) => cell.verdicts[id])
+    .map((id) => `${SETUPS[id]} ${cell.verdicts[id]}`)), verdicts);
+  const at = await page.evaluate(() => {
+    const box = (q) => { const { left, right, top, bottom } = document.querySelector(q).getBoundingClientRect(); return { left, right, top: top + scrollY, bottom: bottom + scrollY }; };
+    const small = [...document.querySelectorAll('#set-up :is(li, p, span), #field-first, .title p, #labels .ceiling')].filter((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).fontSize) < 15);
+    return { setUp: box('#set-up'), side: box('#field-side'), plot: box('#plot'), key: box('#key'), first: box('#field-first'), note: box('#set-up > p'), small: small.length };
+  });
+  check(`${set.name}: it stands ${phone ? 'directly above' : 'beside'} what the scoring says`, at.small === 0 && (phone ? at.setUp.bottom <= at.side.top + 1 && at.side.top - at.setUp.bottom < 24
+    : at.setUp.right <= at.side.left + 1 && at.setUp.top < at.side.bottom && at.side.top < at.setUp.bottom), at);
+  check(`${set.name}: that we set it up is said before the lights, on the first screen`, phone
+    ? (await page.locator('#field-first').innerText()) === PLANTED && at.first.bottom <= at.key.top + 1 && at.first.bottom < size.height
+    : !(await see('#field-first')) && at.note.bottom <= at.plot.top && at.note.bottom < size.height, at);
+  const [wide, inner] = await noSideScroll(page);
+  check(`${set.name}: no sideways scroll in all runs`, wide <= inner, [wide, inner]);
+
+  await page.click('#as-table');
+  const caption = tidy(await page.locator('#field-table caption').innerText()), table = tidy(await page.locator('#field-table').innerText());
+  check(`${set.name}: the table has both, what we set up first`, caption.includes(['What we set up', ...wanted, PLANTED].join(' '))
+    && Object.values(cell.verdicts).every((x) => table.includes(`What the scoring says ${x}`)), caption);
+  await page.click('#as-table');
+
+  // The world's card, from here.
+  const about = page.locator('#about-world'), card = page.locator('#card');
+  await about.click();
+  check(`${set.name}: "About this world" opens its card in all runs, in view`, await card.isVisible() && (await state(page)).view === 'field'
+    && (await card.innerText()).includes(set.world.changed[0]) && await page.evaluate(() => { const b = document.querySelector('#card').getBoundingClientRect(); return b.top >= 0 && b.top < innerHeight / 2; }));
+  const [w2, i2] = await noSideScroll(page);
+  check(`${set.name}: and no sideways scroll with it`, w2 <= i2, [w2, i2]);
+  await page.click('#card-close');
+  check(`${set.name}: and closes, back to its button`, !(await card.isVisible()) && await about.evaluate((e) => document.activeElement === e) && (await state(page)).view === 'field');
+
+  // A light, its run, and the way back.
+  await page.focus('#lights');
+  for (const k of ['ArrowRight', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(k);
+  const { selected } = (await state(page)).field;
+  const run = await page.evaluate((r) => { const ix = theIndex(), x = ix.runs[r]; return { setup: ix.setups[x[0]].id, steps: ix.levels[x[3]], task: x[4] }; }, selected.run);
+  const watch = await page.locator('#watch').boundingBox();
+  check(`${set.name}: "Watch this run" is in view`, watch && watch.y >= 0 && watch.y + watch.height <= size.height, watch);
+  await page.click('#watch');
+  await ready(page);
+  let s = await state(page);
+  check(`${set.name}: it opens that run in the same world`, s.set === set.id && s.view === 'race' && s.steps === run.steps && s.task === run.task && s.lanes.some((l) => l.setup === run.setup && !l.missing)
+    && (await page.locator('#world').innerText()).includes(set.name) && !(await card.isVisible()), [s, run]);
+  await page.click('#see-all');
+  await page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
+  await about.click();
+  await page.click('#back');
+  s = await state(page);
+  check(`${set.name}: "Back to the race" returns to it, in the same world`, s.set === set.id && s.view === 'race' && s.task === run.task && s.steps === run.steps && !(await card.isVisible())
+    && (await page.locator('#title').innerText()) === 'The race' && await about.isVisible());
+  await page.click('#see-all');
+  await about.click();
+  await page.click('#card-watch');
+  s = await state(page);
+  check(`${set.name}: "Watch the race" on the card there plays the race`, s.view === 'race' && s.playing && s.set === set.id && !(await card.isVisible()));
+  await page.click('#see-all');
+}
+
 const SET_NAMES = ['Practice run', 'Plain', 'Long conversations tire', 'Agents get stuck', 'Shared blind spots', 'Hard to choose', 'Slips add up'];
 const PLANTED = 'We set this world up to produce this pattern. It shows what the benchmark can see, not how real agents behave.';
 const SETUPS = {
@@ -1206,6 +1326,7 @@ async function worlds(browser, size) {
     });
     check(`${set.name}: all runs shows its runs, a row for each setup, and marks the race just watched`, (set.world ? field.lights === field.runs : field.lights > 0)
       && field.names === index.setups.length && field.own && field.dead === 0, field);
+    await setField(page, size, set);
     await page.click('#back');
   }
   await page.click('#see-all');
