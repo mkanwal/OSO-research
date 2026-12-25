@@ -1,0 +1,610 @@
+<title>Race front end</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: one card at a time, like a hand of index cards; a story-style progress strip on top, a thumb-reach action bar below. */
+:root{
+  --bg:#E9EEF2; --card:#FFFFFF; --ink:#16212B; --soft:#5A6875; --line:#D3DCE3;
+  --accent:#0E7480; --accent-ink:#FFFFFF; --accent-wash:#E0F0F1;
+  --pick:#B7791F; --pick-wash:#FBF1DE; --warn:#A23B3B;
+  --chip:#F1F5F8;
+  --display:"Bricolage Grotesque",ui-sans-serif,system-ui,sans-serif;
+  --body:"Inter",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --r:18px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E141A; --card:#17212A; --ink:#E6EDF2; --soft:#98A7B4; --line:#2A3743;
+  --accent:#4CC3CC; --accent-ink:#06282C; --accent-wash:#123238;
+  --pick:#F0C062; --pick-wash:#3A2F17; --warn:#F08A8A; --chip:#1F2B36; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E141A; --card:#17212A; --ink:#E6EDF2; --soft:#98A7B4; --line:#2A3743;
+  --accent:#4CC3CC; --accent-ink:#06282C; --accent-wash:#123238;
+  --pick:#F0C062; --pick-wash:#3A2F17; --warn:#F08A8A; --chip:#1F2B36; color-scheme:dark}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.app{min-height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);padding-block:12px 10px;display:grid;gap:8px}
+.strip{display:flex;gap:4px}
+.strip button{flex:1;height:5px;border:0;border-radius:3px;background:var(--line);padding:0;cursor:pointer}
+.strip button.done{background:var(--accent)}
+.strip button.here{background:var(--ink)}
+.strip button.flag{background:var(--pick)}
+.meta{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--soft)}
+.save{display:inline-flex;align-items:center;gap:6px}
+.save i{width:7px;height:7px;border-radius:50%;background:var(--accent);display:inline-block}
+.save.busy i{background:var(--pick)}
+.save.local i{background:var(--soft)}
+.save.err{color:var(--warn)} .save.err i{background:var(--warn)}
+main{flex:1;padding-block:4px 120px}
+.card{background:var(--card);border-radius:var(--r);padding:22px 20px 20px;box-shadow:0 1px 0 var(--line),0 12px 32px -20px rgba(10,30,40,.35);display:grid;gap:18px}
+.card.in{animation:in .32s cubic-bezier(.2,.8,.2,1)}
+.card.back{animation:back .32s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes back{from{transform:translateX(-28px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.card.in,.card.back{animation:none}}
+.eyebrow{font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+h1,h2{font-family:var(--display);font-weight:700;letter-spacing:-.01em;text-wrap:balance;margin:0}
+h1{font-size:30px;line-height:1.1}
+h2{font-size:23px;line-height:1.18}
+.why{color:var(--soft);margin:0;font-size:15px}
+.lede{font-size:17px;margin:0}
+
+/* Content: plain lists by default; pictures only when they explain something */
+.points{margin:0;padding:0 0 0 0;list-style:none;display:grid;gap:8px}
+.points li{position:relative;padding-left:18px;font-size:15px}
+.points li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.fig{margin:0;display:grid;gap:6px}
+.fig img{width:100%;border-radius:12px;display:block;background:var(--chip)}
+.fig figcaption{font-size:13px;color:var(--soft)}
+.vis{min-width:0;overflow-x:auto}
+.updated{font-size:13px;background:var(--pick-wash);color:var(--ink);border-radius:10px;padding:8px 11px}
+.updated b{color:var(--pick)}
+/* Options */
+.opts{display:grid;gap:10px}
+.opt{border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line);transition:box-shadow .15s,background .15s}
+.opt.on{box-shadow:inset 0 0 0 2px var(--accent);background:var(--accent-wash)}
+.pickbtn{all:unset;box-sizing:border-box;width:100%;display:grid;grid-template-columns:24px 1fr;gap:12px;padding:14px 14px 12px;cursor:pointer;border-radius:14px}
+.pickbtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.dot{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line);margin-top:1px;display:grid;place-items:center;background:var(--card)}
+.multi .dot{border-radius:7px}
+.opt.on .dot{background:var(--accent);box-shadow:none}
+.opt.on .dot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent-ink)}
+.multi .opt.on .dot::after{width:10px;height:6px;border-radius:0;background:none;border:2.5px solid var(--accent-ink);border-top:0;border-right:0;transform:translateY(-1px) rotate(-45deg)}
+.ol{font-weight:600;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center}
+.badge{font-size:11px;font-weight:600;letter-spacing:.04em;background:var(--pick-wash);color:var(--pick);border-radius:999px;padding:2px 8px}
+.tr{color:var(--soft);font-size:14px;margin-top:2px}
+.morebtn{all:unset;cursor:pointer;font-size:13px;color:var(--accent);font-weight:500;margin:0 14px 12px 50px;display:inline-flex;gap:4px;align-items:center}
+.morebtn:focus-visible{outline:2px solid var(--accent);border-radius:4px}
+.detail{margin:-4px 14px 14px 50px;font-size:14px;color:var(--ink)}
+.opt.else{box-shadow:inset 0 0 0 1.5px var(--line);background:transparent}
+.opt.else .pickbtn{grid-template-columns:24px 1fr}
+.opt.else .dot{box-shadow:inset 0 0 0 2px var(--line)}
+.opt.else textarea{margin:0 14px 14px 50px;width:calc(100% - 64px)}
+
+/* Thoughts */
+.say{display:grid;gap:8px;border-top:1px solid var(--line);padding-top:16px}
+.say label{font-weight:600;font-size:14px}
+textarea{box-sizing:border-box;width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--chip);border:0;border-radius:12px;padding:12px 14px;resize:none;min-height:52px;line-height:1.45}
+textarea:focus{outline:2px solid var(--accent)}
+.partial{font-size:13px;color:var(--soft);font-style:italic;min-height:0}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.pill{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:999px;background:var(--chip);font-size:14px;font-weight:500}
+.pill:focus-visible{outline:2px solid var(--accent)}
+.pill svg{width:17px;height:17px}
+.pill.live{background:var(--accent);color:var(--accent-ink)}
+.pill.flagged{background:var(--pick-wash);color:var(--pick)}
+.hint{font-size:12.5px;color:var(--soft)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap}
+.thumbs figure{margin:0;position:relative}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:10px;display:block}
+.thumbs button{all:unset;cursor:pointer;position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;background:var(--ink);color:var(--card);display:grid;place-items:center;font-size:13px}
+
+/* Intro & review */
+.toc{display:grid;gap:2px;margin:0;padding:0;list-style:none;counter-reset:n}
+.toc li{display:grid;grid-template-columns:28px 1fr;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:15px}
+.toc li:last-child{border-bottom:0}
+.toc li::before{counter-increment:n;content:counter(n);font-family:var(--display);font-weight:700;color:var(--accent)}
+.rev{display:grid;gap:0}
+.rev button{all:unset;cursor:pointer;display:grid;gap:3px;padding:12px 0;border-bottom:1px solid var(--line)}
+.rev button:focus-visible{outline:2px solid var(--accent)}
+.rev .q{font-size:13px;color:var(--soft)}
+.rev .a{font-weight:600}
+.rev .a.none{color:var(--warn);font-weight:500}
+.rev .n{font-size:13.5px;color:var(--soft);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.done-mark{width:64px;height:64px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center}
+
+/* Bar */
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:linear-gradient(to top,var(--bg) 70%,transparent);
+  padding:18px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.bar .in{max-width:560px;margin:0 auto;display:flex;gap:10px}
+.btn{all:unset;box-sizing:border-box;cursor:pointer;text-align:center;padding:15px 18px;border-radius:14px;font-weight:600;font-size:16px}
+.btn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.btn.ghost{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.main{flex:1;background:var(--ink);color:var(--card)}
+.btn.go{flex:1;background:var(--accent);color:var(--accent-ink)}
+.btn[disabled]{opacity:.45;pointer-events:none}
+.copybox{width:100%;box-sizing:border-box;font:13px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:10px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+
+<div class="app">
+  <div class="top">
+    <div class="strip" id="strip" aria-label="Cards"></div>
+    <div class="meta"><span id="where"></span><span class="save" id="save"><i></i><span>Ready</span></span></div>
+  </div>
+  <main id="stage" aria-live="polite"></main>
+</div>
+<div class="bar"><div class="in" id="bar"></div></div>
+<input type="file" id="photo" accept="image/*" multiple hidden>
+
+<script id="deck" type="application/json">
+{
+ "id": "race-look-1",
+ "title": "Race front end",
+ "from": "Your PM",
+ "date": "25 Dec 2026",
+ "intro": "Three choices that shape the front end for watching simulated agent teams race: how it looks, which screen it is made for, and how much it explains while you watch.",
+ "cards": [
+  {
+   "id": "look",
+   "topic": "The look",
+   "q": "Which look should the race have?",
+   "why": "The look sets the mood of the whole front end, and becomes the project's style from here on.",
+   "points": [
+    "All three show the same moment of the same race, and they move.",
+    "Each line or tile is one step of the task. A step lights up or gets a tick once it is solved and checked.",
+    "The agents here are simulated, and every screen will say so."
+   ],
+   "visual": "<link rel=\"stylesheet\" href=\"https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Chakra+Petch:wght@500;600&family=IBM+Plex+Mono:wght@400;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;1,6..72,400&display=swap\"><p style=\"margin:18px 0 6px;font-weight:600\">A. Night circuit<\/p><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 336\" role=\"img\" aria-label=\"Look A, night circuit: three teams on a dark screen with glowing lines\" style=\"display:block;width:100%;border-radius:10px;font-family:'Chakra Petch',ui-monospace,monospace\"><defs><filter id=\"ng\" x=\"-80%\" y=\"-80%\" width=\"260%\" height=\"260%\"><feGaussianBlur stdDeviation=\"2.6\"/><\/filter><filter id=\"ng2\" x=\"-150%\" y=\"-150%\" width=\"400%\" height=\"400%\"><feGaussianBlur stdDeviation=\"5\"/><\/filter><pattern id=\"nd\" width=\"12\" height=\"12\" patternUnits=\"userSpaceOnUse\"><circle cx=\"1\" cy=\"1\" r=\".6\" fill=\"#16203a\"/><\/pattern><\/defs><rect width=\"360\" height=\"336\" fill=\"#070b16\"/><rect width=\"360\" height=\"336\" fill=\"url(#nd)\"/><text x=\"14\" y=\"22\" fill=\"#e8eefc\" font-size=\"11\" font-weight=\"600\" letter-spacing=\"1.5\">9-STEP TASK · $0.50 EACH<\/text><text x=\"346\" y=\"22\" fill=\"#7d8aa8\" font-size=\"10\" text-anchor=\"end\" letter-spacing=\"1\">SIMULATED · 0:41<\/text><g opacity=\"1\"><line x1=\"14\" x2=\"346\" y1=\"38\" y2=\"38\" stroke=\"#243049\"/><text x=\"14\" y=\"55\" fill=\"#5ad1ff\" font-size=\"11\" font-weight=\"600\" letter-spacing=\"1.2\">SINGLE AGENT<\/text><text x=\"346\" y=\"55\" fill=\"#e8eefc\" font-size=\"10.5\" text-anchor=\"end\">4 of 9 steps<\/text><path d=\"M30 89L90 72\" stroke=\"#5ad1ff\" stroke-width=\"3\" opacity=\".45\" filter=\"url(#ng)\"/><path d=\"M30 89L90 72\" stroke=\"#5ad1ff\" stroke-width=\"1.6\"/><path d=\"M30 89L90 106\" stroke=\"#5ad1ff\" stroke-width=\"3\" opacity=\".45\" filter=\"url(#ng)\"/><path d=\"M30 89L90 106\" stroke=\"#5ad1ff\" stroke-width=\"1.6\"/><path d=\"M90 72L150 72\" stroke=\"#5ad1ff\" stroke-width=\"3\" opacity=\".45\" filter=\"url(#ng)\"/><path d=\"M90 72L150 72\" stroke=\"#5ad1ff\" stroke-width=\"1.6\"/><path d=\"M90 106L150 106\" stroke=\"#243049\" stroke-width=\"1.2\"/><path d=\"M150 72L210 89\" stroke=\"#243049\" stroke-width=\"1.2\"/><path d=\"M150 106L210 89\" stroke=\"#243049\" stroke-width=\"1.2\"/><path d=\"M210 89L270 72\" stroke=\"#243049\" stroke-width=\"1.2\"/><path d=\"M210 89L270 106\" stroke=\"#243049\" stroke-width=\"1.2\"/><path d=\"M270 72L330 89\" stroke=\"#243049\" stroke-width=\"1.2\"/><path d=\"M270 106L330 89\" stroke=\"#243049\" stroke-width=\"1.2\"/><path d=\"M90 106L150 106\" fill=\"none\" stroke-dasharray=\"60.0\" stroke=\"#5ad1ff\" stroke-width=\"1.8\"><animate attributeName=\"stroke-dashoffset\" dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" values=\"60.0;0;0\" keyTimes=\"0;.62;1\"/><\/path><circle cx=\"30\" cy=\"89\" r=\"7\" fill=\"#5ad1ff\" opacity=\".5\" filter=\"url(#ng)\"/><circle cx=\"30\" cy=\"89\" r=\"4\" fill=\"#5ad1ff\"/><circle cx=\"90\" cy=\"72\" r=\"7\" fill=\"#5ad1ff\" opacity=\".5\" filter=\"url(#ng)\"/><circle cx=\"90\" cy=\"72\" r=\"4\" fill=\"#5ad1ff\"/><circle cx=\"90\" cy=\"106\" r=\"7\" fill=\"#5ad1ff\" opacity=\".5\" filter=\"url(#ng)\"/><circle cx=\"90\" cy=\"106\" r=\"4\" fill=\"#5ad1ff\"/><circle cx=\"150\" cy=\"72\" r=\"7\" fill=\"#5ad1ff\" opacity=\".5\" filter=\"url(#ng)\"/><circle cx=\"150\" cy=\"72\" r=\"4\" fill=\"#5ad1ff\"/><circle cx=\"150\" cy=\"106\" r=\"4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.2\"/><circle cx=\"210\" cy=\"89\" r=\"4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.2\"/><circle cx=\"270\" cy=\"72\" r=\"4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.2\"/><circle cx=\"270\" cy=\"106\" r=\"4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.2\"/><circle cx=\"330\" cy=\"89\" r=\"4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.2\"/><circle r=\"9\" fill=\"#5ad1ff\" opacity=\".8\" filter=\"url(#ng2)\"><animateMotion dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M90 106L150 106\"/><\/circle><circle r=\"3.2\" fill=\"#fff\"><animateMotion dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M90 106L150 106\"/><\/circle><rect x=\"14\" y=\"120\" width=\"236\" height=\"3\" rx=\"1.5\" fill=\"#243049\"/><rect x=\"14\" y=\"120\" width=\"109\" height=\"3\" rx=\"1.5\" fill=\"#5ad1ff\"><animate attributeName=\"width\" values=\"109;102\" dur=\"6s\" repeatCount=\"indefinite\"/><\/rect><circle cy=\"121.5\" r=\"5\" fill=\"#fff\" opacity=\".9\" filter=\"url(#ng)\"><animate attributeName=\"cx\" values=\"123;116\" dur=\"6s\" repeatCount=\"indefinite\"/><animate attributeName=\"opacity\" values=\"1;.4;1\" dur=\".5s\" repeatCount=\"indefinite\"/><\/circle><text x=\"346\" y=\"125\" fill=\"#e8eefc\" font-size=\"10.5\" text-anchor=\"end\">$0.23 left<\/text><\/g><g opacity=\"1\"><line x1=\"14\" x2=\"346\" y1=\"136\" y2=\"136\" stroke=\"#243049\"/><text x=\"14\" y=\"153\" fill=\"#ffb347\" font-size=\"11\" font-weight=\"600\" letter-spacing=\"1.2\">MANAGER + WORKERS<\/text><text x=\"346\" y=\"153\" fill=\"#e8eefc\" font-size=\"10.5\" text-anchor=\"end\">6 of 9 steps<\/text><path d=\"M30 187L90 170\" stroke=\"#ffb347\" stroke-width=\"3\" opacity=\".45\" filter=\"url(#ng)\"/><path d=\"M30 187L90 170\" stroke=\"#ffb347\" stroke-width=\"1.6\"/><path d=\"M30 187L90 204\" stroke=\"#ffb347\" stroke-width=\"3\" opacity=\".45\" filter=\"url(#ng)\"/><path d=\"M30 187L90 204\" stroke=\"#ffb347\" stroke-width=\"1.6\"/><path d=\"M90 170L150 170\" stroke=\"#ffb347\" stroke-width=\"3\" opacity=\".45\" filter=\"url(#ng)\"/><path d=\"M90 170L150 170\" stroke=\"#ffb347\" stroke-width=\"1.6\"/><path d=\"M90 204L150 204\" stroke=\"#ffb347\" stroke-width=\"3\" opacity=\".45\" filter=\"url(#ng)\"/><path d=\"M90 204L150 204\" stroke=\"#ffb347\" stroke-width=\"1.6\"/><path d=\"M150 170L210 187\" stroke=\"#ffb347\" stroke-width=\"3\" opacity=\".45\" filter=\"url(#ng)\"/><path d=\"M150 170L210 187\" stroke=\"#ffb347\" stroke-width=\"1.6\"/><path d=\"M150 204L210 187\" stroke=\"#ffb347\" stroke-width=\"3\" opacity=\".45\" filter=\"url(#ng)\"/><path d=\"M150 204L210 187\" stroke=\"#ffb347\" stroke-width=\"1.6\"/><path d=\"M210 187L270 170\" stroke=\"#243049\" stroke-width=\"1.2\"/><path d=\"M210 187L270 204\" stroke=\"#243049\" stroke-width=\"1.2\"/><path d=\"M270 170L330 187\" stroke=\"#243049\" stroke-width=\"1.2\"/><path d=\"M270 204L330 187\" stroke=\"#243049\" stroke-width=\"1.2\"/><path d=\"M210 187L270 170\" fill=\"none\" stroke-dasharray=\"62.4\" stroke=\"#ffb347\" stroke-width=\"1.8\"><animate attributeName=\"stroke-dashoffset\" dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" values=\"62.4;0;0\" keyTimes=\"0;.62;1\"/><\/path><path d=\"M210 187L270 204\" fill=\"none\" stroke-dasharray=\"62.4\" stroke=\"#ffb347\" stroke-width=\"1.8\"><animate attributeName=\"stroke-dashoffset\" dur=\"2.4s\" begin=\"0.5s\" repeatCount=\"indefinite\" values=\"62.4;0;0\" keyTimes=\"0;.62;1\"/><\/path><circle cx=\"30\" cy=\"187\" r=\"7\" fill=\"#ffb347\" opacity=\".5\" filter=\"url(#ng)\"/><circle cx=\"30\" cy=\"187\" r=\"4\" fill=\"#ffb347\"/><circle cx=\"90\" cy=\"170\" r=\"7\" fill=\"#ffb347\" opacity=\".5\" filter=\"url(#ng)\"/><circle cx=\"90\" cy=\"170\" r=\"4\" fill=\"#ffb347\"/><circle cx=\"90\" cy=\"204\" r=\"7\" fill=\"#ffb347\" opacity=\".5\" filter=\"url(#ng)\"/><circle cx=\"90\" cy=\"204\" r=\"4\" fill=\"#ffb347\"/><circle cx=\"150\" cy=\"170\" r=\"7\" fill=\"#ffb347\" opacity=\".5\" filter=\"url(#ng)\"/><circle cx=\"150\" cy=\"170\" r=\"4\" fill=\"#ffb347\"/><circle cx=\"150\" cy=\"204\" r=\"7\" fill=\"#ffb347\" opacity=\".5\" filter=\"url(#ng)\"/><circle cx=\"150\" cy=\"204\" r=\"4\" fill=\"#ffb347\"/><circle cx=\"210\" cy=\"187\" r=\"7\" fill=\"#ffb347\" opacity=\".5\" filter=\"url(#ng)\"/><circle cx=\"210\" cy=\"187\" r=\"4\" fill=\"#ffb347\"/><circle cx=\"270\" cy=\"170\" r=\"4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.2\"/><circle cx=\"270\" cy=\"204\" r=\"4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.2\"/><circle cx=\"330\" cy=\"187\" r=\"4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.2\"/><circle r=\"9\" fill=\"#ffb347\" opacity=\".8\" filter=\"url(#ng2)\"><animateMotion dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M210 187L270 170\"/><\/circle><circle r=\"3.2\" fill=\"#fff\"><animateMotion dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M210 187L270 170\"/><\/circle><circle r=\"9\" fill=\"#ffb347\" opacity=\".8\" filter=\"url(#ng2)\"><animateMotion dur=\"2.4s\" begin=\"0.5s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M210 187L270 204\"/><\/circle><circle r=\"3.2\" fill=\"#fff\"><animateMotion dur=\"2.4s\" begin=\"0.5s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M210 187L270 204\"/><\/circle><circle cx=\"210\" cy=\"187\" r=\"8\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1\"><animate attributeName=\"r\" values=\"6;12;6\" dur=\"2.4s\" repeatCount=\"indefinite\"/><animate attributeName=\"opacity\" values=\".9;0;.9\" dur=\"2.4s\" repeatCount=\"indefinite\"/><\/circle><rect x=\"14\" y=\"218\" width=\"236\" height=\"3\" rx=\"1.5\" fill=\"#243049\"/><rect x=\"14\" y=\"218\" width=\"66\" height=\"3\" rx=\"1.5\" fill=\"#ffb347\"><animate attributeName=\"width\" values=\"66;59\" dur=\"6s\" repeatCount=\"indefinite\"/><\/rect><circle cy=\"219.5\" r=\"5\" fill=\"#fff\" opacity=\".9\" filter=\"url(#ng)\"><animate attributeName=\"cx\" values=\"80;73\" dur=\"6s\" repeatCount=\"indefinite\"/><animate attributeName=\"opacity\" values=\"1;.4;1\" dur=\".5s\" repeatCount=\"indefinite\"/><\/circle><text x=\"346\" y=\"223\" fill=\"#e8eefc\" font-size=\"10.5\" text-anchor=\"end\">$0.14 left<\/text><\/g><g opacity=\"0.55\"><line x1=\"14\" x2=\"346\" y1=\"234\" y2=\"234\" stroke=\"#243049\"/><text x=\"14\" y=\"251\" fill=\"#ff6fae\" font-size=\"11\" font-weight=\"600\" letter-spacing=\"1.2\">THREE SEPARATE TRIES<\/text><text x=\"346\" y=\"251\" fill=\"#e8eefc\" font-size=\"10.5\" text-anchor=\"end\">best try 5 of 9<\/text><line x1=\"30\" x2=\"330\" y1=\"268\" y2=\"268\" stroke=\"#243049\" stroke-width=\"1.2\"/><line x1=\"30\" x2=\"105.0\" y1=\"268\" y2=\"268\" stroke=\"#ff6fae\" stroke-width=\"1.6\"/><circle cx=\"30.0\" cy=\"268\" r=\"3.4\" fill=\"#ff6fae\" stroke=\"#ff6fae\" stroke-width=\"1.1\"/><circle cx=\"67.5\" cy=\"268\" r=\"3.4\" fill=\"#ff6fae\" stroke=\"#ff6fae\" stroke-width=\"1.1\"/><circle cx=\"105.0\" cy=\"268\" r=\"3.4\" fill=\"#ff6fae\" stroke=\"#ff6fae\" stroke-width=\"1.1\"/><circle cx=\"142.5\" cy=\"268\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"180.0\" cy=\"268\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"217.5\" cy=\"268\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"255.0\" cy=\"268\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"292.5\" cy=\"268\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"330.0\" cy=\"268\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><text x=\"142.5\" y=\"271.6\" fill=\"#ff5c5c\" font-size=\"13\" text-anchor=\"middle\" font-weight=\"700\">×<\/text><line x1=\"30\" x2=\"330\" y1=\"285\" y2=\"285\" stroke=\"#243049\" stroke-width=\"1.2\"/><line x1=\"30\" x2=\"180.0\" y1=\"285\" y2=\"285\" stroke=\"#ff6fae\" stroke-width=\"1.6\"/><circle cx=\"30.0\" cy=\"285\" r=\"3.4\" fill=\"#ff6fae\" stroke=\"#ff6fae\" stroke-width=\"1.1\"/><circle cx=\"67.5\" cy=\"285\" r=\"3.4\" fill=\"#ff6fae\" stroke=\"#ff6fae\" stroke-width=\"1.1\"/><circle cx=\"105.0\" cy=\"285\" r=\"3.4\" fill=\"#ff6fae\" stroke=\"#ff6fae\" stroke-width=\"1.1\"/><circle cx=\"142.5\" cy=\"285\" r=\"3.4\" fill=\"#ff6fae\" stroke=\"#ff6fae\" stroke-width=\"1.1\"/><circle cx=\"180.0\" cy=\"285\" r=\"3.4\" fill=\"#ff6fae\" stroke=\"#ff6fae\" stroke-width=\"1.1\"/><circle cx=\"217.5\" cy=\"285\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"255.0\" cy=\"285\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"292.5\" cy=\"285\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"330.0\" cy=\"285\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><line x1=\"30\" x2=\"330\" y1=\"302\" y2=\"302\" stroke=\"#243049\" stroke-width=\"1.2\"/><line x1=\"30\" x2=\"67.5\" y1=\"302\" y2=\"302\" stroke=\"#ff6fae\" stroke-width=\"1.6\"/><circle cx=\"30.0\" cy=\"302\" r=\"3.4\" fill=\"#ff6fae\" stroke=\"#ff6fae\" stroke-width=\"1.1\"/><circle cx=\"67.5\" cy=\"302\" r=\"3.4\" fill=\"#ff6fae\" stroke=\"#ff6fae\" stroke-width=\"1.1\"/><circle cx=\"105.0\" cy=\"302\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"142.5\" cy=\"302\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"180.0\" cy=\"302\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"217.5\" cy=\"302\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"255.0\" cy=\"302\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"292.5\" cy=\"302\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><circle cx=\"330.0\" cy=\"302\" r=\"3.4\" fill=\"#070b16\" stroke=\"#7d8aa8\" stroke-width=\"1.1\"/><rect x=\"14\" y=\"316\" width=\"236\" height=\"3\" rx=\"1.5\" fill=\"#243049\"/><text x=\"346\" y=\"321\" fill=\"#ff5c5c\" font-size=\"10.5\" text-anchor=\"end\">OUT OF MONEY<\/text><\/g><\/svg><p style=\"margin:18px 0 6px;font-weight:600\">B. Graph paper<\/p><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 336\" role=\"img\" aria-label=\"Look B, graph paper: three teams drawn in ink on squared paper\" style=\"display:block;width:100%;border-radius:10px;font-family:Newsreader,Georgia,serif\"><defs><pattern id=\"pg\" width=\"12\" height=\"12\" patternUnits=\"userSpaceOnUse\"><path d=\"M12 0H0V12\" fill=\"none\" stroke=\"#d5e2ee\" stroke-width=\".7\"/><\/pattern><\/defs><rect width=\"360\" height=\"336\" fill=\"#f6f8f4\"/><rect width=\"360\" height=\"336\" fill=\"url(#pg)\"/><text x=\"14\" y=\"23\" fill=\"#18202b\" font-size=\"14\" font-style=\"italic\">A task of nine steps, $0.50 each<\/text><text x=\"346\" y=\"23\" fill=\"#5c6878\" font-size=\"11\" text-anchor=\"end\">simulated · 0:41<\/text><line x1=\"14\" x2=\"346\" y1=\"38\" y2=\"38\" stroke=\"#18202b\" stroke-width=\".8\"/><text x=\"14\" y=\"56\" fill=\"#18202b\" font-size=\"13.5\" font-weight=\"600\">Single agent<\/text><text x=\"346\" y=\"56\" fill=\"#5c6878\" font-size=\"12\" font-style=\"italic\" text-anchor=\"end\">4 of 9 steps<\/text><path d=\"M30 89L90 72\" stroke=\"#18202b\" stroke-width=\"1.3\" /><path d=\"M30 89L90 106\" stroke=\"#18202b\" stroke-width=\"1.3\" /><path d=\"M90 72L150 72\" stroke=\"#18202b\" stroke-width=\"1.3\" /><path d=\"M90 106L150 106\" stroke=\"#5c6878\" stroke-width=\"0.9\" stroke-dasharray=\"2 3\"/><path d=\"M150 72L210 89\" stroke=\"#5c6878\" stroke-width=\"0.9\" stroke-dasharray=\"2 3\"/><path d=\"M150 106L210 89\" stroke=\"#5c6878\" stroke-width=\"0.9\" stroke-dasharray=\"2 3\"/><path d=\"M210 89L270 72\" stroke=\"#5c6878\" stroke-width=\"0.9\" stroke-dasharray=\"2 3\"/><path d=\"M210 89L270 106\" stroke=\"#5c6878\" stroke-width=\"0.9\" stroke-dasharray=\"2 3\"/><path d=\"M270 72L330 89\" stroke=\"#5c6878\" stroke-width=\"0.9\" stroke-dasharray=\"2 3\"/><path d=\"M270 106L330 89\" stroke=\"#5c6878\" stroke-width=\"0.9\" stroke-dasharray=\"2 3\"/><path d=\"M90 106L150 106\" fill=\"none\" stroke-dasharray=\"60.0\" stroke=\"#1f6fd1\" stroke-width=\"2.2\" stroke-linecap=\"round\"><animate attributeName=\"stroke-dashoffset\" dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" values=\"60.0;0;0\" keyTimes=\"0;.62;1\"/><\/path><rect x=\"25\" y=\"84\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.2\"/><path d=\"M26.6 89l2.6 3 4.6-6.4\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><rect x=\"85\" y=\"67\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.2\"/><path d=\"M86.6 72l2.6 3 4.6-6.4\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><rect x=\"85\" y=\"101\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.2\"/><path d=\"M86.6 106l2.6 3 4.6-6.4\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><rect x=\"145\" y=\"67\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.2\"/><path d=\"M146.6 72l2.6 3 4.6-6.4\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><rect x=\"145\" y=\"101\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"205\" y=\"84\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"265\" y=\"67\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"265\" y=\"101\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"325\" y=\"84\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><circle r=\"4\" fill=\"#1f6fd1\"><animateMotion dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M90 106L150 106\"/><\/circle><text x=\"14\" y=\"125\" fill=\"#5c6878\" font-size=\"11.5\" font-family=\"'IBM Plex Mono',ui-monospace,monospace\">$0.50 − 0.27 =<\/text><text x=\"112\" y=\"125\" fill=\"#18202b\" font-size=\"12\" font-weight=\"600\" font-family=\"'IBM Plex Mono',ui-monospace,monospace\">0.23 left<\/text><rect x=\"236\" y=\"118\" width=\"110\" height=\"6\" fill=\"none\" stroke=\"#18202b\" stroke-width=\".8\"/><rect x=\"236\" y=\"118\" width=\"51\" height=\"6\" fill=\"#1f6fd1\" opacity=\".85\"><animate attributeName=\"width\" values=\"51;46\" dur=\"6s\" repeatCount=\"indefinite\"/><\/rect><line x1=\"14\" x2=\"346\" y1=\"136\" y2=\"136\" stroke=\"#18202b\" stroke-width=\".8\"/><text x=\"14\" y=\"154\" fill=\"#18202b\" font-size=\"13.5\" font-weight=\"600\">Manager + workers<\/text><text x=\"346\" y=\"154\" fill=\"#5c6878\" font-size=\"12\" font-style=\"italic\" text-anchor=\"end\">6 of 9 steps<\/text><path d=\"M30 187L90 170\" stroke=\"#18202b\" stroke-width=\"1.3\" /><path d=\"M30 187L90 204\" stroke=\"#18202b\" stroke-width=\"1.3\" /><path d=\"M90 170L150 170\" stroke=\"#18202b\" stroke-width=\"1.3\" /><path d=\"M90 204L150 204\" stroke=\"#18202b\" stroke-width=\"1.3\" /><path d=\"M150 170L210 187\" stroke=\"#18202b\" stroke-width=\"1.3\" /><path d=\"M150 204L210 187\" stroke=\"#18202b\" stroke-width=\"1.3\" /><path d=\"M210 187L270 170\" stroke=\"#5c6878\" stroke-width=\"0.9\" stroke-dasharray=\"2 3\"/><path d=\"M210 187L270 204\" stroke=\"#5c6878\" stroke-width=\"0.9\" stroke-dasharray=\"2 3\"/><path d=\"M270 170L330 187\" stroke=\"#5c6878\" stroke-width=\"0.9\" stroke-dasharray=\"2 3\"/><path d=\"M270 204L330 187\" stroke=\"#5c6878\" stroke-width=\"0.9\" stroke-dasharray=\"2 3\"/><path d=\"M210 187L270 170\" fill=\"none\" stroke-dasharray=\"62.4\" stroke=\"#c2550a\" stroke-width=\"2.2\" stroke-linecap=\"round\"><animate attributeName=\"stroke-dashoffset\" dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" values=\"62.4;0;0\" keyTimes=\"0;.62;1\"/><\/path><path d=\"M210 187L270 204\" fill=\"none\" stroke-dasharray=\"62.4\" stroke=\"#c2550a\" stroke-width=\"2.2\" stroke-linecap=\"round\"><animate attributeName=\"stroke-dashoffset\" dur=\"2.4s\" begin=\"0.5s\" repeatCount=\"indefinite\" values=\"62.4;0;0\" keyTimes=\"0;.62;1\"/><\/path><rect x=\"25\" y=\"182\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.2\"/><path d=\"M26.6 187l2.6 3 4.6-6.4\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><rect x=\"85\" y=\"165\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.2\"/><path d=\"M86.6 170l2.6 3 4.6-6.4\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><rect x=\"85\" y=\"199\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.2\"/><path d=\"M86.6 204l2.6 3 4.6-6.4\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><rect x=\"145\" y=\"165\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.2\"/><path d=\"M146.6 170l2.6 3 4.6-6.4\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><rect x=\"145\" y=\"199\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.2\"/><path d=\"M146.6 204l2.6 3 4.6-6.4\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><rect x=\"205\" y=\"182\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.2\"/><path d=\"M206.6 187l2.6 3 4.6-6.4\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.5\" stroke-linecap=\"round\"/><rect x=\"265\" y=\"165\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"265\" y=\"199\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"325\" y=\"182\" width=\"10\" height=\"10\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><circle r=\"4\" fill=\"#c2550a\"><animateMotion dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M210 187L270 170\"/><\/circle><circle r=\"4\" fill=\"#c2550a\"><animateMotion dur=\"2.4s\" begin=\"0.5s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M210 187L270 204\"/><\/circle><text x=\"210\" y=\"178\" fill=\"#c2550a\" font-size=\"10.5\" font-style=\"italic\" text-anchor=\"middle\">manager<\/text><text x=\"14\" y=\"223\" fill=\"#5c6878\" font-size=\"11.5\" font-family=\"'IBM Plex Mono',ui-monospace,monospace\">$0.50 − 0.36 =<\/text><text x=\"112\" y=\"223\" fill=\"#18202b\" font-size=\"12\" font-weight=\"600\" font-family=\"'IBM Plex Mono',ui-monospace,monospace\">0.14 left<\/text><rect x=\"236\" y=\"216\" width=\"110\" height=\"6\" fill=\"none\" stroke=\"#18202b\" stroke-width=\".8\"/><rect x=\"236\" y=\"216\" width=\"31\" height=\"6\" fill=\"#c2550a\" opacity=\".85\"><animate attributeName=\"width\" values=\"31;26\" dur=\"6s\" repeatCount=\"indefinite\"/><\/rect><line x1=\"14\" x2=\"346\" y1=\"234\" y2=\"234\" stroke=\"#18202b\" stroke-width=\".8\"/><text x=\"14\" y=\"252\" fill=\"#18202b\" font-size=\"13.5\" font-weight=\"600\">Three separate tries<\/text><text x=\"346\" y=\"252\" fill=\"#5c6878\" font-size=\"12\" font-style=\"italic\" text-anchor=\"end\">best try 5 of 9<\/text><line x1=\"30\" x2=\"330\" y1=\"268\" y2=\"268\" stroke=\"#5c6878\" stroke-width=\".9\" stroke-dasharray=\"2 3\"/><line x1=\"30\" x2=\"105.0\" y1=\"268\" y2=\"268\" stroke=\"#18202b\" stroke-width=\"1.3\"/><rect x=\"26.0\" y=\"264\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.1\"/><path d=\"M27.4 268l2 2.3 3.4-4.8\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><rect x=\"63.5\" y=\"264\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.1\"/><path d=\"M64.9 268l2 2.3 3.4-4.8\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><rect x=\"101.0\" y=\"264\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.1\"/><path d=\"M102.4 268l2 2.3 3.4-4.8\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><rect x=\"138.5\" y=\"264\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"176.0\" y=\"264\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"213.5\" y=\"264\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"251.0\" y=\"264\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"288.5\" y=\"264\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"326.0\" y=\"264\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><path d=\"M139.5 265l6 6m0-6l-6 6\" stroke=\"#d42b2b\" stroke-width=\"1.4\"/><text x=\"149.5\" y=\"261\" fill=\"#d42b2b\" font-size=\"10.5\" font-style=\"italic\">wrong answer<\/text><line x1=\"30\" x2=\"330\" y1=\"285\" y2=\"285\" stroke=\"#5c6878\" stroke-width=\".9\" stroke-dasharray=\"2 3\"/><line x1=\"30\" x2=\"180.0\" y1=\"285\" y2=\"285\" stroke=\"#18202b\" stroke-width=\"1.3\"/><rect x=\"26.0\" y=\"281\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.1\"/><path d=\"M27.4 285l2 2.3 3.4-4.8\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><rect x=\"63.5\" y=\"281\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.1\"/><path d=\"M64.9 285l2 2.3 3.4-4.8\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><rect x=\"101.0\" y=\"281\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.1\"/><path d=\"M102.4 285l2 2.3 3.4-4.8\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><rect x=\"138.5\" y=\"281\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.1\"/><path d=\"M139.9 285l2 2.3 3.4-4.8\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><rect x=\"176.0\" y=\"281\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.1\"/><path d=\"M177.4 285l2 2.3 3.4-4.8\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><rect x=\"213.5\" y=\"281\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"251.0\" y=\"281\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"288.5\" y=\"281\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"326.0\" y=\"281\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><line x1=\"30\" x2=\"330\" y1=\"302\" y2=\"302\" stroke=\"#5c6878\" stroke-width=\".9\" stroke-dasharray=\"2 3\"/><line x1=\"30\" x2=\"67.5\" y1=\"302\" y2=\"302\" stroke=\"#18202b\" stroke-width=\"1.3\"/><rect x=\"26.0\" y=\"298\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.1\"/><path d=\"M27.4 302l2 2.3 3.4-4.8\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><rect x=\"63.5\" y=\"298\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#18202b\" stroke-width=\"1.1\"/><path d=\"M64.9 302l2 2.3 3.4-4.8\" fill=\"none\" stroke=\"#d42b2b\" stroke-width=\"1.2\" stroke-linecap=\"round\"/><rect x=\"101.0\" y=\"298\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"138.5\" y=\"298\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"176.0\" y=\"298\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"213.5\" y=\"298\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"251.0\" y=\"298\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"288.5\" y=\"298\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><rect x=\"326.0\" y=\"298\" width=\"8\" height=\"8\" fill=\"#f6f8f4\" stroke=\"#5c6878\" stroke-width=\"0.9\"/><text x=\"14\" y=\"321\" fill=\"#5c6878\" font-size=\"11.5\" font-family=\"'IBM Plex Mono',ui-monospace,monospace\">$0.50 − 0.50 =<\/text><text x=\"112\" y=\"321\" fill=\"#d42b2b\" font-size=\"12\" font-weight=\"600\" font-family=\"'IBM Plex Mono',ui-monospace,monospace\">0.00  out of money<\/text><\/svg><p style=\"margin:18px 0 6px;font-weight:600\">C. Game board<\/p><svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 360 336\" role=\"img\" aria-label=\"Look C, game board: three teams as bold colour bands with chunky tiles\" style=\"display:block;width:100%;border-radius:10px;font-family:'Bricolage Grotesque',system-ui,sans-serif\"><rect width=\"360\" height=\"336\" fill=\"#14110f\"/><text x=\"14\" y=\"25\" fill=\"#fff\" font-size=\"15\" font-weight=\"800\">9 steps · $0.50 each<\/text><rect x=\"246\" y=\"9\" width=\"100\" height=\"21\" rx=\"10.5\" fill=\"#fff\"/><text x=\"296\" y=\"24\" fill=\"#14110f\" font-size=\"11\" font-weight=\"700\" text-anchor=\"middle\">simulated 0:41<\/text><rect x=\"6\" y=\"38\" width=\"348\" height=\"92\" rx=\"12\" fill=\"#1746d1\"/><text x=\"18\" y=\"58\" fill=\"#fff\" font-size=\"14\" font-weight=\"800\">Single agent<\/text><text x=\"342\" y=\"58\" fill=\"#fff\" font-size=\"12.5\" font-weight=\"700\" text-anchor=\"end\">4 of 9 steps<\/text><path d=\"M30 89L90 72\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\"1\"/><path d=\"M30 89L90 106\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\"1\"/><path d=\"M90 72L150 72\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\"1\"/><path d=\"M90 106L150 106\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" opacity=\"0.4\"/><path d=\"M150 72L210 89\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" opacity=\"0.4\"/><path d=\"M150 106L210 89\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" opacity=\"0.4\"/><path d=\"M210 89L270 72\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" opacity=\"0.4\"/><path d=\"M210 89L270 106\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" opacity=\"0.4\"/><path d=\"M270 72L330 89\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" opacity=\"0.4\"/><path d=\"M270 106L330 89\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" opacity=\"0.4\"/><path d=\"M90 106L150 106\" fill=\"none\" stroke-dasharray=\"60.0\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\"><animate attributeName=\"stroke-dashoffset\" dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" values=\"60.0;0;0\" keyTimes=\"0;.62;1\"/><\/path><rect x=\"23\" y=\"82\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#fff\"/><path d=\"M26.6 89l2.6 2.8 4.4-5.8\" fill=\"none\" stroke=\"#1746d1\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"83\" y=\"65\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#fff\"/><path d=\"M86.6 72l2.6 2.8 4.4-5.8\" fill=\"none\" stroke=\"#1746d1\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"83\" y=\"99\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#fff\"/><path d=\"M86.6 106l2.6 2.8 4.4-5.8\" fill=\"none\" stroke=\"#1746d1\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"143\" y=\"65\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#fff\"/><path d=\"M146.6 72l2.6 2.8 4.4-5.8\" fill=\"none\" stroke=\"#1746d1\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"143\" y=\"99\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#1746d1\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".75\"/><rect x=\"203\" y=\"82\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#1746d1\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".75\"/><rect x=\"263\" y=\"65\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#1746d1\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".75\"/><rect x=\"263\" y=\"99\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#1746d1\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".75\"/><rect x=\"323\" y=\"82\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#1746d1\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".75\"/><g><animateMotion dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M90 106L150 106\"/><circle r=\"7.5\" fill=\"#14110f\" stroke=\"#fff\" stroke-width=\"2.5\"><animate attributeName=\"r\" values=\"7.5;9;7.5\" dur=\".6s\" repeatCount=\"indefinite\"/><\/circle><\/g><circle cx=\"24\" cy=\"119\" r=\"5\" fill=\"#fff\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"1\"><\/circle><circle cx=\"37\" cy=\"119\" r=\"5\" fill=\"#fff\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"1\"><\/circle><circle cx=\"50\" cy=\"119\" r=\"5\" fill=\"#fff\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"1\"><\/circle><circle cx=\"63\" cy=\"119\" r=\"5\" fill=\"#fff\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"1\"><\/circle><circle cx=\"76\" cy=\"119\" r=\"5\" fill=\"#fff\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"1\"><animate attributeName=\"opacity\" values=\"1;.25;1\" dur=\"1.2s\" repeatCount=\"indefinite\"/><\/circle><circle cx=\"89\" cy=\"119\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><circle cx=\"102\" cy=\"119\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><circle cx=\"115\" cy=\"119\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><circle cx=\"128\" cy=\"119\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><circle cx=\"141\" cy=\"119\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><text x=\"342\" y=\"124\" fill=\"#fff\" font-size=\"15\" font-weight=\"800\" text-anchor=\"end\">$0.23<\/text><rect x=\"6\" y=\"136\" width=\"348\" height=\"92\" rx=\"12\" fill=\"#f25c2a\"/><text x=\"18\" y=\"156\" fill=\"#fff\" font-size=\"14\" font-weight=\"800\">Manager + workers<\/text><text x=\"342\" y=\"156\" fill=\"#fff\" font-size=\"12.5\" font-weight=\"700\" text-anchor=\"end\">6 of 9 steps<\/text><path d=\"M30 187L90 170\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\"1\"/><path d=\"M30 187L90 204\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\"1\"/><path d=\"M90 170L150 170\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\"1\"/><path d=\"M90 204L150 204\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\"1\"/><path d=\"M150 170L210 187\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\"1\"/><path d=\"M150 204L210 187\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\" opacity=\"1\"/><path d=\"M210 187L270 170\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" opacity=\"0.4\"/><path d=\"M210 187L270 204\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" opacity=\"0.4\"/><path d=\"M270 170L330 187\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" opacity=\"0.4\"/><path d=\"M270 204L330 187\" stroke=\"#fff\" stroke-width=\"2\" stroke-linecap=\"round\" opacity=\"0.4\"/><path d=\"M210 187L270 170\" fill=\"none\" stroke-dasharray=\"62.4\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\"><animate attributeName=\"stroke-dashoffset\" dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" values=\"62.4;0;0\" keyTimes=\"0;.62;1\"/><\/path><path d=\"M210 187L270 204\" fill=\"none\" stroke-dasharray=\"62.4\" stroke=\"#fff\" stroke-width=\"4\" stroke-linecap=\"round\"><animate attributeName=\"stroke-dashoffset\" dur=\"2.4s\" begin=\"0.5s\" repeatCount=\"indefinite\" values=\"62.4;0;0\" keyTimes=\"0;.62;1\"/><\/path><rect x=\"23\" y=\"180\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#fff\"/><path d=\"M26.6 187l2.6 2.8 4.4-5.8\" fill=\"none\" stroke=\"#f25c2a\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"83\" y=\"163\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#fff\"/><path d=\"M86.6 170l2.6 2.8 4.4-5.8\" fill=\"none\" stroke=\"#f25c2a\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"83\" y=\"197\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#fff\"/><path d=\"M86.6 204l2.6 2.8 4.4-5.8\" fill=\"none\" stroke=\"#f25c2a\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"143\" y=\"163\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#fff\"/><path d=\"M146.6 170l2.6 2.8 4.4-5.8\" fill=\"none\" stroke=\"#f25c2a\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"143\" y=\"197\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#fff\"/><path d=\"M146.6 204l2.6 2.8 4.4-5.8\" fill=\"none\" stroke=\"#f25c2a\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"203\" y=\"180\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#fff\"/><path d=\"M206.6 187l2.6 2.8 4.4-5.8\" fill=\"none\" stroke=\"#f25c2a\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><rect x=\"263\" y=\"163\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#f25c2a\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".75\"/><rect x=\"263\" y=\"197\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#f25c2a\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".75\"/><rect x=\"323\" y=\"180\" width=\"14\" height=\"14\" rx=\"4\" fill=\"#f25c2a\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".75\"/><g><animateMotion dur=\"2.4s\" begin=\"0.0s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M210 187L270 170\"/><circle r=\"7.5\" fill=\"#14110f\" stroke=\"#fff\" stroke-width=\"2.5\"><animate attributeName=\"r\" values=\"7.5;9;7.5\" dur=\".6s\" repeatCount=\"indefinite\"/><\/circle><\/g><g><animateMotion dur=\"2.4s\" begin=\"0.5s\" repeatCount=\"indefinite\" calcMode=\"linear\" keyPoints=\"0;1;1\" keyTimes=\"0;.62;1\" path=\"M210 187L270 204\"/><circle r=\"7.5\" fill=\"#14110f\" stroke=\"#fff\" stroke-width=\"2.5\"><animate attributeName=\"r\" values=\"7.5;9;7.5\" dur=\".6s\" repeatCount=\"indefinite\"/><\/circle><\/g><circle cx=\"24\" cy=\"217\" r=\"5\" fill=\"#fff\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"1\"><\/circle><circle cx=\"37\" cy=\"217\" r=\"5\" fill=\"#fff\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"1\"><\/circle><circle cx=\"50\" cy=\"217\" r=\"5\" fill=\"#fff\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"1\"><animate attributeName=\"opacity\" values=\"1;.25;1\" dur=\"1.2s\" repeatCount=\"indefinite\"/><\/circle><circle cx=\"63\" cy=\"217\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><circle cx=\"76\" cy=\"217\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><circle cx=\"89\" cy=\"217\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><circle cx=\"102\" cy=\"217\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><circle cx=\"115\" cy=\"217\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><circle cx=\"128\" cy=\"217\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><circle cx=\"141\" cy=\"217\" r=\"5\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.6\" opacity=\"0.5\"><\/circle><text x=\"342\" y=\"222\" fill=\"#fff\" font-size=\"15\" font-weight=\"800\" text-anchor=\"end\">$0.14<\/text><rect x=\"6\" y=\"234\" width=\"348\" height=\"92\" rx=\"12\" fill=\"#f2b705\"/><text x=\"18\" y=\"254\" fill=\"#1b1400\" font-size=\"14\" font-weight=\"800\">Three separate tries<\/text><text x=\"342\" y=\"254\" fill=\"#1b1400\" font-size=\"12.5\" font-weight=\"700\" text-anchor=\"end\">best try 5 of 9<\/text><rect x=\"24.5\" y=\"260.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#1b1400\" stroke=\"#1b1400\" stroke-width=\"0\" opacity=\"1\"/><rect x=\"62.0\" y=\"260.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#1b1400\" stroke=\"#1b1400\" stroke-width=\"0\" opacity=\"1\"/><rect x=\"99.5\" y=\"260.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#1b1400\" stroke=\"#1b1400\" stroke-width=\"0\" opacity=\"1\"/><rect x=\"137.0\" y=\"260.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"174.5\" y=\"260.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"212.0\" y=\"260.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"249.5\" y=\"260.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"287.0\" y=\"260.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"324.5\" y=\"260.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><path d=\"M139.0 262.5l7 7m0-7l-7 7\" stroke=\"#b3001e\" stroke-width=\"2.6\" stroke-linecap=\"round\"/><rect x=\"24.5\" y=\"275.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#1b1400\" stroke=\"#1b1400\" stroke-width=\"0\" opacity=\"1\"/><rect x=\"62.0\" y=\"275.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#1b1400\" stroke=\"#1b1400\" stroke-width=\"0\" opacity=\"1\"/><rect x=\"99.5\" y=\"275.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#1b1400\" stroke=\"#1b1400\" stroke-width=\"0\" opacity=\"1\"/><rect x=\"137.0\" y=\"275.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#1b1400\" stroke=\"#1b1400\" stroke-width=\"0\" opacity=\"1\"/><rect x=\"174.5\" y=\"275.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#1b1400\" stroke=\"#1b1400\" stroke-width=\"0\" opacity=\"1\"/><rect x=\"212.0\" y=\"275.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"249.5\" y=\"275.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"287.0\" y=\"275.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"324.5\" y=\"275.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"24.5\" y=\"290.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#1b1400\" stroke=\"#1b1400\" stroke-width=\"0\" opacity=\"1\"/><rect x=\"62.0\" y=\"290.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#1b1400\" stroke=\"#1b1400\" stroke-width=\"0\" opacity=\"1\"/><rect x=\"99.5\" y=\"290.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"137.0\" y=\"290.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"174.5\" y=\"290.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"212.0\" y=\"290.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"249.5\" y=\"290.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"287.0\" y=\"290.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"324.5\" y=\"290.5\" width=\"11\" height=\"11\" rx=\"3.5\" fill=\"#f2b705\" stroke=\"#1b1400\" stroke-width=\"1.8\" opacity=\"0.55\"/><rect x=\"230\" y=\"311\" width=\"112\" height=\"15\" rx=\"7.5\" fill=\"#14110f\"/><text x=\"286\" y=\"322\" fill=\"#fff\" font-size=\"11\" font-weight=\"800\" text-anchor=\"middle\">OUT OF MONEY<\/text><\/svg>",
+   "options": [
+    {
+     "id": "night",
+     "label": "A. Night circuit",
+     "rec": true,
+     "tr": "The most cinematic: glowing lines, agents as moving lights, money burning down like a fuse. Small text is harder to read.",
+     "detail": "Best for being drawn in and for a big screen. Explanations would sit in a quiet side panel so the glow stays clean."
+    },
+    {
+     "id": "paper",
+     "label": "B. Graph paper",
+     "tr": "The clearest to learn from: ink, ticks and a running sum of the money. Calm, not flashy.",
+     "detail": "Reads like a careful explainer. Easiest to print or put in a paper later."
+    },
+    {
+     "id": "board",
+     "label": "C. Game board",
+     "tr": "The most playful and the easiest to read at a glance. Can feel less serious for research results.",
+     "detail": "Big tiles and coins work well on a phone. Charts of results would need a calmer treatment beside it."
+    }
+   ]
+  },
+  {
+   "id": "screen",
+   "topic": "The screen",
+   "q": "Which screen should it be made for?",
+   "why": "On a phone the three teams stack and a 40-step task gets small. On a big screen they run side by side with the whole task in view.",
+   "options": [
+    {
+     "id": "both",
+     "label": "Both, each laid out for itself",
+     "rec": true,
+     "tr": "Good on your phone and good when you show it on a big screen. The most to build and check."
+    },
+    {
+     "id": "phone",
+     "label": "Phone first",
+     "tr": "Made for your hand: teams stack, and you tap a team to see its task full screen. Plain on a big screen."
+    },
+    {
+     "id": "big",
+     "label": "Big screen first",
+     "tr": "The full spectacle side by side. On a phone it works but feels cramped."
+    }
+   ]
+  },
+  {
+   "id": "explain",
+   "topic": "Explaining",
+   "q": "How much should it explain while you watch?",
+   "why": "More words teach more but pull the eye from the race.",
+   "options": [
+    {
+     "id": "captions",
+     "label": "Short captions at key moments",
+     "rec": true,
+     "tr": "One line appears when something worth knowing happens, such as a team running out of money. You can switch them off."
+    },
+    {
+     "id": "quiet",
+     "label": "Quiet: just the race",
+     "tr": "The most cinematic. You tap anything to learn what it is."
+    },
+    {
+     "id": "tour",
+     "label": "A guided tour the first time",
+     "tr": "A one-minute walkthrough, then free play. Teaches best, and is more to build."
+    }
+   ]
+  }
+ ]
+}
+</script>
+
+<script>
+(function(){
+  const DECK = JSON.parse(document.getElementById('deck').textContent);
+  const KEY = 'deck:' + DECK.id;
+  const N = DECK.cards.length;
+  const blank = () => ({answers:{}, overall:'', status:'draft', updatedAt:0, submittedAt:0});
+  let S = blank();
+  try { const l = JSON.parse(localStorage.getItem(KEY) || 'null'); if (l && l.answers) S = Object.assign(blank(), l); } catch(e){}
+  let view = 'intro';   // 'intro' | number | 'review' | 'done'
+  let db = null, docRef = null, assets = null, dict = null;
+  let dictTarget = null;
+
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ans = id => (S.answers[id] = S.answers[id] || {choice:[], other:'', note:'', photos:[], discuss:false});
+  const answered = c => { const a = S.answers[c.id]; return !!a && (a.choice.length > 0 || a.discuss || (a.note||'').trim() !== ''); };
+
+  const ICON = {
+    mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+    cam:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
+    talk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+    tap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
+    check:'<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  };
+
+  /* ---------- saving ---------- */
+  let saveTimer = null, saving = false, dirty = false;
+  function setSave(state, text){ const el = $('#save'); el.className = 'save ' + state; el.lastElementChild.textContent = text; }
+  function touch(){
+    S.updatedAt = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){}
+    dirty = true;
+    if (!docRef){ setSave('local', 'Saved on this device'); return; }
+    setSave('busy', 'Saving…');
+    clearTimeout(saveTimer); saveTimer = setTimeout(flush, 700);
+  }
+  /* Merge-safe saving: only the cards changed in this view since the last
+     successful write are sent, merged into the stored sheet, so another open
+     copy of the page can never wipe answers it did not touch. */
+  let synced = {answers:{}};   // what the server is known to hold
+  let docExists = false;
+  const js = x => JSON.stringify(x == null ? null : x);
+  function changes(){
+    const out = {}, ch = {};
+    for (const id of Object.keys(S.answers)){
+      const a = S.answers[id], b = synced.answers[id];
+      const empty = !a.choice.length && !a.other && !a.note && !(a.photos||[]).length && !a.discuss;
+      if (js(a) !== js(b) && !(empty && !b)) ch[id] = JSON.parse(js(a));
+    }
+    if (Object.keys(ch).length) out.answers = ch;
+    for (const k of ['overall','overallPhotos','status','submittedAt'])
+      if (js(S[k]) !== js(synced[k]) && S[k] !== undefined) out[k] = JSON.parse(js(S[k]));
+    return out;
+  }
+  function absorb(remote){
+    synced = JSON.parse(js(Object.assign({answers:{}}, remote)));
+    synced.answers = synced.answers || {};
+  }
+  async function flush(){
+    if (!docRef || saving || !dirty) return;
+    saving = true; dirty = false;
+    const ch = changes();
+    try {
+      if (Object.keys(ch).length){
+        ch.updatedAt = S.updatedAt;
+        if (!docExists){ await docRef.set(JSON.parse(js(S))); docExists = true; absorb(S); }
+        else {
+          await docRef.update(ch);
+          if (ch.answers) for (const id of Object.keys(ch.answers)) synced.answers[id] = ch.answers[id];
+          for (const k of Object.keys(ch)) if (k !== 'answers') synced[k] = ch[k];
+        }
+      }
+      setSave('', 'Saved');
+    }
+    catch(e){
+      dirty = true;
+      if (e && (e.code === 'unavailable' || e.code === 'invalid_argument')){
+        if (e.code === 'invalid_argument') docExists = false;
+        setTimeout(flush, 1200 + Math.random()*800);
+      }
+      else setSave('err', 'Not saved — check your connection');
+    }
+    saving = false;
+    if (dirty) { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 400); }
+  }
+
+  /* ---------- rendering ---------- */
+  function strip(){
+    const s = $('#strip'); s.innerHTML = '';
+    DECK.cards.forEach((c,i) => {
+      const b = document.createElement('button');
+      const a = S.answers[c.id];
+      b.className = (view === i ? 'here' : (a && a.discuss ? 'flag' : (answered(c) ? 'done' : '')));
+      b.setAttribute('aria-label', 'Card ' + (i+1) + ': ' + c.q);
+      b.onclick = () => go(i);
+      s.appendChild(b);
+    });
+    $('#where').textContent = typeof view === 'number' ? (view+1) + ' of ' + N : (view === 'intro' ? DECK.from + ' · ' + DECK.date : (view === 'review' ? 'Review' : 'Sent'));
+  }
+
+  function thoughts(id, value, photos, label, discuss){
+    return `<div class="say">
+      <label for="note-${id}">${label}</label>
+      <textarea id="note-${id}" data-note="${id}" rows="2" placeholder="Doubts, tweaks, a different idea, anything at all…">${esc(value)}</textarea>
+      <div class="partial" data-partial="${id}"></div>
+      <div class="tools">
+        <button class="pill" data-mic="${id}" ${dict ? '' : 'hidden'}>${ICON.mic}<span>Speak</span></button>
+        <button class="pill" data-cam="${id}" ${assets ? '' : 'hidden'}>${ICON.cam}<span>Photo or sketch</span></button>
+        ${discuss !== undefined ? `<button class="pill ${discuss ? 'flagged' : ''}" data-discuss="${id}" aria-pressed="${discuss}">${ICON.talk}<span>${discuss ? 'We’ll talk it through' : 'Talk it through first'}</span></button>` : ''}
+      </div>
+      ${dict ? '' : '<div class="hint">Tip: your keyboard’s mic works here for dictation.</div>'}
+      <div class="thumbs">${(photos||[]).map((p,k) => `<figure><img src="${esc(p.url)}" alt="Your photo ${k+1}"><button data-rmphoto="${id}" data-k="${k}" aria-label="Remove photo ${k+1}">×</button></figure>`).join('')}</div>
+    </div>`;
+  }
+
+  function renderCard(i, dir){
+    const c = DECK.cards[i], a = ans(c.id);
+    const multi = !!c.multi;
+    const opts = c.options.map(o => {
+      const on = a.choice.includes(o.id);
+      return `<div class="opt ${on ? 'on' : ''}">
+        <button class="pickbtn" role="${multi ? 'checkbox' : 'radio'}" aria-checked="${on}" data-pick="${o.id}">
+          <span class="dot"></span>
+          <span><span class="ol">${esc(o.label)}${o.rec ? '<span class="badge">Our pick</span>' : ''}</span><span class="tr">${esc(o.tr)}</span></span>
+        </button>
+        ${o.detail ? `<button class="morebtn" data-more="${o.id}" aria-expanded="false">More detail</button><div class="detail" id="d-${o.id}" hidden>${esc(o.detail)}</div>` : ''}
+      </div>`;
+    }).join('');
+    const elseOn = a.choice.includes('_other');
+    $('#stage').innerHTML = `<article class="card ${dir}">
+      <div class="eyebrow">${esc(c.topic)}</div>
+      <h2>${esc(c.q)}</h2>
+      ${c.updated ? `<div class="updated"><b>Updated:</b> ${esc(c.updated)}</div>` : ''}
+      <p class="why">${esc(c.why)}</p>
+      ${c.points && c.points.length ? `<ul class="points">${c.points.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      ${c.image ? `<figure class="fig"><img src="${esc(c.image.src)}" alt="${esc(c.image.alt || '')}">${c.image.caption ? `<figcaption>${esc(c.image.caption)}</figcaption>` : ''}</figure>` : ''}
+      ${c.visual ? `<div class="vis">${c.visual}</div>` : ''}
+      <div class="opts ${multi ? 'multi' : ''}" role="${multi ? 'group' : 'radiogroup'}" aria-label="${esc(c.q)}">
+        ${opts}
+        <div class="opt else ${elseOn ? 'on' : ''}">
+          <button class="pickbtn" role="${multi ? 'checkbox' : 'radio'}" aria-checked="${elseOn}" data-pick="_other">
+            <span class="dot"></span><span><span class="ol">Something else</span><span class="tr">Your own way of handling it.</span></span>
+          </button>
+          <textarea data-other="${c.id}" rows="2" placeholder="Describe what you'd do instead…" ${elseOn ? '' : 'hidden'}>${esc(a.other)}</textarea>
+        </div>
+      </div>
+      ${thoughts(c.id, a.note, a.photos, 'Your thoughts', a.discuss)}
+    </article>`;
+    bar([
+      {cls:'ghost', text:'Back', fn:() => go(i === 0 ? 'intro' : i-1)},
+      {cls:'main', text: i === N-1 ? 'Review answers' : 'Next', fn:() => go(i === N-1 ? 'review' : i+1)}
+    ]);
+  }
+
+  function renderIntro(){
+    $('#stage').innerHTML = `<article class="card in">
+      <div class="eyebrow">${N} decisions</div>
+      <h1>${esc(DECK.title)}</h1>
+      <p class="lede">${esc(DECK.intro)}</p>
+      <p class="why">Tap a choice on each card; our pick is marked. Every card also takes notes, voice and photos, or a flag to talk it through first.</p>
+      <ol class="toc">${DECK.cards.map(c => `<li><span>${esc(c.q)}</span></li>`).join('')}</ol>
+    </article>`;
+    const started = DECK.cards.some(answered);
+    bar([{cls:'main', text: started ? 'Continue' : 'Start', fn:() => go(firstOpen())}]);
+  }
+
+  function summary(c){
+    const a = S.answers[c.id] || {choice:[]};
+    const labels = a.choice.map(id => id === '_other' ? ('Something else' + (a.other ? ': ' + a.other : '')) : (c.options.find(o => o.id === id) || {}).label).filter(Boolean);
+    return {a, text: labels.join(' · ')};
+  }
+
+  function renderReview(){
+    const open = DECK.cards.filter(c => !answered(c)).length;
+    $('#stage').innerHTML = `<article class="card in">
+      <div class="eyebrow">Review</div>
+      <h2>${open ? open + ' still open. Send anyway, or tap one to finish it.' : 'All set. Check, then send.'}</h2>
+      <div class="rev">${DECK.cards.map((c,i) => { const {a, text} = summary(c);
+        const extra = [a.discuss ? 'Talk it through first' : '', (a.photos||[]).length ? a.photos.length + ' photo' + (a.photos.length > 1 ? 's' : '') : ''].filter(Boolean).join(' · ');
+        return `<button data-jump="${i}"><span class="q">${i+1}. ${esc(c.q)}</span><span class="a ${text || a.discuss ? '' : 'none'}">${esc(text || (a.discuss ? 'To discuss' : 'Not answered yet'))}</span>${a.note ? `<span class="n">“${esc(a.note)}”</span>` : ''}${extra ? `<span class="n">${esc(extra)}</span>` : ''}</button>`; }).join('')}</div>
+      ${thoughts('_overall', S.overall, S.overallPhotos, 'Anything else, about all of it?')}
+    </article>`;
+    bar([
+      {cls:'ghost', text:'Back', fn:() => go(N-1)},
+      {cls:'go', text: S.status === 'submitted' ? 'Send update' : 'Send to the PM', fn: submit}
+    ]);
+  }
+
+  function renderDone(){
+    $('#stage').innerHTML = `<article class="card in" style="justify-items:start">
+      <div class="done-mark">${ICON.check}</div>
+      <h2>Sent. Thank you.</h2>
+      <p class="lede">Your PM has your answers. Tell them “done” in chat.</p>
+      <p class="why">If your PM says it can’t read the answers from its session, tap Copy answers and paste them into the chat.</p>
+      <div id="copied" class="hint" role="status"></div>
+      <p class="why">You can still change anything here. Changes save as you make them; tap Send update when you're done.</p>
+    </article>`;
+    bar([{cls:'ghost', text:'Change something', fn:() => go('review')}, {cls:'main', text:'Copy answers', fn: copyAnswers}]);
+  }
+
+  function bar(btns){
+    const b = $('#bar'); b.innerHTML = '';
+    btns.forEach(x => { const e = document.createElement('button'); e.className = 'btn ' + x.cls; e.textContent = x.text; e.onclick = x.fn; b.appendChild(e); });
+  }
+
+  function firstOpen(){ const i = DECK.cards.findIndex(c => !answered(c)); return i < 0 ? 'review' : i; }
+
+  function order(v){ return v === 'intro' ? -1 : v === 'review' ? N : v === 'done' ? N+1 : v; }
+  function go(v){
+    if (dict && dict.active()) dict.stop().catch(()=>{});
+    const dir = order(v) >= order(view) ? 'in' : 'back';
+    view = v; render(dir);
+    window.scrollTo({top:0, behavior:'instant' in window ? 'instant' : 'auto'});
+  }
+  function render(dir){
+    if (typeof view === 'number') renderCard(view, dir || 'in');
+    else if (view === 'review') renderReview();
+    else if (view === 'done') renderDone();
+    else renderIntro();
+    strip(); grow();
+  }
+  function grow(){ document.querySelectorAll('textarea').forEach(t => { t.style.height = 'auto'; t.style.height = Math.max(52, t.scrollHeight) + 'px'; }); }
+
+  /* Answers as plain text, for pasting into chat when the PM's session cannot read the page store. */
+  function answersText(){
+    const L = ['Answers to cards ' + DECK.id + ':'];
+    DECK.cards.forEach((c,i) => {
+      const {a, text} = summary(c);
+      L.push((i+1) + '. ' + c.q, '   Choice: ' + (text || 'not answered'));
+      if (a.discuss) L.push('   Talk it through first');
+      if (a.note) L.push('   Note: ' + a.note);
+      (a.photos||[]).forEach(p => L.push('   Photo: ' + p.url));
+    });
+    if (S.overall) L.push('Overall: ' + S.overall);
+    (S.overallPhotos||[]).forEach(p => L.push('Overall photo: ' + p.url));
+    return L.join('\n');
+  }
+  /* Always shows the text, so a blocked or slow clipboard never leaves the client without it. */
+  async function copyAnswers(){
+    const text = answersText(), msg = $('#copied'); if (!msg) return;
+    msg.innerHTML = '<span></span><textarea class="copybox" rows="8" readonly></textarea>';
+    const note = msg.firstElementChild, ta = msg.querySelector('textarea');
+    ta.value = text; grow(); ta.select();
+    note.textContent = 'Copying…';
+    try { await navigator.clipboard.writeText(text); note.textContent = 'Copied. Paste it into the chat with your PM.'; }
+    catch(e){ note.textContent = 'Select all of this, copy it and paste it into the chat:'; }
+  }
+
+  function submit(){
+    S.status = 'submitted'; S.submittedAt = Date.now(); touch(); flush(); go('done');
+  }
+
+  /* ---------- interactions ---------- */
+  document.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return;
+    if (t.dataset.pick){
+      const c = DECK.cards[view], a = ans(c.id), id = t.dataset.pick;
+      if (c.multi){ a.choice = a.choice.includes(id) ? a.choice.filter(x => x !== id) : a.choice.concat(id); }
+      else { a.choice = a.choice.includes(id) ? [] : [id]; }
+      touch(); const y = window.scrollY; renderCard(view, ''); strip(); grow(); window.scrollTo(0, y);
+      if (id === '_other' && a.choice.includes('_other')){ const ta = document.querySelector('[data-other]'); ta && ta.focus(); }
+    } else if (t.dataset.more){
+      const d = document.getElementById('d-' + t.dataset.more); d.hidden = !d.hidden;
+      t.setAttribute('aria-expanded', String(!d.hidden)); t.textContent = d.hidden ? 'More detail' : 'Less detail';
+    } else if (t.dataset.discuss){
+      const a = ans(t.dataset.discuss); a.discuss = !a.discuss; touch();
+      t.classList.toggle('flagged', a.discuss); t.setAttribute('aria-pressed', String(a.discuss));
+      t.lastElementChild.textContent = a.discuss ? 'We’ll talk it through' : 'Talk it through first'; strip();
+    } else if (t.dataset.mic){
+      toggleMic(t);
+    } else if (t.dataset.cam){
+      pendingPhoto = t.dataset.cam; $('#photo').click();
+    } else if (t.dataset.rmphoto){
+      const list = t.dataset.rmphoto === '_overall' ? S.overallPhotos : ans(t.dataset.rmphoto).photos;
+      list.splice(Number(t.dataset.k), 1); touch(); render('');
+    } else if (t.dataset.jump){
+      go(Number(t.dataset.jump));
+    }
+  });
+
+  document.addEventListener('input', e => {
+    const t = e.target;
+    if (t.dataset.note){ if (t.dataset.note === '_overall') S.overall = t.value; else ans(t.dataset.note).note = t.value; }
+    else if (t.dataset.other){ ans(t.dataset.other).other = t.value; }
+    else return;
+    t.style.height = 'auto'; t.style.height = Math.max(52, t.scrollHeight) + 'px';
+    touch();
+  });
+
+  /* swipe between cards */
+  let sx = 0, sy = 0, sOk = false;
+  document.addEventListener('touchstart', e => { const t = e.target; sOk = !(t.closest('textarea') || t.closest('.vis')); sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, {passive:true});
+  document.addEventListener('touchend', e => {
+    if (!sOk || typeof view !== 'number') return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6){
+      if (dx < 0) go(view === N-1 ? 'review' : view+1); else go(view === 0 ? 'intro' : view-1);
+    }
+  }, {passive:true});
+
+  /* photos */
+  let pendingPhoto = null;
+  $('#photo').addEventListener('change', async e => {
+    const files = Array.from(e.target.files || []); e.target.value = '';
+    if (!assets || !pendingPhoto) return;
+    const target = pendingPhoto;
+    for (const f of files){
+      setSave('busy', 'Uploading photo…');
+      try {
+        const r = await assets.upload(f);
+        const item = {id: r.id, url: r.url};
+        if (target === '_overall'){ S.overallPhotos = S.overallPhotos || []; S.overallPhotos.push(item); }
+        else ans(target).photos.push(item);
+        touch(); render('');
+      } catch(err){ setSave('local', 'Photo didn’t upload: ' + ((err && err.message) || 'try again')); }
+    }
+  });
+
+  /* dictation */
+  function toggleMic(btn){
+    if (!dict) return;
+    if (dict.active()){ dict.stop().catch(()=>{}); return; }
+    dictTarget = btn.dataset.mic;
+    dict.start().catch(err => {
+      const code = err && err.code;
+      if (code === 'not_granted' || code === 'unavailable'){ dict = null; render(''); }
+    });
+  }
+  function noteField(id){ return document.querySelector(`[data-note="${CSS.escape(id)}"]`); }
+  function wireDictation(){
+    dict.onState(({state}) => {
+      document.querySelectorAll('[data-mic]').forEach(b => {
+        const live = state !== 'idle' && b.dataset.mic === dictTarget;
+        b.classList.toggle('live', live); b.lastElementChild.textContent = live ? 'Listening… tap to stop' : 'Speak';
+      });
+      if (state === 'idle') document.querySelectorAll('[data-partial]').forEach(p => p.textContent = '');
+    });
+    dict.onPartial(({text}) => { const p = document.querySelector(`[data-partial="${CSS.escape(dictTarget || '')}"]`); if (p) p.textContent = text; });
+    dict.onFinal(({text}) => {
+      const f = noteField(dictTarget || ''); if (!f) return;
+      f.value = f.value ? f.value + text : text.replace(/^\s+/, '');
+      f.dispatchEvent(new Event('input', {bubbles:true}));
+    });
+  }
+
+  /* ---------- boot ---------- */
+  render('in');
+  setSave('local', 'Saved on this device');
+  if (window.claude && window.claude.use){
+    window.claude.use('db').then(async d => {
+      if (!d) return;
+      db = d; const ref = db.doc('responses/' + DECK.id);
+      try {
+        const snap = await ref.get();
+        if (snap.exists){
+          docExists = true;
+          /* Snapshots and their data() are frozen: work on a deep copy, or every tap is silently ignored. */
+          const remote = Object.assign(blank(), JSON.parse(js(snap.data() || {}))); remote.answers = remote.answers || {};
+          absorb(remote);
+          /* Keep every stored answer; local answers win only for cards this device changed later. */
+          const local = S; S = remote;
+          if ((local.updatedAt||0) > (remote.updatedAt||0))
+            for (const id of Object.keys(local.answers||{})){ const a = local.answers[id]; if (a && (a.choice.length || a.note || a.other || a.discuss)) S.answers[id] = a; }
+        }
+        docRef = ref;
+        if (Object.keys(changes()).length || !snap.exists && S.updatedAt) { dirty = true; flush(); } else setSave('', 'Saved');
+        if (S.status === 'submitted' && view === 'intro') view = 'done';
+        render('');
+      } catch(e){ setSave('local', 'Saved on this device only'); }
+    }).catch(()=>{});
+    window.claude.use('assets').then(a => { if (a){ assets = a; render(''); } }).catch(()=>{});
+    window.claude.use('dictation').then(d => { if (d){ dict = d; wireDictation(); render(''); } }).catch(()=>{});
+  }
+})();
+</script>

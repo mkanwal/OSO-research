@@ -55,3 +55,4 @@ Every set of cards sent to the client.
 |---|---|---|---|---|
 | goals-1 | 2026-12-14 | Answered 2026-12-14 | https://claude.ai/artifact/QfSorwxwVyKPtCiFq1Nxum | Purpose, next focus, run before #43, budget, bar, stop rule |
 | goals-2 | 2026-12-14 | Answered 2026-12-14 | https://claude.ai/artifact/QAhVa5ALRdganBtdTQu7mn | Mechanisms, productivity, efficiency, benchmark, worker models, first result |
+| race-look-1 | 2026-12-25 | Sent | https://claude.ai/artifact/FcT5vtWEgsxMBcUB8bxbt3 | Front end for watching the simulated race: look, screen, how much it explains |
