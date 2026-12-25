@@ -35,3 +35,4 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-25 | Auditor (task reviewer) | Race front end task 4 fix re-review | 118,174 | 5 | under 1 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Storyteller (builder) | Race front end task 5: captions, with three rounds of rulings and one review fix | 279,055 | about 230 | about 30 min in six resumed stretches (tool figures: 5, 8, 10, 3, 4 min and one unreported) | none (no record) | 0 |
 | 2026-12-25 | Auditor (task reviewer) | Race front end task 5 review (captions) | 111,132 | 4 | under 1 min (as reported by the tool) | none (no record) | 0 |
+| 2026-12-25 | Auditor (task reviewer) | Race front end task 5 fix re-review | 111,626 | 6 | under 1 min (as reported by the tool) | none (no record) | 0 |
