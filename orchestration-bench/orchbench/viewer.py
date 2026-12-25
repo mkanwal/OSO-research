@@ -271,6 +271,8 @@ def export(folders: Path | list[Path], out: Path, page: Path = HERE / "viewer", 
     ladders and tasks are found as for a run, from the working folder. The practice run comes first, then the worlds
     in the order of `notes`. -> how many runs, and files and bytes written, in all and per set, and the large files"""
     folders = [folders] if isinstance(folders, (str, Path)) else folders
+    if not folders:
+        raise ValueError("no run folder to export")
     out, page, told = Path(out), Path(page), json.loads(Path(notes).read_text())
     sets, content = [], {}                  # content: a set's id -> its index and shards
     for folder in map(Path, folders):

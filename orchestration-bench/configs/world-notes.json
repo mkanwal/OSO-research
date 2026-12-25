@@ -7,22 +7,21 @@
    "We made the agents more likely to get a step right than they were at first, here and in every other world except Long conversations tire."]},
  "long conversations tire": {
   "about": [
-   "Here, once an agent's conversation has passed a certain length, the agent gets worse the longer it grows.",
-   "In the plain world four answers in a row without progress make the single agent, and each of the separate tries, start a fresh conversation; here only the single agent that clears its memory does that.",
-   "The single agent and the separate tries start one only when too little money is left to go on with the old one.",
+   "Here, once an agent's conversation has passed a certain length, the longer it grows, the less likely the agent is to get a step right.",
+   "In the plain world four answers in a row without progress make the single agent, and each of the separate tries, start a fresh conversation; here only the single agent that clears its memory does that, while the single agent and the separate tries start one only when too little money is left to go on with the old one.",
    "Even in a short conversation agents are less likely to get a step right than in the plain world, and a run may spend $1.00, against $0.40 there."],
   "changed": [
    "We changed this world until the order we expected appeared, so seeing that order here confirms nothing.",
    "With the first settings no conversation grew long enough to tire an agent.",
    "We doubled how much ability an agent loses as its conversation grows, and made agents less able to begin with.",
    "We also stopped the single agent and the separate tries from clearing their memory after failed answers.",
-   "The order we expected between the manager with workers and the single agent rests on that: the single agent that clears its memory is the single agent as it is set in the plain world."]},
+   "We expect the manager with workers to finish longer tasks than the single agent only because of that.",
+   "In the plain world and in the practice run the single agent does clear its memory, as the single agent that clears its memory does here."]},
  "agents get stuck": {
   "about": [
    "Here, in each conversation, every step has a chance of 15 in 100 that the agent never gets it right in that conversation, however often it tries.",
    "In a fresh conversation the chance is drawn anew, so another agent, or the same one starting over, may get past the step.",
-   "In the plain world four answers in a row without progress make the single agent, and each of the separate tries, start a fresh conversation; here they start one only when too little money is left to go on with the old one.",
-   "A run may spend $1.00, against $0.40 in the plain world."],
+   "In the plain world four answers in a row without progress make the single agent, and each of the separate tries, start a fresh conversation; here they start one only when too little money is left to go on with the old one, and a run may spend $1.00, against $0.40 there."],
   "changed": [
    "We made the agents more likely to get a step right than they were at first, as in every world except Long conversations tire."]},
  "shared blind spots": {
@@ -34,16 +33,16 @@
    "We made the agents more likely to get a step right than they were at first, as in every world except Long conversations tire."]},
  "hard to choose": {
   "about": [
-   "Here the checks an agent can see never say which step is wrong, and about 3 in 10 wrong answers to a step look right to them; only the hidden check at the end finds those.",
-   "When the separate tries end with different answers that passed the checks they can see, some right and some wrong, the agent that picks one takes a right one only about 2 times in 10.",
-   "A run may spend $1.00, against $0.40 in the plain world."],
+   "Here the checks an agent can see tell only whether the whole answer passes them, never which step is wrong, so an agent may redo a step that was right.",
+   "About 3 in 10 wrong answers to a step look right even to these checks, and only the hidden check at the end finds them; a run may spend $1.00, against $0.40 in the plain world.",
+   "When the separate tries end with different answers that passed the checks they can see, some right and some wrong, the agent that picks one takes a right one only about 2 times in 10."],
   "changed": [
    "We made the agents more likely to get a step right than they were at first, as in every world except Long conversations tire.",
    "We also made fewer wrong answers look right, 3 in 10 where it was 5 in 10, so that the task lengths finished half the time would fall within the lengths we test."]},
  "slips add up": {
   "about": [
    "Here about 21 in 100 wrong answers to a step look right: the checks an agent can see let them through, and only the hidden check at the end finds them.",
-   "The agent takes such a step as done, and one of them is enough to make the whole answer wrong; a longer task has more steps where it can happen.",
-   "A run may spend $20.00, against $0.40 in the plain world."],
+   "The agent takes such a step as done, and one of them is enough to make the whole answer wrong; a longer task has more steps where it can happen, and a run may spend $20.00, against $0.40 in the plain world.",
+   "When the separate tries end with different answers that passed the checks they can see, the agent that picks one always takes a right one if there is one."],
   "changed": [
    "We made the agents more likely to get a step right than they were at first, as in every world except Long conversations tire."]}}

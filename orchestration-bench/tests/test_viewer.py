@@ -455,6 +455,15 @@ def test_two_folders_become_two_sets(folder, notes, tmp_path):
     assert wrote["files"] == 16 and wrote["bytes"] == sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
 
 
+def test_no_folders_fail_and_clear_nothing(folder, tmp_path):
+    out = tmp_path / "out"
+    viewer.export(folder, out, tmp_path / "no-page")
+    before = {p: p.read_bytes() for p in out.rglob("*") if p.is_file()}
+    with pytest.raises(ValueError, match="no run folder"):
+        viewer.export([], out, tmp_path / "no-page")
+    assert {p: p.read_bytes() for p in out.rglob("*") if p.is_file()} == before
+
+
 def test_two_folders_of_one_set_fail(folder, tmp_path):
     with pytest.raises(ValueError, match="practice"):
         viewer.export([folder, folder], tmp_path / "out", tmp_path / "no-page")
