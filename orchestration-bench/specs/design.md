@@ -2,20 +2,41 @@
 
 **Owner:** UI/UX Engineer (reports to the Implementation Lead). How the Designer's look (`specs/style.md`) is applied to screens: on-screen wording, interaction and accessibility (WCAG 2.2 AA). Mockups go to the client as decision cards before significant builds.
 
-## The race front end (`viewer/`), stage 1
+## The race front end (`viewer/`), stages 1 and 2
 
-Built 2026-12-25 from `specs/race-front-end.md`, in the Night circuit look of `specs/style.md`. Pictures: `docs/race/`. Two views: **The race** (one task, three setups) and **All runs** (every run of one kind and budget).
+Built 2026-12-25 from `specs/race-front-end.md`, in the Night circuit look of `specs/style.md`. Pictures: `docs/race/`. Two views: **The race** (one task, three setups) and **All runs** (every run of one kind and budget). Stage 2, the same day, added six practice worlds to the same page: see "The worlds".
 
 ### Layouts
 
 | | Phone, under 900 px | Big screen, from 900 px |
 |---|---|---|
 | The race | Three lanes above one another, then the caption, a play bar that stays at the bottom, then the choices. A tap opens a lane on the full screen, with its own Close, badge, caption and play bar | Three lanes above one another, all in view. Beside them the caption and a list of each setup's result, dollars and time |
-| All runs | Key, then the lights, which scroll sideways inside their own box while setup names and the marks all, half, none stay. Below: scores, verdicts, choices | Lights and scores on one axis of levels. Key and verdicts beside them, choices below |
+| All runs | Key, then the lights, which scroll sideways inside their own box while setup names and the marks all, half, none stay; a fade with arrows and the words `slide sideways for more` say so. Below: scores, verdicts, choices | Lights and scores on one axis of levels. Key and verdicts beside them. The bar with the choices, the chosen run and the way back stays at the bottom of the window |
 
 The page itself never scrolls sideways. Every control is at least 44 px.
 
 In the lane of the three tries each try's name is over its own map. On a phone its money is on the line of the name, at the right, and the outline of the checker's pick goes around the name too.
+
+### The worlds (stage 2)
+
+A **set** is one run folder on the page: `Practice run` (stage 1's runs), or a practice world, a simulated world in which we planted a pattern. The page opens on `Practice run`.
+
+- **The chooser.** The button `World <name>` in the header opens a list of the seven sets, 44 px each, the one shown marked. Tab, Enter, the up and down arrows and Escape work in it. Choosing a set stops the race and takes everything of the old set off the screen before the new one comes. A world opens at 13 steps.
+- **A single choice** of kind or money stands as text with its label, not as a button.
+- **The card of a world.** On the big screen it is beside the lanes, on the phone above them. It opens by itself the first time a world is chosen, and later from `About this world` in the header. Opening it pauses the race; playing closes it.
+
+| Part of the card | Always shown | Behind `More about this world` |
+|---|---|---|
+| What is different here (`about`) | the first sentence | the others |
+| What we planted, and the fixed sentence, in one dashed frame | all of it | |
+| `Changed after a first look:` | the first sentence | the others, under the same words |
+| `As recorded in the settings:` | | the recorded note, word for word, where the world has one |
+
+- **All runs in a world.** The heading names the world. A block `What we set up`, in the dashed frame, holds the planted sentences, the fixed sentence and the first sentence of what was changed. On the big screen it is over the lights, with `What the scoring says` on its right. On the phone it is above `What the scoring says`, under the lights and scores, so there the fixed sentence also stands by itself above the lights. On both it is read before the lights by a screen reader, and the table opens with it. On the big screen the card leaves out its own dashed frame in all runs, as the block is there.
+- **What stands under a planted sentence.** Nothing, where the scoring compares the two setups: its verdict stands with the scoring. Otherwise the two score texts under `Task length finished half the time (steps):`, or for a pattern about short tasks the counts at the first three levels, and then `The scoring makes no comparison of these two.` The page never says whether a planted pattern was found.
+- **The checker's pick.** Under the score of the three tries, in every set: `With the checker's pick: <score>`. It has no bar and no lights.
+- **Dashes mean "made by us":** the badge, the card's frame and the block share them.
+- Pictures: `docs/race/world-card-wide.png`, `world-card-phone.png`, `world-all-runs-wide.png`, `world-all-runs-phone.png`, all of Long conversations tire.
 
 ### What each mark means
 
@@ -37,7 +58,7 @@ In the lane of the three tries each try's name is over its own map. On a phone i
 | All runs: line through a row | the share that finished at each level |
 | All runs: bar under the rows | the range of the score; a dot is its middle, shown only where the range is narrow; an arrow means it goes on past the levels |
 
-The race has a key to these marks: the button `What the marks mean`, beside the play bar on the big screen and just above it on a phone. The key has one entry for each mark of the race in the table above, with a sample drawn by the lanes' own brushes and a few words (`Race.marks` in `viewer/js/draw.js`). `viewer/test/browser.js` reads the table above and fails if the key and the table name different marks. On the big screen the key lies over the captions and results beside the lanes, never over a lane; on a phone it lies over the lower lanes, on the play bar. The race goes on under it. It is not offered inside a phone's full screen lane.
+The race has a key to these marks: the button `What the marks mean`, beside the play bar on the big screen and in the play bar on a phone. Under 600 px wide it shows only `?`; its name for a screen reader stays `What the marks mean`. The key has one entry for each mark of the race in the table above, with a sample drawn by the lanes' own brushes and a few words (`Race.marks` in `viewer/js/draw.js`). `viewer/test/browser.js` reads the table above and fails if the key and the table name different marks. On the big screen the key lies over the captions and results beside the lanes, never over a lane; on a phone it lies over the lower lanes, on the play bar, and in a full screen lane too. The race goes on under it. Where it does not fit it scrolls, and says `More below`.
 
 The log holds a call's cost once, at its end. While a call is running, the dollars shown, in the lane, in the list and as the burning line, are that cost spread evenly over the call.
 
@@ -46,7 +67,21 @@ The log holds a call's cost once, at its end. While a call is running, the dolla
 ### Fixed words
 
 - Badge, on both views and in a full screen lane: `Simulated agents`. Its note: `Every agent here is simulated, with an ability we chose. Nothing on this page says which setup is better with real models.` If the data is not from simulated agents, the badge reads `Recorded runs` and opens nothing. The data decides this, not the page.
-- Outcomes: `Finished`, `Handed in a wrong answer`, `Out of money`. Setups: `Single agent`, `Manager + workers`, `Three separate tries`, `Manager + cheap workers`.
+- Outcomes: `Finished`, `Handed in a wrong answer`, `Out of money`. Setups: `Single agent`, `Manager + workers`, `Three separate tries`, `Manager + cheap workers`, and in one world `Single agent, clears its memory`.
+- Worlds, as named on screen: `Plain`, `Long conversations tire`, `Agents get stuck`, `Shared blind spots`, `Hard to choose`, `Slips add up`.
+- Every world, on its card and in all runs: `We set this world up to produce this pattern. It shows what the benchmark can see, not how real agents behave.`
+- What we planted always starts with `We set this up so that` and says `should`:
+
+| `expect` in `configs/practice-worlds.json` | Sentence |
+|---|---|
+| `>` | `We set this up so that {A} should finish longer tasks than {B}.` |
+| `not above` | `We set this up so that {A} should not finish longer tasks than {B}.` |
+| `close to` | `We set this up so that {A} and {B} should finish tasks of about the same length.` |
+| `> on short tasks` | `We set this up so that {A} should finish more of the short tasks than {B}.` |
+
+- Counts on short tasks: `On tasks of 3, 4 and 6 steps: {A} finished {wins} of {runs}, {B} finished {wins} of {runs}.`
+- Over the scores, where there is a checker's pick: `The checker's pick is a ceiling: the best the tries could have done had they picked perfectly.`
+- The other texts about a world come from `configs/world-notes.json` (plain words) and `configs/practice-worlds.json` (the recorded note), never from the page's code.
 - Under `What the scoring says`, in the report's own words: `"Not resolved" means these runs cannot tell, not that the two are equal.` Where `scores.json` has notes on a setup, they follow its verdict, there and in the table: `The scoring's note: organisation and model choice together.`
 - If the index does not load: `The recorded runs could not be loaded. Reload the page.` The badge and the empty race are then hidden.
 - By the map, when the run hid the steps: `Agents are not shown these steps.`
@@ -56,71 +91,112 @@ The log holds a call's cost once, at its end. While a call is running, the dolla
 
 - Space plays and pauses; the left and right arrows move the time by 2%. In all runs the arrows move among the lights, Enter watches the chosen run, Escape lets it go.
 - The note is a small panel after its badge. Its button, the badge or Escape closes it, and the focus returns to the badge. The key to the marks works the same way, from its own button, and only one of the two is open at a time. Escape closes the note first, then a full screen lane.
+- When a card opens by itself the keyboard is put on its name, so that a screen reader reads it. From there Tab goes through the card, then the lanes. In all runs the keyboard is put on the lights, which carry the block `What we set up` as their description.
 - Every control has a name and shows a 2 px ring in `--ink` when reached by keyboard.
 - The maps are pictures, so each lane also has a text: the team, the steps right (for the tries, each try's too), red rings and the crosses of a failed final check in words (`1 step looks right but is wrong`), each try that stopped as `out of money`, the warning under the map (`Try 1: too little left for the next call`) while it shows, and once over the outcome, the try handed in and the checker's pick. The brief cross for a wrong answer caught during the race is not in this text; a caption may tell of one in a lane, not of each. The text changes at most once a second while playing, so at 4 times the speed it can miss a warning, and at once on a pause or a jump. It is not read out by itself; the captions are.
 - All runs has a table of how the runs ended, with the scoring's verdicts and notes (`Show as a table`).
-- Contrast on `--bg`: ink 16.9, dim 5.7, the teams 11.2, 11.0, 7.6 and 7.2, red 6.5. The target is 4.5. `viewer/test/browser.js` measures two kinds of text, on both screens, and the lowest of each is 5.7. Page text: as styled, in a race, at its end with the note open and with the key open, in a phone's full screen lane, and in all runs with the table. Words drawn in the maps (`manager`, `Try 1, handed in`): colour and transparency as drawn, against `--bg`, at the start, half way and the end of one race of every kind, budget and level, finished and unfinished lanes included. All runs draws no words in its picture. Not measured: words against a light or line that may pass behind them, and text while it fades in.
+- Contrast on `--bg`: ink 16.9, dim 5.7, the teams 11.2, 11.0, 7.6 and 7.2, red 6.5. The target is 4.5. `viewer/test/browser.js` measures two kinds of text, on both screens, and the lowest of each is 5.7. Page text: as styled, in a race, at its end with the note open and with the key open, with the choice of worlds open, in a phone's full screen lane, in all runs with the table, and for each of the six worlds with its card open to the end, at the end of a race, and in all runs with the table and the card. Words drawn in the maps (`manager`, `Try 1, handed in`): colour and transparency as drawn, against `--bg`, at the start, half way and the end of one race of every kind, budget and level of all seven sets, finished and unfinished lanes included. All runs draws no words in its picture. Not measured: words against a light or line that may pass behind them, and text while it fades in.
+- The same script checks the order of Tab through the choice of worlds, the card and the key, and in each world that every control can be reached and shows its ring and that each lane is told in words.
 
 ### Reduced motion
 
-The race opens paused and plays only when asked. Nothing pulses, flickers or sparks, and all runs shows its settled state at once.
+The race opens paused and plays only when asked. Nothing pulses, flickers or sparks, and all runs shows its settled state at once. A world just chosen stands still at its start, whether its card opens or not.
+
+### Speed
+
+Script time per frame at 40 steps in Slips add up, the world with the largest data (257 kB for its 40 step races), on the phone size at 2 pixels per point with the processor slowed 4 times: half the frames under 1.4 ms, 95 in 100 under 8.7 ms, the longest 19.3 ms (one of 1,105 over 16.7 ms). `Practice run` is alike: 1.8, 11.7 and 20.3 ms. This is the script alone. In the test browser, which draws without a graphics chip, the frames came about 67 ms apart, some 15 a second. How smooth it is on a real phone has not been measured.
 
 ### Number check
 
-Two scripts, both of 2026-12-25, compare what the built page shows with the run folder. Neither takes an expected value from the page's code or data files.
+Two scripts, both of 2026-12-25, compare what the built page shows with the run folders, a set of the page for each folder. Neither takes an expected value from the page's code, the exporter or the page's data files. Both take one folder or several and give a result for each.
 
-- **Ends of races and all runs:** `node viewer/test/numbers.js build/viewer runs/practice-toy` (about 3 minutes): **30,201 values compared, 0 mismatches.**
-- **During a race:** `node viewer/test/mid.js build/viewer runs/practice-toy` (about 20 seconds): **30,007 values compared, 0 mismatches.**
+| Set | Ends of races and all runs, `numbers.js` | During a race, `mid.js` |
+|---|---|---|
+| `Practice run`, 1,840 runs | 30,400 | 121,153 |
+| `Plain`, 240 runs | 3,471 | 6,267 |
+| `Long conversations tire`, 320 runs | 5,789 | 12,507 |
+| `Agents get stuck`, 240 runs | 3,592 | 6,261 |
+| `Shared blind spots`, 240 runs | 3,248 | 11,747 |
+| `Hard to choose`, 240 runs | 3,307 | 10,964 |
+| `Slips add up`, 240 runs | 3,329 | 8,616 |
+| **All seven: values compared, mismatches** | **53,136, 0** | **177,515, 0** |
+
+`numbers.js` takes about 3 minutes for `Practice run` and half a minute for a world. `mid.js` takes about 2 minutes for all seven.
 
 #### Ends of races and all runs
 
-The script works out every expected value itself from `results.jsonl`, `scores.json`, `report.md` and, for the count of each try, the run's own log; it uses the built page by its controls, and reads the screen.
+The script works out every expected value itself from `results.jsonl`, `scores.json`, `report.md` and, for the count of each try, the run's own log; what is said of a world, from `configs/practice-worlds.json`, `configs/world-notes.json` and the templates above, written out again in the script. It uses the built page by its controls, and reads the screen. In all runs it knows a row by the name on it, not by its place, so a row with the wrong name is a mismatch.
 
 One thing comes from the page's own state: where the lights of all runs lie, and how many there are. The script clicks every one, reads which run it is, and requires that every run of `results.jsonl` is met exactly once, which backs the count up.
 
-Compared:
-- All 1,840 runs at the end of a race, on the big screen: steps right, outcome sentence, outcome, dollars and time in the list, dollars left, and the screen reader text. 1,575 were reached by the race's own buttons, the rest through their light in all runs. On the phone, one task for each kind, budget and level: steps, outcome sentence, screen reader text.
-- The caption of how a lane ended, in every race above, on both screens: time and dollars of a finished run, steps right and step count of a run out of money, and for a wrong answer that the caption says so (it has no number). 2,674 captions compared. For 193 more lane ends the page shows no caption, because it keeps captions apart; every race showed at least one.
-- Three separate tries: the final count of each try, 924 lanes. The page gives it as a number only in the text for a screen reader; on the map it is the number of lit steps. The expected count is the pieces of the try's last proposal that the log's `result` lines match with a step.
-- All 1,840 lights: each run has exactly one, and its sentence gives the right outcome, dollars, time and share finished.
-- All four fields, on both screens: runs, finished, wrong answers and out of money for each setup and level, the score texts, the verdict texts, the scoring's notes on setups (beside the verdicts and in the table), and the sentence on "not resolved", which must also be in `report.md`.
+Compared, in every set:
+- Every run at the end of a race, on the big screen: steps right, outcome sentence, outcome, dollars and time in the list, dollars left, and the screen reader text. Those that the race's own buttons do not reach are opened through their light in all runs. On the phone, one task for each kind, budget and level: steps, outcome sentence, screen reader text.
+- The caption of how a lane ended, in every race above, on both screens: time and dollars of a finished run, steps right and step count of a run out of money, and for a wrong answer that the caption says so (it has no number). Some lane ends have no caption, because the page keeps captions apart (193 in `Practice run`, 80 in the worlds); every race showed at least one.
+- Three separate tries: the final count of each try. The page gives it as a number only in the text for a screen reader; on the map it is the number of lit steps. The expected count is the pieces of the try's last proposal that the log's `result` lines match with a step.
+- Every light: each run has exactly one, and its sentence gives the right outcome, dollars, time and share finished.
+- Every kind and budget in all runs, on both screens: runs, finished, wrong answers and out of money for each setup and level, the score texts, the line of the checker's pick, the verdict texts, the scoring's notes on setups (beside the verdicts and in the table), and the sentence on "not resolved", which must also be in `report.md`.
 
-The very first run of `numbers.js` reported 78 mismatches (77 runs met twice as a light, and so 77 not met). They came from the script, not the page: it clicked where the lights had been before the rows were laid out again. It now asks for the places again; nothing on the page was changed.
+And of the worlds, on both screens:
+- The names in the chooser and their order, the name of the set shown, the badge, and that `Practice run` has no card and no block.
+- The card: every text, in order, as it opens and with more, in the race and in all runs, and that there is no other text.
+- The block `What we set up` and the caption of the table: every sentence, the scores or the counts under it, and `The scoring makes no comparison of these two.` exactly where `scores.json` holds no contrast of the two.
+- That each folder's `world.json` agrees with the config on name, pattern, note and money.
+
+Two faults were the script's, not the page's. Its very first run reported 78 mismatches (77 runs met twice as a light, and so 77 not met): it clicked where the lights had been before the rows were laid out again. It now asks for the places again. When stage 2 changed the order of the setups it reported 508: it read the rows by their place, in the order of `scores.json`. It now reads the name of each row.
 
 #### During a race
 
-`mid.js` opens the first three tasks of every kind, budget and level that the three main setups ran, once with each kind of manager in the second lane: 384 runs, 96 of each setup. It moves the timeline to 12 moments of each race and reads the big screen. 5,085 of the lane readings are of a lane still running, the others of one already over beside it.
+`mid.js` opens every task that the three main setups all ran, for every kind, budget and level, then again with the set's fourth setup in the second lane where it ran the task: 2,575 of the 3,360 runs. (In stage 1 it opened the first three tasks of each, 384 runs.) It moves the timeline to 12 moments of each race and reads the big screen.
 
 Compared:
 - steps right: the pieces that, when last checked before that moment, were `ok` and matched the step; of the three tries, the best one's
 - dollars spent and dollars left: the cost of every call in the log up to that moment, that of a call under way spread evenly over it, as the page does
 - the clock and the time beside the dollars
-- the number in `{n} workers were on different steps at once` and the time in front of that caption, against the first moment at which workers' calls on different steps overlap in the log: 55 captions. In 40 more lanes workers overlapped and the page has no such caption, because it keeps captions apart.
+- the number in `{n} workers were on different steps at once` and the time in front of that caption, against the first moment at which workers' calls on different steps overlap in the log. In 229 more lanes workers overlapped and the page has no such caption, because it keeps captions apart.
 
 The page's data holds times to 0.01 s and dollars to 6 places. So a moment is moved to the nearest place on the timeline that is at least 0.02 s from every call, check and full second, and an amount within $0.00005 of half a cent may be rounded either way.
-
-It was tried on three broken copies of the page, and reported each: money 3% too high (4,710 mismatches), checks and calls counted 3 s late (1,468), one worker too many in the caption (55).
 
 #### What neither script checks
 
 - the state of single steps during a race (only how many are right), and where the agents are
-- during a race: the runs not among the 384, the phone, each try's own count, and the fuses of single tries
+- during a race: the runs of tasks that not all three main setups ran, the phone, each try's own count, and the fuses of single tries
 - the captions of other moments before a lane's end and the time in front of them, and what a caption says of the pick of the tries
 - the marks for the try handed in and the checker's pick
 - where lines, bars and lights are drawn (only the numbers in words)
+- fixed words with no number in them: the badge's note, the key, the notes under the lights
+- whether the sentences of `configs/world-notes.json` are true of the settings: only that the page shows them unchanged
+- that the scoring's own "cannot tell: too few runs" is not on the page (it is not exported)
 - the recorded data itself: a mistake in `results.jsonl` or `scores.json` would show on the page unchanged
 
 The first four are covered by the exporter's and the page's own tests, not by an independent reading of the logs.
 
 #### The checks themselves
 
-`numbers.js` was tried on a copy of the page with five wrong numbers put in (dollars, steps right, a score, a finished count, a verdict): it reported all five. After the check was widened it was tried on two more copies. In one, a run's dollars and one step of one try were changed in the data: it reported both, the dollars in the caption too. In the other only the caption's count of steps was made wrong: it reported all 288 captions of runs out of money. With the notes came one more copy, with a word of the note changed: it reported the note beside the verdict and in the table, for all four fields on both screens (16).
+Each script was tried on copies of the page with one thing wrong, and reported every one. In stage 1, `numbers.js`: wrong dollars, steps right, a score, a finished count, a verdict, a step of one try, the caption's count of steps, a word of a note. `mid.js`: money 3% too high, checks and calls counted 3 s late, one worker too many in the caption. In stage 2, in the worlds:
+
+| Wrong on the copy | Script | Mismatches |
+|---|---|---|
+| One run's dollars, $0.05 for $0.04 (Hard to choose) | `numbers.js` | 1 |
+| A few words of a card's first sentence (Plain) | `numbers.js` | 8 |
+| `should not` made `should` in a planted sentence (Plain) | `numbers.js` | 12 |
+| A count on short tasks, 24 for 23 (Agents get stuck) | `numbers.js` | 6 |
+| The score with the checker's pick, 17.8 for 16.8 (Hard to choose) | `numbers.js` | 8 |
+| The names of the rows of lights in the reverse order (Plain) | `numbers.js` | 10 |
+| "Makes no comparison" under the wrong sentence (Plain) | `numbers.js` | 8 |
+| The cost of one call, 2 cents more (Slips add up) | `mid.js` | 24 |
 
 ### Known to be weak
 
 - Tested only in Chromium. Never tried with real touch or with a real screen reader.
 - Maps of 40 steps are dense on a phone, most of all the three tries; the full screen helps.
 - "Loose" and "tight" are not explained on the page.
-- On a phone the scores and verdicts of all runs are below the first screen, and some levels are off to the side until scrolled.
+- On a phone the scores, the whole block `What we set up` and the verdicts of all runs are below the first screen, and some levels are off to the side until scrolled.
+- On a phone the open choice of worlds, and the open key, stay open when Tab goes on past them, and cover the control that has the keyboard (WCAG 2.2, 2.4.11). Found by the checks of 2026-12-25, not yet mended.
+- `?` in the phone's play bar is less clear than words.
+- In all runs on a phone the badge is shown after the `World` button and reached before it; a screen reader hears the fixed sentence twice there.
+- The description of the lights is the whole block, long to listen to.
+- With all runs and the card open on the big screen, what was changed is shown twice.
+- The recorded notes show setup ids and settings' names, as they are word for word.
+- `--t4` stands for a different setup in `Practice run` and in Long conversations tire (`specs/style.md`). A set with five setups would need a fifth colour.
 - The team colours are lighter than the chart validator's band for dark screens; kept on purpose (`specs/style.md`).
 - With no network the page uses the device's own fonts.
