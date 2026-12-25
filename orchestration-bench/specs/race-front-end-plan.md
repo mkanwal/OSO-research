@@ -174,7 +174,7 @@ def test_the_command_prints_what_it_wrote(capsys)   # main(["viewer", str(folder
   - `Race.layoutMap(nodes, width, height) -> { points: [{x, y}], rows, minGap }`: left to right by depth (longest path from a step with no deps); a chain too long for `width` at 22 px spacing snakes onto further rows; every point inside `[8, width-8] × [8, height-8]`.
   - `Race.clock(wallMax) -> seconds`: playback length at 1× = clamp(20 + 0.5 * sqrt(wallMax), 30, 40).
 
-- [ ] **Step 1: Failing tests** (`node --test viewer/test/`):
+- [ ] **Step 1: Failing tests** (`node --test viewer/test/*.test.js`):
 
 ```js
 test('money never exceeds the fuse and ends at spent', …)        // sample 200 times across [0, wall]; sum(spent) at wall ≈ timeline.spent (1e-6)
@@ -260,6 +260,6 @@ test('layout: a dependency is never drawn to the right of its dependant on the s
 - [ ] **Step 1:** The badge is shown when `index.simulated` is true (otherwise it reads `Recorded runs` and has no note). It opens a note: `Every agent here is simulated, with an ability we chose. Nothing on this page says which setup is better with real models.` Under a map whose run hid the steps: `Agents are not shown these steps.`
 - [ ] **Step 2:** Accessibility pass: contrast of all text on `--bg` at least 4.5:1 (compute it in `browser.js` for `--ink`, `--dim`, the four team colours and `--bad`); focus rings; `aria-label`s on controls; canvases have a text alternative that states each lane's step count and outcome.
 - [ ] **Step 3:** Run the team colours through the `dataviz` skill's validator for the dark ground (`--mode dark --surface #070b16`); change a colour only if it fails, and record the result in `specs/style.md` with the tokens above.
-- [ ] **Step 4:** Whole check, and record the commands in `CLAUDE.md` section 5: `python3 -m pytest -q -m "not slow" tests/test_viewer.py -p no:cacheprovider`; `node --test viewer/test/`; `python3 -m orchbench viewer runs/practice-toy --out build/viewer && node viewer/test/browser.js build/viewer`. All pass. `git diff --stat 5772b59 -- .. ':!.'` is empty.
+- [ ] **Step 4:** Whole check, and record the commands in `CLAUDE.md` section 5: `python3 -m pytest -q -m "not slow" tests/test_viewer.py -p no:cacheprovider`; `node --test viewer/test/*.test.js`; `python3 -m orchbench viewer runs/practice-toy --out build/viewer && node viewer/test/browser.js build/viewer`. All pass. `git diff --stat 5772b59 -- .. ':!.'` is empty.
 - [ ] **Step 5:** Number check for the Lead: for 30 runs picked across setups and levels, the lane's final `right`, outcome and dollars on screen equal `results.jsonl`; the field's shares equal `scores.json`. Write the result into `specs/design.md` with what was not checked.
 - [ ] **Step 6: Commit:** "Viewer: honesty note, accessibility, records". The PM then sends the page to the client as a private claude.ai page (`build/viewer` as its files) and links it in `docs/index.md`.
