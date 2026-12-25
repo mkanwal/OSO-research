@@ -197,7 +197,7 @@ Working choices with no effect on the product (which builder ran when, how brief
 
 ## 12. As built: stage 2, the practice worlds (2026-12-25)
 
-The same page as stage 1, now with seven sets of runs chosen with `World`: `Practice run` (stage 1's set) and the six worlds `Plain`, `Long conversations tire`, `Agents get stuck`, `Shared blind spots`, `Hard to choose`, `Slips add up`. Each world is a recorded and scored run folder of simulated agents (240 runs; 320 for Long conversations tire; 1,520 in all), made by `python3 -m orchbench worlds --jobs 4` from `configs/practice-worlds.json`. The plan with its amendments: `specs/race-front-end-stage2-plan.md`. How the page shows a world, the fixed words, and what the checks cover: `specs/design.md`. Commands: `CLAUDE.md` section 5.
+The page: https://claude.ai/artifact/4e7AigzPPNzfVdDjU1QtXd (private to the client; updated 2026-12-25, 97 files, about 10 MB). The same page as stage 1, now with seven sets of runs chosen with `World`: `Practice run` (stage 1's set) and the six worlds `Plain`, `Long conversations tire`, `Agents get stuck`, `Shared blind spots`, `Hard to choose`, `Slips add up`. Each world is a recorded and scored run folder of simulated agents (240 runs; 320 for Long conversations tire; 1,520 in all), made by `python3 -m orchbench worlds --jobs 4` from `configs/practice-worlds.json`. The plan with its amendments: `specs/race-front-end-stage2-plan.md`. How the page shows a world, the fixed words, and what the checks cover: `specs/design.md`. Commands: `CLAUDE.md` section 5.
 
 ### What a world shows
 
@@ -225,7 +225,8 @@ In the order taken. Each can be reversed; the cost if it is wrong is given.
 14. **In all runs the `Changed after a first look:` line stands in the block too,** so that in Long conversations tire "seeing that order here confirms nothing" is in the same view as the scoring's verdict. Cost: none.
 15. **On phones under 600 px the key's button is the word `Key` in the play bar** (spoken name `Key: what the marks mean`). It keeps the lanes and the honesty texts higher on a small screen. Cost if wrong: a less clear button than the full words.
 16. **A new heading, `Also follows from our settings:`,** on the card's always-shown part and in the block `What we set up`, for sentences that explain something a viewer will see and that follows from our settings (final review, findings 1 to 4): why the manager leads in Agents get stuck, why the manager runs out of money on long tasks in Hard to choose and what a red ring means there, why the three tries are far ahead in Slips add up. Cost: a longer card.
-17. **Number checks on every set:** the two scripts of stage 1 now take every run folder, find rows by their on-screen names, and also compare every text a world shows with the settings and the notes file. Cost: about ten minutes of machine time per full check.
+17. **In a world whose checks mark no single step (Hard to choose), the caption "an answer passed the checks the agent can see, but it was wrong" is shown only once the whole answer has passed those checks.** The final fix round found the caption false there (in 207 of 210 runs the checks had failed the answer at that moment). The key and the lane's words there now say `wrong, but no check has marked it`. The other six sets are unchanged. Cost: none; it was a fault.
+18. **Number checks on every set:** the two scripts of stage 1 now take every run folder, find rows by their on-screen names, and also compare every text a world shows with the settings and the notes file. Cost: about ten minutes of machine time per full check.
 
 Working choices with no effect on the product (which builder ran when, how briefs were written) are in the board log.
 
@@ -239,10 +240,20 @@ Working choices with no effect on the product (which builder ran when, how brief
 
 ### Left for later
 
+- **Captions:** in Hard to choose, when an answer passes the visible checks and is handed in at the same moment, the ending's caption comes before the "passed the checks" caption, both with the same time (9 of 51 such captions). Both are true; the order reads backwards. Found by the last re-check, after the one fix round.
+- **Words:** in Hard to choose the sentence on what a red ring means also stands in all runs, where no step is ringed.
+- **Not shown:** a failed check of the whole answer in Hard to choose is explained in words, not shown as an event of its own.
 - **Not shown:** the scoring's line on whether the tasks are sound (`cannot tell: too few runs` in Hard to choose). The page shows the single agent's range there (below 3 to above 40), which tells a careful reader as much.
 - **Not tried:** the page inside claude.ai on a real phone, real touch, a screen reader, browsers other than Chromium.
 - **Layout:** at 1200×800 in a world the scores begin under the bottom bar until scrolled; at 900×690 with the device's own fonts two cards scroll a little inside their panel; an open panel may stay over the focused control after a rotation until focus moves.
 - **Words:** the plain world's recorded note is not shown word for word in the other worlds it covers (the plain words are).
 - **Code:** four small points in `orchbench/worlds.py` (a refused re-recording ends in a traceback and overwrites its experiment files first; two missing tests); helpers and colour constants written twice in the page's scripts.
 - **Stage 1's list** (section 11) still holds for the redone `.r2` runs and the call targets under steps-given (stage 3).
+
+### Checks on the page as sent (2026-12-25, PM's own run after the last fix)
+
+- Exporter's and worlds' tests: 63 passed. Page unit tests: 80 passed. Page in a browser, phone and big screen, every set: all 1,427 checks passed.
+- Numbers and texts against the run folders and settings, all seven sets: at the end of every race and in all runs, 53,301 values, 0 mismatches, all 3,360 runs seen; during races, 178,716 values, 0 mismatches. Each script was shown to fail on copies of the page with one thing changed (a number, a card sentence, a short-task count, a checker's pick line, an added sentence, a heading, a shown choice).
+- Reviews: one per task (two tasks after one fix round each, one after a text fix), a review of the whole branch on the most capable model (no Critical; four Important, all fixed in one round), and a re-check of that round (all addressed). The whole-branch reviewer's own comparison of three worlds with `scores.json` and `results.jsonl`: 568 values, 0 differences.
+- Nothing outside `orchestration-bench/` changed; the scoring and harness files are untouched; no real model was used.
 
