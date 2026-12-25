@@ -512,6 +512,33 @@ async function key(browser, size) {
   await context.close();
 }
 
+// Where the checks mark no single step, a red ring has passed nothing, and no words of the page may say that it did.
+async function unmarked(browser, size) {
+  const { page, errors, context } = await open(browser, size);
+  const ringed = async () => {
+    await page.click('#marks');
+    const words = await page.locator('#marks-note li:has(canvas[aria-label="Disc with a thin red ring"])').innerText();
+    await page.click('#marks-close');
+    return words.trim();
+  };
+  check('in the practice run the key says that a ringed step passed the checks', (await ringed()) === 'passed the checks an agent sees, but wrong', await ringed());
+  await page.evaluate(() => Race.app.set('world-hard-to-choose'));
+  await ready(page);
+  await page.click('#card-close');
+  check('where no check marks a step it says that instead', (await ringed()) === 'wrong, but no check has marked it', await ringed());
+  let rings = 0, said = 0;
+  for (const u of [0.3, 0.6, 0.9]) {
+    await page.evaluate((x) => Race.app.seek(x), u);
+    const { lanes } = await state(page), stories = await page.locator('.story').allTextContents();
+    rings += lanes.reduce((n, l) => n + l.steps.flat().filter((s) => s === 2).length, 0);
+    said += stories.join(' ').split(/ (?:is|are) wrong, but no check has marked (?:it|them)/).length - 1;
+    check('and a lane in words does not say that such a step looks right', !stories.join().includes('look right') && !stories.join().includes('looks right'), stories);
+  }
+  check('but tells of its red rings', rings > 0 && said > 0, [rings, said]);
+  check('no errors there', errors.length === 0, errors);
+  await context.close();
+}
+
 // The index does not load: the page says so in words for a reader, and shows no empty badge.
 async function noIndex(browser, size) {
   const context = await browser.newContext({ viewport: size }), page = await context.newPage();
@@ -701,14 +728,16 @@ async function access(browser, size) {
   let rings = 0, crosses = 0;
   const tell = async (moments) => { for (let i = 0; i <= moments; i++) {
     await page.evaluate((u) => Race.app.seek(u), i / moments);
-    const told = await stories(), { lanes } = await state(page);
+    const told = await stories(), { lanes, set } = await state(page);
+    // where the checks mark no single step, such a step has passed nothing, and the words must not say that it looks right
+    const [mine, others] = [/looks? right but (is|are) wrong/, /(is|are) wrong, but no check has marked (it|them)/][set === 'world-hard-to-choose' ? 'reverse' : 'slice']();
     const wrong = lanes.filter((l, n) => {
       const text = told[n], looks = l.steps.map((s) => count(s, 2)), broke = l.steps.map((s) => count(s, 4));
       rings += looks.some(Boolean); crosses += broke.some(Boolean);
       return !(text.startsWith(`${SETUPS[l.setup]}. `) && text.includes(`${l.right} of 13 steps`) && text.includes(l.words)
         && l.steps.every((s, k) => l.steps.length < 2 || text.includes(`Try ${k + 1}: ${count(s, 1)} step`))
         && looks.concat(broke).every((n1) => !n1 || text.includes(`${n1} step`))
-        && looks.some(Boolean) === /looks? right but (is|are) wrong/.test(text) && broke.some(Boolean) === text.includes('broke at the final check'));
+        && looks.some(Boolean) === mine.test(text) && !others.test(text) && broke.some(Boolean) === text.includes('broke at the final check'));
     });
     if (wrong.length) check('each lane is told in words', false, [told, wrong]);
   } };
@@ -1096,6 +1125,9 @@ const UNIT = 'Task length finished half the time (steps)';
 const NO_COMPARISON = 'The scoring makes no comparison of these two.';
 const CEILING = "The checker's pick is a ceiling: the best the tries could have done had they picked perfectly.";
 const PICKED = "With the checker's pick:";
+const ALSO = 'Also follows from our settings:';
+const EXPLAINED = ['Agents get stuck', 'Hard to choose', 'Slips add up'];     // the worlds with sentences under it
+const besides = (name) => { const own = NOTES[name[0].toLowerCase() + name.slice(1)]?.beside; return own ? [ALSO, ...own] : []; };
 // The pairs of the config's `expect` that the scoring has a verdict on: a team against a baseline.
 const compared = (a, b) => ['single', 'best_of_3'].includes(b) !== ['single', 'best_of_3'].includes(a) && ![a, b].some((x) => x.includes("checker's"));
 
@@ -1143,7 +1175,10 @@ async function setField(page, size, set) {
   check(`${set.name}: what we set up, with the two scores where the scoring compares nothing`, JSON.stringify(items) === JSON.stringify(wanted)
     && (await page.locator('#set-up h2').innerText()) === 'What we set up' && (await page.locator('#set-up > p').innerText()) === PLANTED, items);
   const [own] = NOTES[set.name[0].toLowerCase() + set.name.slice(1)].changed, block = tidy(await page.locator('#set-up').innerText());
-  check(`${set.name}: after that, what was changed after a first look`, block === ['What we set up', ...wanted, PLANTED, 'Changed after a first look:', own].join(' '), block);
+  check(`${set.name}: after that, what was changed after a first look`, block === ['What we set up', ...wanted, PLANTED, ...besides(set.name), 'Changed after a first look:', own].join(' '), block);
+  const also = EXPLAINED.includes(set.name);
+  check(`${set.name}: ${also ? 'what also follows from our settings stands in the block' : 'nothing is said to follow from our settings as well'}`, besides(set.name).length > 1 === also
+    && await see('#set-up-beside') === also && block.includes(ALSO) === also && (await page.locator('#set-up-beside p').evaluateAll((all) => all.map((e) => e.innerText))).join() === besides(set.name).slice(1).join(), block);
   const order = await page.evaluate(() => {
     const at = (q) => document.querySelector(q), before = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
     const tidyWords = (x) => x.replace(/\s+/g, ' ').trim();
@@ -1171,7 +1206,7 @@ async function setField(page, size, set) {
 
   await page.click('#as-table');
   const caption = tidy(await page.locator('#field-table caption').innerText()), table = tidy(await page.locator('#field-table').innerText());
-  check(`${set.name}: the table has both, what we set up first`, caption.includes(['What we set up', ...wanted, PLANTED, 'Changed after a first look:', own].join(' '))
+  check(`${set.name}: the table has both, what we set up first`, caption.includes(['What we set up', ...wanted, PLANTED, ...besides(set.name), 'Changed after a first look:', own].join(' '))
     && Object.values(cell.verdicts).every((x) => table.includes(`What the scoring says ${x}`)), caption);
   await page.click('#as-table');
 
@@ -1298,18 +1333,24 @@ async function worlds(browser, size) {
     if (i > 1) await choose(set.name);
     const own = NOTES[set.name[0].toLowerCase() + set.name.slice(1)], { note = null, expect } = CONFIG.worlds[set.name[0].toLowerCase() + set.name.slice(1)];
     check(`${set.name}: the card opens by itself`, await card.isVisible() && (await about.getAttribute('aria-expanded')) === 'true');
-    const first = await lines(card), { planted } = set.world;
+    const all = await lines(card), first = all.at(-1) === 'More below' && EXPLAINED.includes(set.name) ? all.slice(0, -1) : all, { planted } = set.world;        // the cue of a card that goes on
     check(`${set.name}: it says what is different, what we set up, and that it is no finding`, planted.length === expect.length
       && planted.every((x) => x.startsWith('We set this up so that ') && x.includes('should')) && JSON.stringify(first) === JSON.stringify([set.name, 'Close', own.about[0],
-        ...planted, PLANTED, 'Changed after a first look:', own.changed[0], 'Watch the race', 'More about this world']), first);
+        ...planted, PLANTED, ...besides(set.name), 'Changed after a first look:', own.changed[0], 'Watch the race', 'More about this world']), first);
+    const also = EXPLAINED.includes(set.name), [has, words] = [await page.locator('#card-beside').isVisible(), await card.innerText()];
+    check(`${set.name}: the card ${also ? 'says' : 'has nothing on'} what also follows from our settings`, has === also && words.includes(ALSO) === also && besides(set.name).length > 1 === also, words);
+    if (also) check(`${set.name}: right after the fixed sentence`, words.replace(/\s+/g, ' ').includes(`${PLANTED} ${besides(set.name).join(' ')} Changed after a first look:`), words);
     const at = await page.evaluate(() => {
       const box = (q) => document.querySelector(q).getBoundingClientRect();
       const seen = (q) => { const b = box(q), e = document.querySelector(q); return b.top >= 0 && b.bottom <= innerHeight && e.contains(document.elementFromPoint(b.left + 3, b.bottom - 3)); };
       const small = [...document.querySelectorAll('#card p, #card li')].filter((e) => e.checkVisibility() && (parseFloat(getComputedStyle(e).fontSize) < 15 || !getComputedStyle(e).fontFamily.includes('Plex Sans')));
       return { y: scrollY, card: box('#card').top, note: box('#card-note').bottom, all: ['#card-name', '#card-about', '#card-planted', '#card-note', '#card-changed', '#more-about', '#card-watch'].map(seen), small: small.length };
     });
-    check(`${set.name}: ${phone ? 'it starts, and its note is, within a screen and a half' : 'all of that is in view without scrolling'}`,
-      at.y === 0 && at.small === 0 && (phone ? at.card < 1.5 * size.height && at.note < 1.5 * size.height : at.all.every(Boolean)), at);
+    // With more to say the card goes on below: then all to the fixed sentence is in view, and the card says that it goes on.
+    const goes = also && await card.evaluate((e) => e.scrollHeight - e.clientHeight > 8);
+    check(`${set.name}: ${phone ? 'it starts, and its fixed sentence ends, on the first screen' : `all of that ${goes ? 'to the fixed sentence ' : ''}is in view without scrolling`}`,
+      at.y === 0 && at.small === 0 && (phone ? at.card < size.height && at.note < size.height : (goes ? at.all.slice(0, 4) : at.all).every(Boolean)
+        && (!goes || await card.evaluate((e) => e.classList.contains('goes-on')))), at);
     const more = page.locator('#more-about');
     await more.focus();
     await page.keyboard.press('Enter');
@@ -1734,7 +1775,7 @@ async function small(browser) {
             if (card.hidden) document.querySelector('#about-world').click();
             for (const more of [false, true]) {
               if (more) document.querySelector('#more-about').click();
-              else if (card.scrollHeight - card.clientHeight > 1) over.push(name);
+              else if (!world.beside && card.scrollHeight - card.clientHeight > 1) over.push(name);
               for (let y = 0; y <= card.scrollHeight - card.clientHeight; y += 6) {
                 card.scrollTop = y;
                 await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
@@ -1752,7 +1793,7 @@ async function small(browser) {
           }
           return { web, over, unread };
         });
-        check('the card of every world is whole with the web fonts', !cards.web || cards.over.length === 0, cards.over);
+        check('the card of every world with nothing more to say of our settings is whole with the web fonts', !cards.web || cards.over.length === 0, cards.over);
         check('where a card goes on, its fade covers no words of a button, nor a button the arrow', cards.unread.length === 0, cards.unread.slice(0, 6));
       }
       await context.close();
@@ -1766,7 +1807,7 @@ async function small(browser) {
   try {
     for (const size of SCREENS) {
       screen = `${size.width} px`;
-      for (const part of [race, honesty, key, noIndex, access, captions, allRuns, planted, worlds, keyboard]) if (!parts || parts.includes(part.name)) await part(browser, size);
+      for (const part of [race, honesty, key, unmarked, noIndex, access, captions, allRuns, planted, worlds, keyboard]) if (!parts || parts.includes(part.name)) await part(browser, size);
     }
     for (const part of [wayOut, uncovered, small]) if (!parts || parts.includes(part.name)) await part(browser);
     console.log(parts ? `the checks of ${parts.join(', ')} passed` : 'all checks passed');

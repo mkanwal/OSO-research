@@ -26,6 +26,7 @@ function take(folder) {
   set = readFolder(folder);
   tasksOf = new Map(set.experiment.ladders.map((file) => [json(file).kind, path.join('tasks', path.basename(file, '.json'))]));
   logs = new Map();
+  set.marks = set.results.some((r) => lines(folder, 'logs', `${r.run_id}.jsonl`).some((e) => e.e === 'check' && e.level === 'visible' && Object.values(e.pieces).some(([, status]) => status !== 'ok')));
 }
 
 const logOf = (r) => { if (!logs.has(r)) logs.set(r, lines(set.folder, 'logs', `${r.run_id}.jsonl`)); return logs.get(r); };
@@ -56,6 +57,13 @@ function together(r) {
     if (n > 1) return { t, n };
   }
   return null;
+}
+
+// The times at which an answer with a wrong step passed the checks an agent can see. Where the checks of the set mark single
+// steps, such a step was called `ok`. Where they never do, `ok` says nothing of a step: the whole answer must have passed.
+function passedWrong(r, names) {
+  return logOf(r).filter((e) => e.e === 'check' && e.level === 'visible' && (e.ok || set.marks)
+    && Object.entries(e.pieces).some(([piece, [, status]]) => names.has(piece) && status === 'ok' && !(piece in e.matched))).map((e) => e.t);
 }
 
 // ---- the page
@@ -118,6 +126,12 @@ async function race(page, runs, setups, where) {
     const told = captions.map((c) => c.match(/^At (\d+:\d\d) ?, (.*): (\d+) workers were on different steps at once\.$/)).filter((m) => m?.[2] === LABEL[r.setup]);
     const first = r.setup.startsWith('manager') ? together(r) : null;
     if (first && !told.length) parallelUntold += 1;
+    // every caption of a wrong answer that passed is true of the log, and is there only if there was one
+    const passed = passedWrong(r, names), LOOKS = 'an answer passed the checks the agent can see, but it was wrong. The agent could not tell.';
+    for (const c of captions) {
+      const m = c.match(/^At (\d+:\d\d) ?, (.*?): (.*)$/);
+      if (m?.[2] === LABEL[r.setup] && m[3].includes('passed the checks')) same('a wrong answer passed the checks, and when', `${where}, ${LABEL[r.setup]}`, `${m[3]} ${m[1]}`, passed.length ? `${LOOKS} ${clock(passed[0])}` : 'never');
+    }
     for (const m of told) same('workers on different steps at once, and when', `${where}, ${LABEL[r.setup]}`, `${m[3]} at ${m[1]}`, first ? `${first.n} at ${clock(first.t)}` : 'never');
   }
 }

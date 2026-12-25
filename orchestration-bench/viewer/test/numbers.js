@@ -76,7 +76,7 @@ function score({ steps, lo, hi }) {
 // ---- what should be said of a world
 
 const HONEST = 'We set this world up to produce this pattern. It shows what the benchmark can see, not how real agents behave.';
-const FIRST_LOOK = 'Changed after a first look:', RECORDED = 'As recorded in the settings:';
+const ALSO = 'Also follows from our settings:', FIRST_LOOK = 'Changed after a first look:', RECORDED = 'As recorded in the settings:';
 const WATCH = 'Watch the race', MORE = 'More about this world', CLOSE = 'Close', GOES_ON = 'More below';       // the card's buttons, and its cue
 const SCORING = 'What the scoring says';
 const UNIT = 'Task length finished half the time (steps)', PICKED = "With the checker's pick:";
@@ -97,10 +97,11 @@ const planted = ([a, relation, b]) => `We set this up so that ${PLANTED[relation
 
 // The card, line by line: what is always shown, then what is behind `More about this world`.
 function card() {
-  const { about, changed, note = null, expect } = set.world;
+  const { about, changed, beside = [], note = null, expect } = set.world;
   return {
     top: [['name', set.name], ['about', about[0]]],
-    setUp: [...expect.map((x) => ['planted', planted(x)]), ['honesty', HONEST]],
+    setUp: [...expect.map((x) => ['planted', planted(x)]), ['honesty', HONEST],
+      ...(beside.length ? [['heading of what also follows', ALSO], ...beside.map((x) => ['what also follows', x])] : [])],
     changed: [['heading', FIRST_LOOK], ['changed', changed[0]]],
     more: [...about.slice(1).map((x) => ['about, behind the button', x]),
       ...(changed.length > 1 ? [['heading, behind the button', FIRST_LOOK], ...changed.slice(1).map((x) => ['changed, behind the button', x])] : []),
@@ -110,7 +111,7 @@ function card() {
 
 // In all runs: each planted sentence and what stands under it. The scoring speaks of a pair only where it has a contrast of the two.
 function setUp(cell) {
-  const { expect, changed } = set.world, short = LEVELS.slice(0, 3);
+  const { expect, changed, beside = [] } = set.world, short = LEVELS.slice(0, 3);
   const finished = (setup) => {
     const mine = results.filter((r) => r.setup === setup && short.includes(r.steps));
     return `${LABEL[setup]} finished ${mine.filter((r) => r.status === 'finished').length} of ${mine.length}`;
@@ -125,7 +126,7 @@ function setUp(cell) {
       : contrast ? [] : [`${UNIT}: ${scored(a)} ${scored(b)}`];
     return [planted([a, relation, b]), ...under, ...(contrast ? [] : [NO_COMPARISON])].join(' ');
   });
-  return { sentences, changed: changed[0] };
+  return { sentences, also: beside.length ? [ALSO, ...beside] : [], changed: changed[0] };
 }
 
 // ---- comparing
@@ -299,7 +300,7 @@ async function field(page, lights) {
         scores: all('#labels .score').map((e) => [texts('.name', e)[0], texts('.value', e)[0], texts('.ceiling', e)[0] ?? null]),
         unit: said('#labels .title h2'), scoring: said('#field-side h2'), ceiling: said('#labels .title .whole'), caption: said('#field-table caption'),
         first: said('#field-first'), setUp: said('#set-up') === null ? null : {
-          title: said('#set-up h2'), sentences: all('#set-up li').map(plain), honest: said('#set-up-honest'), changed: said('#set-up-changed'), whole: said('#set-up') },
+          title: said('#set-up h2'), sentences: all('#set-up li').map(plain), honest: said('#set-up-honest'), also: said('#set-up-beside'), changed: said('#set-up-changed'), whole: said('#set-up') },
         verdicts: [...document.querySelectorAll('#verdicts li')].map((e) => [texts('.name', e)[0], texts('.verdict', e)[0] ?? null, texts('.note', e)[0] ?? null]),
         meaning: texts('#not-resolved')[0],
       };
@@ -342,12 +343,13 @@ async function field(page, lights) {
     same('the block of what we set up is there, in a world only', where, seen.setUp !== null, !!set.world);
     same('the sentence above the lights, on the phone', where, seen.first, set.world && !lights ? HONEST : null);
     if (set.world) {
-      const { sentences, changed } = setUp(cell), block = seen.setUp ?? { sentences: [] };
+      const { sentences, also, changed } = setUp(cell), block = seen.setUp ?? { sentences: [] };
       sentences.forEach((text, i) => same('what we set up: a sentence, and what stands under it', where, block.sentences[i] ?? null, text));
       same('what we set up: the fixed sentence', where, block.honest, HONEST);
+      same('what we set up: what also follows from our settings', where, block.also ?? null, also.length ? also.join(' ') : null);
       same('what we set up: what was changed', where, block.changed, `${FIRST_LOOK} ${changed}`);
-      same('what we set up: the whole block', where, block.whole, ['What we set up', ...sentences, HONEST, FIRST_LOOK, changed].join(' '));
-      same('the caption of the table', where, seen.caption, [caption, 'What we set up', ...sentences, HONEST, FIRST_LOOK, changed].join(' '));
+      same('what we set up: the whole block', where, block.whole, ['What we set up', ...sentences, HONEST, ...also, FIRST_LOOK, changed].join(' '));
+      same('the caption of the table', where, seen.caption, [caption, 'What we set up', ...sentences, HONEST, ...also, FIRST_LOOK, changed].join(' '));
     } else same('the caption of the table', where, seen.caption, caption);
     if (!lights) continue;
 
