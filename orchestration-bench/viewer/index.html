@@ -58,12 +58,14 @@
     <li><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="12" fill="#e8eefc" opacity=".12"/><circle r="8" fill="#e8eefc" opacity=".2"/><circle r="4.4" fill="#e8eefc"/></svg>Finished</li>
     <li><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="4" fill="#5b6681"/><path d="M-4.6-4.6 4.6 4.6M-4.6 4.6 4.6-4.6" stroke="#ff5c5c" stroke-width="1.8" stroke-linecap="round"/></svg>Handed in a wrong answer</li>
     <li><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="4" fill="#5b6681"/></svg>Out of money</li>
+    <li id="key-other" hidden><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="4" fill="none" stroke="#7d8aa8" stroke-width="1.6"/></svg>Ended another way</li>
     <li id="key-watched"><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="4.4" fill="#e8eefc"/><circle r="8.5" fill="none" stroke="#e8eefc" stroke-width="1.5"/></svg>From the race you watched</li>
+    <li id="key-line"><svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="M-12-6H-3L3 5H12" fill="none" stroke="#e8eefc" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>The line is the share that finished at each level. Finished runs lie under it, the others over it. Where a light sits within its group means nothing more.</li>
   </ul>
   <div id="field-main">
     <div id="plot">
       <div id="sheet">
-        <canvas id="lights" tabindex="0" role="application" aria-label="All runs as lights. Arrow keys move among them, Enter watches the chosen run. The same numbers are in the table below." aria-describedby="which-run"></canvas>
+        <canvas id="lights" tabindex="0" role="application" aria-label="All runs as lights. Arrow keys move among them, Enter watches the chosen run. The same numbers are in the table below."></canvas>
         <div id="labels"></div>
       </div>
     </div>
@@ -74,7 +76,6 @@
   </div>
 
   <aside id="field-side">
-    <p id="key-line"><svg viewBox="-13 -13 26 26" aria-hidden="true"><path d="M-12-6H-3L3 5H12" fill="none" stroke="#e8eefc" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>Share finished at each level: none at the bottom of a row, all at the top</p>
     <h2>What the scoring says</h2>
     <ul id="verdicts"></ul>
     <p id="no-verdicts" hidden>The scoring gives no verdict here.</p>
@@ -92,7 +93,7 @@
     <div class="pick"><span id="l-field-budgets">Money for each team</span><div id="field-budgets" class="seg" role="group" aria-labelledby="l-field-budgets"></div></div>
   </div>
   </div>
-  <div id="field-table" tabindex="0" role="region" aria-label="Table of finished runs" hidden></div>
+  <div id="field-table" tabindex="0" role="region" aria-label="Table of how the runs ended" hidden></div>
 </main>
 <p id="problem" role="alert" hidden></p>
 

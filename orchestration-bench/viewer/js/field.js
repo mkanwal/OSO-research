@@ -5,6 +5,7 @@
 //   Race.fieldView(options)                 the view on the page: moves, picking, the table
 (() => {
   const FINISHED = 0, WRONG = 1, MONEY = 2;
+  const GUTTER = 50;                        // on the phone: the marks at the left edge, which the lights scroll under
   const PAD = 8;                            // from the edge of a row to where none, or all, of its runs are finished
   const GAP = 5;                            // from the line to the nearest light
   const CLEAR = 6.5;                        // lights closer than this are hard to tell apart
@@ -98,6 +99,12 @@
     return {
       lights: groups.flat(2), lines, scores, rows, xs, cell, size,
       counts: groups.map((byLevel) => byLevel.map((lights) => lights.length)),
+      // for each setup and level: how many finished, handed in a wrong answer, ran out of money, ended another way
+      endings: groups.map((byLevel) => byLevel.map((lights) => {
+        const n = [0, 0, 0, 0];
+        for (const l of lights) n[Math.min(l.outcome, 3)] += 1;
+        return n;
+      })),
       verdicts: setups.map((id) => scored?.verdicts[id] ?? null),
     };
   };
@@ -289,28 +296,36 @@
     function build() {
       const small = phone.matches;
       sheet.style.height = 0;               // so that the plot shows the room it has, not the height it had
-      const w = small ? Math.max(plot.clientWidth, 32 + index.levels.length * 80) : plot.clientWidth;
+      const w = small ? Math.max(plot.clientWidth, GUTTER + 16 + index.levels.length * 80) : plot.clientWidth;
       if (!w) return;
-      const head = small ? 27 : 6, foot = 21, left = small ? 0 : 214;
+      const head = small ? 27 : 6, foot = 21, left = small ? GUTTER : 214;
       axis = small ? 48 : 30;
-      const title = small ? 56 : 51, step = small ? 46 : 38;
+      const beside = !small && w >= 720;    // room for the two texts over the scores in one line
+      const title = small ? 74 : beside ? 51 : 71, step = small ? 46 : 38;
       const least = head + foot + (small ? 86 : 58), under = title + step * setups.length + 6;
       const rowH = Math.max(least, small ? 0 : Math.floor((plot.clientHeight - axis - under) / setups.length));
       const h = rowH * setups.length;
-      f = Race.fieldLayout(index, kind, budget, setups, w - (small ? 16 : 18), h, { head, foot, left: left + (small ? 16 : 0) });
+      f = Race.fieldLayout(index, kind, budget, setups, w - (small ? 16 : 18), h, { head, foot, left });
       size = { w, h: axis + h + under };
       bars = { top: h + title, title, step, mark: small ? 33 : 19 };
       sheet.style.cssText = `width:${w}px;height:${size.h}px`;
       const labels = [Object.assign(strip(small ? 2 : 6, 'dim', 'Steps in the task'), { ariaHidden: 'true' })];
       index.levels.forEach((n, i) => labels.push(at(f.xs[i], small ? 23 : 5, 'level', String(n))));
+      const marks = [], rowNames = [];
       f.rows.forEach((row, i) => {
-        labels.push(Object.assign(strip(axis + (small ? row.top - 25 : row.half), 'row-name', called(row.setup)), { ariaHidden: 'true' }));
-        if (!small) {
-          for (const [word, y] of [['all', row.all], ['half', row.half], ['none', row.none]]) labels.push(at(f.xs[0] - f.cell / 2 - 10, axis + y - 9, 'mark', word));
-        }
+        rowNames.push(Object.assign(strip(axis + (small ? row.top - 25 : row.half), 'row-name', called(row.setup)), { ariaHidden: 'true' }));
+        for (const [word, y] of [['all', row.all], ['half', row.half], ['none', row.none]]) marks.push([word, axis + y - 9]);
         f.counts[i].forEach((n, level) => labels.push(Object.assign(at(f.xs[level], axis + row.bottom + 1, 'n', `${n} runs`), { id: `n-${i}-${level}` })));
       });
-      labels.push(strip(axis + h + 6, 'title', make('h2', { textContent: 'Task length finished half the time (steps)' }),
+      if (small) {
+        const gutter = strip(22, 'gutter', ...marks.map(([word, y]) => at(0, y - 22, 'mark', word)));
+        gutter.style.height = `${axis + h - 22}px`;
+        for (const e of gutter.querySelectorAll('.mark')) e.style.left = '';
+        labels.push(gutter);
+      } else labels.push(...marks.map(([word, y]) => at(f.xs[0] - f.cell / 2 - 10, y, 'mark', word)));
+      labels.push(...rowNames);
+      index.levels.forEach((n, i) => labels.push(at(f.xs[i], axis + bars.top - 21, 'scale', String(n))));     // the axis again, at the lines under the scores
+      labels.push(strip(axis + h + 6, beside ? 'title beside' : 'title', make('h2', { textContent: 'Task length finished half the time (steps)' }),
         make('p', { textContent: 'Where the range is wide, only the range is shown.' })));
       f.scores.forEach((s, i) => labels.push(strip(axis + bars.top + i * step + (small ? 2 : 0), 'score', called(s.setup), make('span', { className: 'value', textContent: s.text }))));
       $('labels').replaceChildren(...labels);
@@ -321,15 +336,20 @@
       $('verdicts').replaceChildren(...f.verdicts.flatMap((text, i) => (text === null ? []
         : [make('li', {}, called(setups[i]), make('span', { className: 'verdict', textContent: text }))])));
       $('no-verdicts').hidden = f.verdicts.some((v) => v !== null);
+      const other = f.endings.some((byLevel) => byLevel.some((n) => n[3] > 0)), endings = [FINISHED, WRONG, MONEY, ...(other ? [3] : [])];
+      $('key-other').hidden = !other;
       const table = make('table', {},
-        make('caption', { textContent: `Finished runs of all runs, ${kind} tasks, $${budget} for each team` }),
+        make('caption', { textContent: `How the runs ended, ${kind} tasks, $${budget} for each team` }),
         make('thead', {}, make('tr', {}, make('th', { scope: 'col', textContent: 'Steps in the task' }),
           ...index.levels.map((n) => make('th', { scope: 'col', textContent: String(n) })))),
-        make('tbody', {}, ...f.lines.map((line, i) => make('tr', {}, make('th', { scope: 'row', textContent: names(line.setup) }),
-          ...index.levels.map((_, level) => {
-            const p = line.points.find((x) => x.level === level);
-            return make('td', { textContent: p ? `${p.wins} of ${p.n}` : `${f.counts[i][level]} runs` });
-          })))));
+        ...f.lines.map((line, i) => make('tbody', {},
+          make('tr', {}, make('th', { scope: 'rowgroup', colSpan: index.levels.length + 1, textContent: names(line.setup) })),
+          ...endings.map((outcome) => make('tr', {}, make('th', { scope: 'row', textContent: ending(outcomes, outcome) }),
+            ...index.levels.map((_, level) => {
+              const p = line.points.find((x) => x.level === level);
+              return make('td', { textContent: outcome !== FINISHED ? String(f.endings[i][level][outcome])
+                : p ? `${p.wins} of ${p.n}` : `${f.counts[i][level]} runs` });
+            }))))));
       $('field-table').replaceChildren(table);
     }
 
@@ -451,6 +471,8 @@
       $('picked').classList.toggle('some', !!l);
     }
 
+    const edge = () => (phone.matches ? GUTTER : 0);      // how much of the plot's left the marks cover
+
     function pick(i) {
       if (clock < END) stop();
       picked = i;
@@ -459,12 +481,13 @@
       draw();
       if (i < 0) return;
       const x = f.lights[i].x, view = plot.clientWidth;          // keep it in view, with some of its surroundings
-      if (x < plot.scrollLeft + 24 || x > plot.scrollLeft + view - 24) plot.scrollTo({ left: x - view / 2 });
+      if (x < plot.scrollLeft + edge() + 24 || x > plot.scrollLeft + view - 24) plot.scrollTo({ left: x - (view + edge()) / 2 });
       const y = canvas.getBoundingClientRect().top + axis + f.lights[i].y, floor = innerHeight - (phone.matches ? $('picked').offsetHeight : 0);
       if (y < 24 || y > floor - 24) scrollBy(0, y - floor / 2);
     }
 
     const lightAt = (e) => {
+      if (e.clientX - plot.getBoundingClientRect().left < edge()) return -1;       // on the marks, not on a light under them
       const box = canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top - axis;
       return y < 0 || y > bars.top - bars.title || x < f.xs[0] - f.cell ? -1 : Race.nearestLight(f.lights, x, y);
     };
@@ -545,7 +568,8 @@
         clock = END;                        // until the move begins
         landed = new Set(from.map((lane) => lane.run));
         fill();
-        plot.scrollLeft = f.xs[at[2]] - plot.clientWidth / 2;
+        const column = f.xs[1] - f.xs[0];   // by whole columns, so that no level is cut at the marks
+        plot.scrollLeft = Math.round((f.xs[at[2]] - (plot.clientWidth + edge()) / 2) / column) * column;
         if (from.length && !calm.matches) {
           flight = make('canvas', { id: 'flight' });
           flight.setAttribute('aria-hidden', 'true');

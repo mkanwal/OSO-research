@@ -105,6 +105,7 @@ h1 { font-size: 20px; font-weight: 600; }
 #labels { position: absolute; inset: 0; pointer-events: none; }
 #labels > span { position: absolute; white-space: nowrap; transform: translateX(-50%); }
 #labels .level { font-size: 17px; font-weight: 600; line-height: 1.3; }
+#labels .scale { font-size: 15px; color: var(--dim); }
 #labels .n { font-size: 13px; color: var(--dim); }
 #labels .n.told { color: var(--ink); }
 #labels .mark { font-size: 13px; color: var(--dim); transform: translateX(-100%); }
@@ -116,16 +117,17 @@ h1 { font-size: 20px; font-weight: 600; }
 .title p { color: var(--dim); font: 400 15px/1.35 var(--text); }
 .score .value { margin-left: 10px; }
 #labels > *, #field-side { transition: opacity 0.35s; }
-#field[data-part="lanes"] #labels > *, #field[data-part="flight"] :is(.n, .score, .title), #field:is([data-part="lanes"], [data-part="flight"]) #field-side,
-#field[data-part="lights"] :is(.score, .title) { opacity: 0; }
+#field[data-part="lanes"] #labels > *, #field[data-part="flight"] :is(.n, .score, .title, .scale), #field:is([data-part="lanes"], [data-part="flight"]) #field-side,
+#field[data-part="lights"] :is(.score, .title, .scale) { opacity: 0; }
 #field-note { font: 400 15px/1.4 var(--text); }
 #under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 4px var(--edge) 10px; }
 #field-side { border-top: 1px solid var(--line); padding: 12px var(--edge) 16px; }
 #key, #verdicts { list-style: none; padding: 0; }
 #key { display: flex; flex-wrap: wrap; gap: 2px 14px; padding: 6px var(--edge); border-top: 1px solid var(--line); font: 400 15px/1.35 var(--text); }
 #key li { display: flex; gap: 5px; align-items: center; }
-#key svg, #key-line svg { width: 26px; height: 26px; flex: none; }
-#key-line { display: flex; gap: 8px; align-items: center; font: 400 15px/1.35 var(--text); margin-bottom: 18px; }
+#key svg { width: 26px; height: 26px; flex: none; }
+#key #key-line { align-items: flex-start; }
+#key-line svg { margin-top: -3px; }
 #verdicts { display: grid; gap: 10px; margin-top: 8px; }
 #verdicts .verdict { display: block; font: 400 15px/1.4 var(--text); }
 #picked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px var(--edge); position: sticky; bottom: 0; z-index: 2; background: var(--bg); border-top: 1px solid var(--line); }
@@ -140,7 +142,10 @@ h1 { font-size: 20px; font-weight: 600; }
 #field-table { overflow-x: auto; padding: 0 var(--edge) 24px; font: 400 15px/1.4 var(--text); }
 #field-table table { border-collapse: collapse; white-space: nowrap; }
 #field-table caption { text-align: left; color: var(--dim); padding-bottom: 6px; }
-#field-table :is(th, td) { text-align: left; font-weight: 400; padding: 8px 16px 8px 0; border-top: 1px solid var(--line); }
+#field-table :is(th, td) { text-align: left; font-weight: 400; padding: 3px 16px 3px 0; }
+#field-table :is(thead th, [scope="rowgroup"]) { padding-top: 8px; border-top: 1px solid var(--line); }
+#field-table [scope="rowgroup"] { font: 600 16px/1.4 var(--label); }
+#field-table tr:last-child > * { padding-bottom: 8px; }
 #flight { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
 
 /* Phone: one lane on the full screen, with the same play controls below it. */
@@ -158,6 +163,10 @@ h1 { font-size: 20px; font-weight: 600; }
   .focusing #transport { position: fixed; inset: auto 0 0; z-index: 4; height: 56px; }
   #plot { border-top: 1px solid var(--line); }
   .stay { left: 16px; }
+  #key #key-line { display: block; }                       /* its text runs on under its mark, which saves a line above the lights */
+  #key-line svg { margin: -8px 5px -8px 0; vertical-align: middle; }
+  .gutter .stay { left: 0; width: 50px; height: 100%; background: var(--bg); }   /* the lights scroll away under the marks */
+  #labels .gutter .mark { position: absolute; left: 16px; transform: none; }
   .score .stay { background: var(--bg); padding-right: 6px; }
   #field-bar { display: contents; }
   #picked button { flex: 0 1 auto; }
@@ -202,6 +211,7 @@ h1 { font-size: 20px; font-weight: 600; }
   #plot { flex: 1; min-height: 0; }
   .row-name .stay { width: 142px; line-height: 1.2; transform: translateY(-50%); }
   #field .name { font-size: 15px; }
+  .title.beside .stay { display: flex; gap: 16px; align-items: baseline; }
   .score .value { display: block; margin: 0; }
   .score .stay { line-height: 1.2; }
   #under { flex-wrap: nowrap; padding-block: 0 8px; }

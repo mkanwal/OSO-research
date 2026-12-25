@@ -481,7 +481,7 @@ async function allRuns(browser, size) {
     && await page.locator('#badge').isVisible() && (await state(page)).view === 'field');
   check('the lanes are on their way', (await field()).settled === false && (await page.locator('#flight').count()) === 1);
   await settled();
-  check('the move takes about three seconds at most', Date.now() - before < 3600, Date.now() - before);
+  check('the move takes about three seconds at most', Date.now() - before < 3000, Date.now() - before);
   check('nothing of the move is left over the field', (await page.locator('#flight').count()) === 0);
   let f = await field();
   check('one light for each recorded run', f.lights === 460 && f.lights === await counted('loose', '0.50'), f.lights);
@@ -503,9 +503,47 @@ async function allRuns(browser, size) {
     && told[1].startsWith('Manager + cheap workers') && told[1].endsWith(cell.verdicts.manager_cheap_workers), told);
   const text = (await page.locator('#field').innerText()).replace(/\s+/g, ' ');
   for (const words of ['Task length finished half the time (steps)', 'What the scoring says', 'Finished', 'Handed in a wrong answer', 'Out of money',
+    'The line is the share that finished at each level. Finished runs lie under it, the others over it. Where a light sits within its group means nothing more.',
     'Each light is one recorded run of a simulated agent team. Levels have different numbers of runs.', 'Where the range is wide, only the range is shown.', '8.8 (7.5 to 10.8)']) {
     check(`it says "${words}"`, text.includes(words), text);
   }
+  const key = await page.evaluate(() => {
+    const box = (q) => document.querySelector(q).getBoundingClientRect();
+    return { inKey: !!document.querySelector('#key #key-line'), line: box('#key-line').bottom, plot: box('#plot').top, lights: box('#lights').top };
+  });
+  check('the line is explained in the key', key.inKey && (!phone || key.line <= key.plot), key);
+  const marks = await page.evaluate(() => {
+    const plot = document.querySelector('#plot'), out = [];
+    for (const x of [0, 1e4]) {
+      plot.scrollLeft = x;
+      const box = plot.getBoundingClientRect(), all = [...document.querySelectorAll('#labels .mark')];
+      out.push(...['all', 'none'].map((word) => all.filter((e) => e.textContent === word).map((e) => e.getBoundingClientRect())
+        .filter((b) => b.left >= box.left && b.right <= box.right).length));
+    }
+    return out;
+  });
+  check('all and none are marked in every row, and stay in view', JSON.stringify(marks) === '[4,4,4,4]', marks);
+  // The score block has its own numbers, each over its line, clear of the words above and the bars and names below.
+  const scale = await page.evaluate(() => {
+    const boxes = (q) => [...document.querySelectorAll(q)].map((e) => ({ text: e.textContent, box: e.getBoundingClientRect() }));
+    const middle = ({ text, box }) => [text, Math.round((box.left + box.right) / 2)];
+    const numbers = boxes('#labels .scale'), words = boxes('.title h2, .title p'), names = boxes('.score .stay');
+    // the lines themselves: the column of the canvas that is lit just under each number
+    const canvas = document.querySelector('#lights'), home = canvas.getBoundingClientRect(), k = canvas.width / home.width, pen = canvas.getContext('2d');
+    const lines = numbers.map(({ box }) => {
+      const x = (box.left + box.right) / 2 - home.left, y = Math.max(...numbers.map((n) => n.box.bottom)) - home.top + 5;
+      const { data } = pen.getImageData(Math.round((x - 1) * k), Math.round(y * k), Math.ceil(2 * k), 1);
+      return [...data].some((v, i) => i % 4 === 3 && v > 60);
+    });
+    return { top: boxes('#labels .level').map(middle), numbers: numbers.map(middle), lines,
+      over: Math.max(...words.map((w) => w.box.bottom)), from: Math.min(...numbers.map((n) => n.box.top)),
+      to: Math.max(...numbers.map((n) => n.box.bottom)), under: Math.min(...names.map((n) => n.box.top)) };
+  });
+  check('the level numbers are repeated at the lines of the score block', scale.numbers.length === 8 && scale.lines.every(Boolean)
+    && JSON.stringify(scale.numbers) === JSON.stringify(scale.top) && JSON.stringify(scale.numbers.map((n) => +n[0])) === JSON.stringify(index.levels), scale);
+  check('and touch neither the words over them nor the names and bars under them', scale.over <= scale.from + 1 && scale.to <= scale.under + 1, scale);
+  check('a selection is told once: in the live line, not in the name of the lights too',
+    (await page.locator('#lights').getAttribute('aria-describedby')) === null && (await page.locator('[aria-live] #which-run').count()) === 1);
   const scored = await page.locator('.score .value').allTextContents();
   check('a wide range stands alone', JSON.stringify(scored)
     === JSON.stringify(['10.0 to 25.5', '10.6 to 25.7', 'below 3 to 8.3', '8.8 (7.5 to 10.8)']), scored);
@@ -524,9 +562,15 @@ async function allRuns(browser, size) {
   check('setup names stay in view', inPlace.length === 16 && inPlace.every(Boolean), inPlace);
 
   await page.click('#as-table');
-  const cells = await page.locator('#field-table tbody td').allTextContents();
-  check('the table has the shares', JSON.stringify(cells)
-    === JSON.stringify(index.setups.flatMap((s) => cell.setups[s.id].runs.map((n, i) => `${cell.setups[s.id].wins[i]} of ${n}`))), cells);
+  const rows = await page.locator('#field-table tbody tr').evaluateAll((all) => all.map((tr) => [...tr.children].map((e) => e.textContent)));
+  const ended = (setup, level, outcome) => index.runs.filter((r) => index.setups[r[0]].id === setup && r[1] === 0 && r[2] === 0 && r[3] === level && r[5] === outcome).length;
+  const names = ['Single agent', 'Manager + workers', 'Manager + cheap workers', 'Three separate tries'];
+  check('the table says how many finished, were wrong and ran out of money', JSON.stringify(rows) === JSON.stringify(index.setups.flatMap((s, i) => [
+    [names[i]],
+    ['Finished', ...cell.setups[s.id].runs.map((n, level) => `${cell.setups[s.id].wins[level]} of ${n}`)],
+    ['Handed in a wrong answer', ...index.levels.map((_, level) => String(ended(s.id, level, 1)))],
+    ['Out of money', ...index.levels.map((_, level) => String(ended(s.id, level, 2)))],
+  ])), rows);
   [wide, inner] = await noSideScroll(page);
   check('the table does not widen the page', wide <= inner, [wide, inner]);
   await page.click('#as-table');
@@ -593,6 +637,20 @@ async function allRuns(browser, size) {
     && s.task === run[4] && s.lanes.some((l) => l.setup === 'manager_cheap_workers' && !l.missing) && await page.locator('#race').isVisible(), s);
   await page.keyboard.press('Space');
   check('Space still pauses', (await state(page)).playing === false);
+
+  // An ending other than the three has its own entry in the key and row in the table, only where there is one.
+  await page.click('#see-all');
+  await settled();
+  const other = () => page.evaluate(() => [document.querySelector('#key-other').offsetHeight > 0, document.querySelector('#field-table').textContent.includes('Ended another way')]);
+  check('no "Ended another way" where no run did', JSON.stringify(await other()) === '[false,false]', await other());
+  await page.evaluate(() => { Race.get('index').runs.find((r) => r[1] === 0 && r[2] === 1)[5] = 3; });
+  await page.click('#field-kinds button[value="loose"]');
+  await settled();
+  check('"Ended another way" is in the key where one did', JSON.stringify(await other()) === '[true,true]'
+    && (await page.locator('#key-other').innerText()).trim() === 'Ended another way', await other());
+  await page.click('#field-kinds button[value="tight"]');
+  await settled();
+  check('and gone again elsewhere', JSON.stringify(await other()) === '[false,false]', await other());
   check('no errors in the field', errors.length === 0, errors);
   await context.close();
 

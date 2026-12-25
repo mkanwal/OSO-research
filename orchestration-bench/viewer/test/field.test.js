@@ -102,6 +102,22 @@ test('shares and counts are those of the scoring', () => {
   }
 });
 
+test('how the runs of each setup and level ended, counted from the runs', () => {
+  const index = small();
+  index.runs.find((r) => r[0] === 1 && r[3] === 2 && r[5] === 1)[5] = 3;      // one that ended another way
+  const f = Race.fieldLayout(index, 'loose', '0.50', ['a', 'b'], 700, 300);
+  assert.deepEqual(f.endings, [[[2, 2, 1, 0], [0, 1, 0, 0], [40, 0, 0, 0]], [[1, 19, 20, 0], [3, 0, 0, 0], [5, 0, 1, 1]]]);
+  const all = real();
+  if (!all) return;
+  for (const [kind, budget] of choices(all)) {
+    const { endings } = Race.fieldLayout(all, kind, budget, IDS, 700, 400), cell = all.scores[`${kind}|${budget}`];
+    IDS.forEach((id, i) => {
+      assert.deepEqual(endings[i].map((e) => e[0]), cell.setups[id].wins);
+      assert.deepEqual(endings[i].map((e) => e.reduce((a, b) => a + b)), cell.setups[id].runs);
+    });
+  }
+});
+
 test('the score in words: on the ladder, off it, or none', () => {
   const texts = (...halves) => Race.fieldLayout(small(halves), 'loose', '0.50', ['a', 'b'], 700, 300).scores.map((s) => s.text);
   assert.deepEqual(texts(half(16.2596, 10.028, 25.452, 'on'), null), ['16.3 (10.0 to 25.5)', 'no score']);
