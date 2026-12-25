@@ -159,3 +159,38 @@ Each stage is shown to the client before the next starts.
 ## 10. Done when
 
 On his phone the client can: watch a race end to end in under a minute; change difficulty, kind and budget; switch captions off; zoom out to all runs; tap a light and watch that run. The same on a big screen. Every screen says the agents are simulated, and the Lead has checked each number shown against the run folder.
+
+## 11. As built: stage 1 (2026-12-25)
+
+The page: https://claude.ai/artifact/4e7AigzPPNzfVdDjU1QtXd (private to the client). Built from `runs/practice-toy` with `python3 -m orchbench viewer runs/practice-toy --out build/viewer`. How the look is applied, what each mark means, and what was checked: `specs/design.md`. The build plan: `specs/race-front-end-plan.md`.
+
+### Decisions the PM took during the build, on the client's behalf
+
+In the order taken. Each can be reversed; the cost if it is wrong is given.
+
+1. **Built by separate builders, one task at a time, each reviewed.** The client said "start stage 1" and the firm runs roles as subagents. Cost if wrong: more tokens than one builder would have used.
+2. **A label comes from the data, never from a folder name.** The line "Agents are not shown these steps" is read from the runs' settings. Cost: none.
+3. **An agent's light stays on, hollow and dimmer, while its answer is checked.** The check is a recorded event, so the wait is in the data. A light held for a fixed moment after each call (the first build) was not. Cost if wrong: lights would blink off between calls.
+4. **A caption is a dated, past-tense record.** It carries its event's clock time and says only what had happened by then. The plan's first rule (show each caption in the next free slot) made some captions untrue of the moment they were shown at. Cost: captions read as a log, not as live commentary.
+5. **Which caption wins when two fall together:** out of money, wrong answer, finished, plan, working in parallel, looks right but wrong, caught by a check. How a team is organised is what the client asked to see. Cost: "caught" is told in 70 of 85 sampled races, not 80; "looks right" in 52, not 59.
+6. **The pick among three tries is told in the tries' last caption,** not in one of its own, and not at all when no pick took place. Cost: a longer last line.
+7. **One way of writing a time (rounded down)** for the clock, captions and outcome sentences. The same moment had read 1:53 in one place and 1:54 in another.
+8. **"A check caught a wrong answer. It cost another call." is dated at the start of that extra call,** so the sentence is true at its time.
+9. **The page gives a middle score only where the report does** (range at most 1.5 levels wide), by the report's own rule. A middle the report hides would look like a finding. Cost: none.
+10. **The fourth team's colour is violet `#a78bfa`, not green.** The green failed colour-blind separation from the manager's amber. The three colours of the chosen mockup stay, though lighter than the chart validator's band for dark screens (`specs/style.md`). Cost if wrong: glare; open to the client.
+11. **Number check:** end-of-race values, lights, scores, verdicts, ending captions and each try's count are compared with the run folder (`viewer/test/numbers.js`); money and steps during a race likewise (`viewer/test/mid.js`, added after the whole-build review). Still not compared independently: the times in front of captions and the pick wording.
+12. **A verdict carries the scoring's own note,** and the report's sentence on what "not resolved" means stands above the verdicts. The page must not say less than the report where it says a setup is worse. Cost: none.
+13. **The race has a key to its marks behind a button.** The design did not ask for one; seeing why a run ends as it does depends on reading the marks. Cost: one more button.
+14. **One line of that key was corrected by the PM after the last review** (a light without a ring is an agent on its way, or with no step), because the build allows one fix wave only. The checks were re-run; this one edit had no reviewer of its own.
+
+Working choices with no effect on the product (which builder ran when, how briefs were written) are in the board log.
+
+### Left for later
+
+- **Before stage 2 exports new runs:** a run that was redone gets one row per attempt in the index while the page keeps only the last attempt (`orchbench/viewer.py`); `practice-toy` has none.
+- **For stage 3 (steps given):** which step a call is drawn on takes only the first check that follows it.
+- **Phone:** on screens shorter than about 750 px the key's button and the caption start below the first screen; there is no key inside a full screen lane; at 360 px wide the page scrolls sideways by a few pixels (390 px is fine).
+- **Big screen:** at 1200 by 690 the key scrolls inside its panel; at 900 px wide the page scrolls sideways slightly.
+- **Checks:** the number check counts lanes whose end no caption told (193 today) without an expected value, so a mis-worded ending would be counted there and not fail.
+- **Code:** colour constants, canvas helpers and outcome codes are repeated between `draw.js`, `field.js` and others; `timeline` in `orchbench/viewer.py` is long; a manager inside a best-of setup (none recorded) could set the checker's pick wrongly.
+- **Not tried at all:** real touch, a real screen reader, browsers other than Chromium, frame rate on a real phone.
