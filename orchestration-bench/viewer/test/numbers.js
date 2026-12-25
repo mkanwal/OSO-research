@@ -1,24 +1,32 @@
-// The Lead's number check: what the built page shows against the run folder it was made from.
-//   node viewer/test/numbers.js build/viewer runs/practice-toy
-// Everything expected is worked out here from results.jsonl, scores.json, report.md and, for the count of each try, the run's own log; nothing is taken from the page's own code or
-// data files. The page is used as a person would, by its buttons, and read from the screen. The one help it gives is where a
-// light lies (Race.app.state().field.places x and y), so that it can be clicked. Lists every mismatch; exit code 1 if any.
+// The Lead's number check: what the built page shows against the run folders it was made from, a set of the page for each.
+//   node viewer/test/numbers.js build/viewer runs/practice-toy [runs/world-plain ...]
+// Everything expected is worked out here from results.jsonl, scores.json, report.md and, for the count of each try, the run's
+// own log; what is said of a world, from configs/practice-worlds.json and configs/world-notes.json. Nothing is taken from the
+// page's own code or data files. The page is used as a person would, by its buttons, and read from the screen: a row is known
+// by the name it carries. The one help the page gives is where a light lies (Race.app.state().field.places x and y), so that
+// it can be clicked. Lists every mismatch; exit code 1 if any.
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
+const { LABEL, RACERS, json, read, choose, loaded, pick, each } = require('./folder.js');
 
-const [built = 'build/viewer', folder = 'runs/practice-toy'] = process.argv.slice(2);
-const results = fs.readFileSync(path.join(folder, 'results.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-const report = fs.readFileSync(path.join(folder, 'report.md'), 'utf8');
+const [built = 'build/viewer', ...given] = process.argv.slice(2);
 const MEANING = '"Not resolved" means these runs cannot tell, not that the two are equal.';     // on the page, and in the report's own words
-const { cells } = JSON.parse(fs.readFileSync(path.join(folder, 'scores.json'), 'utf8'));
+const setupOf = (label) => Object.keys(LABEL).find((s) => LABEL[s] === label);
 
-const LABEL = {
-  single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries', manager_cheap_workers: 'Manager + cheap workers',
-};
-const RACERS = ['single', 'manager', 'best_of_3'], CHEAP = 'manager_cheap_workers';
-const KINDS = ['loose', 'tight'], BUDGETS = ['0.50', '2.00'], LEVELS = [3, 4, 6, 9, 13, 19, 28, 40];
+// The set being checked, and what is found of it; `take` puts a folder here.
+let set, folder, results, report, cells, KINDS, BUDGETS, LEVELS, OTHERS;
+let untoldEnds, compared, wrong, lanesSeen, lightsSeen;
+function take(at) {
+  set = read(folder = at);
+  ({ results, kinds: KINDS, budgets: BUDGETS, levels: LEVELS } = set);
+  OTHERS = set.setups.filter((s) => !RACERS.includes(s));
+  report = fs.readFileSync(path.join(folder, 'report.md'), 'utf8');
+  ({ cells } = json(folder, 'scores.json'));
+  untoldEnds = 0;                         // ends of lanes that no caption of their race tells: the page keeps captions apart
+  [compared, wrong, lanesSeen, lightsSeen] = [{}, [], new Set(), new Set()];
+}
 
 // ---- what should be on the screen
 
@@ -65,10 +73,61 @@ function score({ steps, lo, hi }) {
   return Math.log(hi / Math.max(lo, 0.1)) / rung <= 1.5 ? `${word(steps)} (${range})` : range;
 }
 
+// ---- what should be said of a world
+
+const HONEST = 'We set this world up to produce this pattern. It shows what the benchmark can see, not how real agents behave.';
+const FIRST_LOOK = 'Changed after a first look:', RECORDED = 'As recorded in the settings:';
+const UNIT = 'Task length finished half the time (steps)', PICKED = "With the checker's pick:";
+const CEILING = "The checker's pick is a ceiling: the best the tries could have done had they picked perfectly.";
+const NO_COMPARISON = 'The scoring makes no comparison of these two.';
+const PICK = " (checker's pick)";         // how the config names that side of a pair
+// The words of the plan, Task 2, for the two sides of `expect` and for how they relate.
+const SIDE = {
+  single: 'the single agent', manager: 'the manager with workers', best_of_3: 'the three separate tries',
+  single_clears_memory: 'the single agent that clears its memory', [`best_of_3${PICK}`]: "the checker's pick among the three tries",
+};
+const PLANTED = {
+  '>': (a, b) => `${a} should finish longer tasks than ${b}`, 'not above': (a, b) => `${a} should not finish longer tasks than ${b}`,
+  'close to': (a, b) => `${a} and ${b} should finish tasks of about the same length`,
+  '> on short tasks': (a, b) => `${a} should finish more of the short tasks than ${b}`,
+};
+const planted = ([a, relation, b]) => `We set this up so that ${PLANTED[relation](SIDE[a], SIDE[b])}.`;
+
+// The card, line by line: what is always shown, then what is behind `More about this world`.
+function card() {
+  const { about, changed, note = null, expect } = set.world;
+  return {
+    top: [['name', set.name], ['about', about[0]]],
+    setUp: [...expect.map((x) => ['planted', planted(x)]), ['honesty', HONEST]],
+    changed: [['heading', FIRST_LOOK], ['changed', changed[0]]],
+    more: [...about.slice(1).map((x) => ['about, behind the button', x]),
+      ...(changed.length > 1 ? [['heading, behind the button', FIRST_LOOK], ...changed.slice(1).map((x) => ['changed, behind the button', x])] : []),
+      ...(note === null ? [] : [['heading, behind the button', RECORDED], ['the note as recorded, behind the button', note]])],
+  };
+}
+
+// In all runs: each planted sentence and what stands under it. The scoring speaks of a pair only where it has a contrast of the two.
+function setUp(cell) {
+  const { expect, changed } = set.world, short = LEVELS.slice(0, 3);
+  const finished = (setup) => {
+    const mine = results.filter((r) => r.setup === setup && short.includes(r.steps));
+    return `${LABEL[setup]} finished ${mine.filter((r) => r.status === 'finished').length} of ${mine.length}`;
+  };
+  const scored = (side) => {
+    const setup = side.replace(PICK, ''), of = cell.setups[setup];
+    return `${LABEL[setup]} ${side === setup ? score(of.fit.half) : `${PICKED} ${score(of.ceiling.fit.half)}`}`;
+  };
+  const sentences = expect.map(([a, relation, b]) => {
+    const contrast = cell.contrasts.some(({ team, baseline }) => (team === a && baseline === b) || (team === b && baseline === a));
+    const under = relation === '> on short tasks' ? [`On tasks of ${short[0]}, ${short[1]} and ${short[2]} steps: ${finished(a)}, ${finished(b)}.`]
+      : contrast ? [] : [`${UNIT}: ${scored(a)} ${scored(b)}`];
+    return [planted([a, relation, b]), ...under, ...(contrast ? [] : [NO_COMPARISON])].join(' ');
+  });
+  return { sentences, changed: changed[0] };
+}
+
 // ---- comparing
 
-let untoldEnds = 0;                       // ends of lanes that no caption of their race tells: the page keeps captions apart
-const compared = {}, wrong = [], lanesSeen = new Set(), lightsSeen = new Set();
 function same(what, where, shown, expected, agree = shown === expected) {
   compared[what] = (compared[what] ?? 0) + 1;
   if (!agree) wrong.push(`${what}, ${where}: the page shows ${JSON.stringify(shown)}, the files say ${JSON.stringify(expected)}`);
@@ -80,10 +139,33 @@ async function open(browser, width, height) {
   const page = await context.newPage();
   await page.goto(pathToFileURL(path.resolve(built, 'index.html')).href);
   await loaded(page);
+  const names = await choose(page, set), order = ['Practice run', ...Object.keys(json('configs/practice-worlds.json').worlds).map((w) => w[0].toUpperCase() + w.slice(1))];
+  same('the names of the sets, in order', `${width} px`, names.join(), order.filter((n) => names.includes(n)).join());
+  same('the set chosen is named', `${width} px`, (await page.locator('#world b').innerText()).trim(), set.name);
+  await worldCard(page, `${width} px, the race`, true);
   return page;
 }
-const loaded = (page) => page.waitForFunction(() => document.querySelectorAll('.lane').length === 3
-  && [...document.querySelectorAll('.lane .story')].every((e) => e.textContent), null, { timeout: 10000 });
+
+// The card of the world just chosen, as it opens, and behind its button; then closed. `whole`: with what we set up, which on the
+// big screen stands under it in all runs instead. The practice run has no card and no button for one. The badge is on every view.
+async function worldCard(page, where, whole) {
+  const badge = page.locator('#badge');
+  same('the badge', where, await badge.isVisible() ? (await badge.innerText()).trim() : null, set.experiment.client.kind === 'sim' ? 'Simulated agents' : 'Recorded runs');
+  same('only a world has a card', where, await page.locator('#card').isVisible(), !!set.world);
+  same('only a world has a button for it', where, await page.locator('#about-world').isVisible(), !!set.world);
+  if (!set.world) return;
+  const shown = () => page.evaluate(() => [...document.querySelectorAll('#card :is(h1, h2, h3, h4, p, li)')].filter((e) => e.checkVisibility()).map((e) => e.innerText.trim()));
+  const { top, setUp: ours, changed, more } = card(), first = [...top, ...(whole ? ours : []), ...changed];
+  const compare = (what, lines, expected) => {
+    expected.forEach(([line, text], i) => same(`the card of a world: ${line}`, `${where}, ${what}`, lines[i] ?? null, text));
+    same('the card of a world: number of texts', `${where}, ${what}`, lines.length, expected.length);
+  };
+  compare('as it opens', await shown(), first);
+  await page.click('#more-about');
+  compare('with more', await shown(), [...first, ...more]);
+  await page.click('#more-about');                                      // the card keeps it open otherwise
+  await page.click('#card-close');
+}
 
 // The captions of a race, each read from the screen just after its mark under the timeline.
 const captionsOf = (page) => page.evaluate(() => {
@@ -155,9 +237,9 @@ function compareLanes(seen, runs, where, setups, wide) {
 // Every task that all three main setups ran, by the buttons; `most` limits how many for each choice.
 async function races(page, wide, most = Infinity) {
   for (const kind of KINDS) {
-    await page.click(`#kinds button[value="${kind}"]`);
+    same('the kind of task chosen', kind, await pick(page, '#kinds', kind, KINDS), kind);
     for (const budget of BUDGETS) {
-      await page.click(`#budgets button[value="${budget}"]`);
+      same('the money chosen', budget, await pick(page, '#budgets', budget, BUDGETS), `$${budget}`);
       for (const steps of LEVELS) {
         await page.click(`#levels button[value="${steps}"]`);
         const runs = of(kind, budget).filter((r) => r.steps === steps);
@@ -168,10 +250,12 @@ async function races(page, wide, most = Infinity) {
           let seen = await atEnd(page);
           same('task and choices named', where, `${seen.about}; ${seen.which}`, `${steps} steps, ${kind}, $${budget} each; Task ${i + 1} of ${shared.length}`);
           compareLanes(seen, here, where, RACERS, wide);
-          await page.locator('.lane select').nth(1).selectOption(CHEAP);
-          seen = await atEnd(page);
-          compareLanes(seen, here, where, ['single', CHEAP, 'best_of_3'], wide);
-          await page.locator('.lane select').nth(1).selectOption('manager');
+          for (const other of OTHERS) {
+            await page.locator('.lane select').nth(1).selectOption(other);
+            seen = await atEnd(page);
+            compareLanes(seen, here, where, ['single', other, 'best_of_3'], wide);
+            await page.locator('.lane select').nth(1).selectOption('manager');
+          }
         }
       }
     }
@@ -181,39 +265,59 @@ async function races(page, wide, most = Infinity) {
 // All runs: counts, table, scores, verdicts; with `lights`, every light is clicked, and the runs no lane has shown are watched.
 async function field(page, lights) {
   await page.click('#see-all');
+  const title = `${lights ? '' : 'phone, '}all runs`;
+  same('the heading of all runs', title, (await page.locator('#title').innerText()).trim(), set.world ? `All runs: ${set.name}` : 'All runs');
+  if (set.world) await page.click('#about-world');
+  await worldCard(page, title, !lights);
   for (const kind of KINDS) for (const budget of BUDGETS) {
-    await page.click(`#field-kinds button[value="${kind}"]`);
-    await page.click(`#field-budgets button[value="${budget}"]`);
+    same('the kind of task chosen', title, await pick(page, '#field-kinds', kind, KINDS), kind);
+    same('the money chosen', title, await pick(page, '#field-budgets', budget, BUDGETS), `$${budget}`);
     const where = `${lights ? '' : 'phone, '}all runs, ${kind} $${budget}`, runs = of(kind, budget);
-    const cell = cells.find((c) => c.ladder === `toy ${kind}` && c.budget_usd === budget && c.reveal === 'hidden');
+    const cell = cells.find((c) => c.ladder.endsWith(` ${kind}`) && c.budget_usd === budget && c.reveal === 'hidden');
     if (await page.locator('#field-table').isHidden()) await page.click('#as-table');
     const seen = await page.evaluate(() => {
+      const plain = (e) => e.innerText.replace(/\s+/g, ' ').trim(), said = (q) => { const e = document.querySelector(q); return e?.checkVisibility() ? plain(e) : null; };
       const texts = (q, root = document) => [...root.querySelectorAll(q)].map((e) => e.innerText.trim());
+      // a count belongs to the last name above it or level with it, and to the level it stands under
+      const box = (e) => e.getBoundingClientRect(), all = (q) => [...document.querySelectorAll(q)];
+      const names = all('#labels .row-name .name'), levels = all('#labels .level');
+      const last = (e) => names.filter((n) => box(n).top <= box(e).top).at(-1);
+      const middle = (e) => box(e).left + box(e).width / 2, under = (e) => levels.reduce((a, b) => (Math.abs(middle(b) - middle(e)) < Math.abs(middle(a) - middle(e)) ? b : a));
       return {
-        about: texts('#about')[0], counts: texts('#labels .n'), head: texts('#field-table thead th'),
+        about: texts('#about')[0], head: texts('#field-table thead th'),
         table: [...document.querySelectorAll('#field-table tbody')].map((b) => [...b.rows].map((row) => texts('th, td', row))),
-        scores: [...document.querySelectorAll('#labels .score')].map((e) => [texts('.name', e)[0], texts('.value', e)[0]]),
+        rows: names.map((e) => e.innerText.trim()), counts: all('#labels .n').map((e) => [last(e)?.innerText.trim(), under(e).innerText.trim(), e.innerText.trim()]),
+        scores: all('#labels .score').map((e) => [texts('.name', e)[0], texts('.value', e)[0], texts('.ceiling', e)[0] ?? null]),
+        ceiling: said('#labels .title .whole'), caption: said('#field-table caption'),
+        first: said('#field-first'), setUp: said('#set-up') === null ? null : {
+          title: said('#set-up h2'), sentences: all('#set-up li').map(plain), honest: said('#set-up-honest'), changed: said('#set-up-changed'), whole: said('#set-up') },
         verdicts: [...document.querySelectorAll('#verdicts li')].map((e) => [texts('.name', e)[0], texts('.verdict', e)[0] ?? null, texts('.note', e)[0] ?? null]),
         meaning: texts('#not-resolved')[0],
       };
     });
     same('number of runs', where, seen.about, `${runs.length} runs, ${kind}, $${budget} each`);
     same('levels of the table', where, seen.head.slice(1).join(), LEVELS.join());
-    const setups = Object.keys(cell.setups);
-    same('setups of the table', where, seen.table.map((b) => b[0][0]).join(), setups.map((s) => LABEL[s]).join());
-    setups.forEach((setup, i) => {
+    // Every block must name each setup of the folder once, in showing order; its row is then found by that name.
+    const setups = set.setups.filter((s) => cell.setups[s]), order = setups.map((s) => LABEL[s]).join();
+    same('setups of the table', where, seen.table.map((b) => b[0][0]).join(), order);
+    same('setups of the rows of lights', where, seen.rows.join(), order);
+    same('setups of the scores', where, seen.scores.map((s) => s[0]).join(), order);
+    same('number of counts under the lights', where, seen.counts.length, setups.length * LEVELS.length);
+    setups.forEach((setup) => {
       const scored = cell.setups[setup], at = `${where}, ${LABEL[setup]}`;
+      const table = seen.table.find((b) => b[0][0] === LABEL[setup]) ?? [], shown = seen.scores.find((s) => s[0] === LABEL[setup]) ?? [];
       LEVELS.forEach((steps, n) => {
         const mine = runs.filter((r) => r.setup === setup && r.steps === steps), k = cell.steps.indexOf(steps);
         const ended = (word) => mine.filter((r) => ending(r) === word).length;
         const spot = `${at}, ${steps} steps`;
-        same('runs per setup and level, scores.json', spot, seen.counts[i * LEVELS.length + n], `${scored.runs[k]} runs`);
-        same('finished of runs per setup and level, scores.json', spot, seen.table[i][1][n + 1], `${scored.wins[k]} of ${scored.runs[k]}`);
-        same('finished of runs per setup and level, results.jsonl', spot, seen.table[i][1][n + 1], `${ended('Finished')} of ${mine.length}`);
-        same('wrong answers per setup and level', spot, seen.table[i][2][n + 1], String(ended('Handed in a wrong answer')));
-        same('out of money per setup and level', spot, seen.table[i][3][n + 1], String(ended('Out of money')));
+        same('runs per setup and level, scores.json', spot, seen.counts.filter((c) => c[0] === LABEL[setup] && c[1] === String(steps)).map((c) => c[2]).join(), `${scored.runs[k]} runs`);
+        same('finished of runs per setup and level, scores.json', spot, table[1]?.[n + 1], `${scored.wins[k]} of ${scored.runs[k]}`);
+        same('finished of runs per setup and level, results.jsonl', spot, table[1]?.[n + 1], `${ended('Finished')} of ${mine.length}`);
+        same('wrong answers per setup and level', spot, table[2]?.[n + 1], String(ended('Handed in a wrong answer')));
+        same('out of money per setup and level', spot, table[3]?.[n + 1], String(ended('Out of money')));
       });
-      same('score text', at, seen.scores[i].join(': '), `${LABEL[setup]}: ${score(scored.fit.half)}`);
+      same('score text', at, shown[1], score(scored.fit.half));
+      same("the line of the checker's pick", at, shown[2], scored.ceiling ? `${PICKED} ${score(scored.ceiling.fit.half)}` : null);
     });
     const said = setups.map((s) => [LABEL[s], cell.verdicts[s]?.text ?? null, cell.setups[s].notes.length ? `The scoring's note: ${cell.setups[s].notes.join('; ')}.` : null])
       .filter(([, verdict, note]) => verdict || note);
@@ -222,6 +326,18 @@ async function field(page, lights) {
     same('verdicts and notes in the table', where, JSON.stringify(seen.table.map((b) => [b[0][0], b.find((row) => row[0] === 'What the scoring says')?.[1].replace(/\s+/g, ' ')]).filter((x) => x[1])),
       JSON.stringify(said.map(([name, ...texts]) => [name, texts.filter(Boolean).join(' ')])));
     same('what "not resolved" means, report.md', where, seen.meaning, MEANING, seen.meaning === MEANING && report.includes(MEANING));
+    same("what the checker's pick is", where, seen.ceiling, setups.some((s) => cell.setups[s].ceiling) ? CEILING : null);
+    const caption = `How the runs ended, ${kind} tasks, $${budget} for each team`;
+    same('the block of what we set up is there, in a world only', where, seen.setUp !== null, !!set.world);
+    same('the sentence above the lights, on the phone', where, seen.first, set.world && !lights ? HONEST : null);
+    if (set.world) {
+      const { sentences, changed } = setUp(cell), block = seen.setUp ?? { sentences: [] };
+      sentences.forEach((text, i) => same('what we set up: a sentence, and what stands under it', where, block.sentences[i] ?? null, text));
+      same('what we set up: the fixed sentence', where, block.honest, HONEST);
+      same('what we set up: what was changed', where, block.changed, `${FIRST_LOOK} ${changed}`);
+      same('what we set up: the whole block', where, block.whole, ['What we set up', ...sentences, HONEST, FIRST_LOOK, changed].join(' '));
+      same('the caption of the table', where, seen.caption, [caption, 'What we set up', ...sentences, HONEST, FIRST_LOOK, changed].join(' '));
+    } else same('the caption of the table', where, seen.caption, caption);
     if (!lights) continue;
 
     const lying = () => page.evaluate(() => Race.app.state().field.places.map(({ x, y }) => ({ x, y })));
@@ -239,7 +355,7 @@ async function field(page, lights) {
       same('the share told with a light', r.run_id, await page.locator('#share').innerText(), `${wins[k]} of ${n[k]} finished at this level`);
       if (lanesSeen.has(r.run_id)) continue;
       await page.click('#watch');
-      const seen1 = await atEnd(page), names = seen1.lanes.map((l) => Object.keys(LABEL).find((s) => LABEL[s] === l.name));
+      const seen1 = await atEnd(page), names = seen1.lanes.map((l) => setupOf(l.name));
       same('the run picked is in a lane', r.run_id, names.includes(r.setup), true);
       compareLanes(seen1, runs.filter((q) => q.steps === r.steps && task(q) === task(r)), `watched, ${r.run_id}`, names, true);
       await page.click('#see-all');                                     // opens on the kind and budget of the race, which are these
@@ -249,9 +365,15 @@ async function field(page, lights) {
   await page.click('#back');
 }
 
-(async () => {
-  const browser = await chromium.launch();
+async function check(browser, at) {
+  take(at);
+  const notes = [];
   try {
+    if (set.world) {                                                    // the runs were made for the world the config describes
+      const { told, expect, note = null, budget_usd: budget } = set.world;
+      same('the folder is of the world in the config', at, JSON.stringify([told.id, told.name, told.expect, told.note, told.budget_usd]),
+        JSON.stringify([set.id, set.name, expect, note, budget ?? json('configs/practice-worlds.json').base.budget_usd]));
+    }
     const wide = await open(browser, 1200, 800);
     await races(wide, true);
     const byButtons = lanesSeen.size;
@@ -259,17 +381,23 @@ async function field(page, lights) {
     const phone = await open(browser, 390, 844);
     await races(phone, false, 1);
     await field(phone, false);
-    for (const [what, n] of Object.entries(compared)) console.log(`${String(n).padStart(6)}  ${what}`);
-    console.log(`runs in results.jsonl: ${results.length}; seen at the end of a lane: ${lanesSeen.size} (${byButtons} by the race's own buttons); as a light: ${lightsSeen.size}`);
-    console.log(`ends of lanes that no caption told: ${untoldEnds}`);
+    notes.push(`runs in results.jsonl: ${results.length}; seen at the end of a lane: ${lanesSeen.size} (${byButtons} by the race's own buttons); as a light: ${lightsSeen.size}`,
+      `ends of lanes that no caption told: ${untoldEnds}`);
     if (lanesSeen.size !== results.length || lightsSeen.size !== results.length) wrong.push('not every run was seen');
-    wrong.forEach((w) => console.log(`MISMATCH  ${w}`));
-    console.log(`${Object.values(compared).reduce((a, n) => a + n, 0)} values compared, ${wrong.length} mismatches`);
+    await wide.context().close();
+    await phone.context().close();
   } catch (e) {
     console.error(e);
-    wrong.push(e.message);
+    wrong.push(`the check stopped: ${e.message}`);
+  }
+  return { compared, wrong, notes };
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    await each(given.length ? given : ['runs/practice-toy'], (at) => check(browser, at));
   } finally {
     await browser.close();
   }
-  process.exitCode = wrong.length ? 1 : 0;
 })();

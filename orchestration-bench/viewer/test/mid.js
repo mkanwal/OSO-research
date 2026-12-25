@@ -1,23 +1,14 @@
 // The number check during a race: what the built page shows at moments before the end, against the raw logs of the runs.
-//   node viewer/test/mid.js build/viewer runs/practice-toy
-// Everything expected is worked out here from results.jsonl, the tasks and the logs alone. The page is used by its buttons and its
-// timeline, and read from the screen. Lists every mismatch; exit code 1 if any.
-const fs = require('node:fs');
+//   node viewer/test/mid.js build/viewer runs/practice-toy [runs/world-plain ...]
+// Everything expected is worked out here from results.jsonl, the tasks and the logs alone, for the set of the page that each
+// folder belongs to. The page is used by its buttons and its timeline, and read from the screen. Lists every mismatch; exit code 1 if any.
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
-const [built = 'build/viewer', folder = 'runs/practice-toy'] = process.argv.slice(2);
-const lines = (file) => fs.readFileSync(path.join(folder, file), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
-const results = lines('results.jsonl');
-const ladders = JSON.parse(fs.readFileSync(path.join(folder, 'experiment.json'), 'utf8')).ladders.map((p) => path.basename(p, '.json'));
+const { LABEL, RACERS, json, lines, read: readFolder, choose, loaded, pick, each } = require('./folder.js');
 
-const LABEL = {
-  single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries', manager_cheap_workers: 'Manager + cheap workers',
-};
-const KINDS = ['loose', 'tight'], BUDGETS = ['0.50', '2.00'], LEVELS = [3, 4, 6, 9, 13, 19, 28, 40];
-const LANES = [['single', 'manager', 'best_of_3'], ['single', 'manager_cheap_workers', 'best_of_3']];
-const TASKS = 3;                          // of each kind, budget and level: the first ones that the three main setups ran
+const [built = 'build/viewer', ...given] = process.argv.slice(2);
 const MOMENTS = [0.04, 0.11, 0.19, 0.27, 0.36, 0.45, 0.54, 0.63, 0.72, 0.81, 0.9, 0.97];       // shares of the race
 const NEAR = 0.02;                        // s: the page's data holds times to 0.01 s, so a moment keeps this far from every check
 const PENNY = 5e-5;                       // $: the same rounding, in the money of a call under way
@@ -27,10 +18,18 @@ const number = (r) => Number(r.task_id.split('-').at(-1));
 
 // ---- what the logs say
 
-const logs = new Map();
-const logOf = (r) => { if (!logs.has(r)) logs.set(r, lines(`logs/${r.run_id}.jsonl`)); return logs.get(r); };
-const stepsOf = (r) => new Set(JSON.parse(fs.readFileSync(path.join('tasks', ladders.find((l) => l.includes(`-${r.kind}-`)), `${r.task_id}.json`), 'utf8'))
-  .nodes.map((n) => n.name));
+// The set being checked, and what is found of it; `take` puts a folder here.
+let set, tasksOf, logs, compared, wrong, runsSeen, setupsSeen, running, parallelUntold;
+function take(folder) {
+  set = readFolder(folder);
+  tasksOf = new Map(set.experiment.ladders.map((file) => [json(file).kind, path.join('tasks', path.basename(file, '.json'))]));
+  logs = new Map();
+  [compared, wrong, runsSeen, setupsSeen] = [{}, [], new Set(), {}];
+  running = parallelUntold = 0;
+}
+
+const logOf = (r) => { if (!logs.has(r)) logs.set(r, lines(set.folder, 'logs', `${r.run_id}.jsonl`)); return logs.get(r); };
+const stepsOf = (r) => new Set(json(tasksOf.get(r.kind), `${r.task_id}.json`).nodes.map((n) => n.name));
 
 // Dollars spent by time t: each call's cost, that of a call under way spread evenly over it.
 const spentAt = (r, t) => (t >= r.wall_s ? r.spent : logOf(r).filter((e) => e.e === 'call' && e.t0 < t)
@@ -61,14 +60,10 @@ function together(r) {
 
 // ---- the page
 
-const compared = {}, wrong = [], runsSeen = new Set(), setupsSeen = {};
-let running = 0, parallelUntold = 0;
 function same(what, where, shown, expected, agree = shown === expected) {
   compared[what] = (compared[what] ?? 0) + 1;
   if (!agree) wrong.push(`${what}, ${where}: the page shows ${JSON.stringify(shown)}, the logs say ${JSON.stringify(expected)}`);
 }
-
-const loaded = (page) => page.waitForFunction(() => [...document.querySelectorAll('.lane .story')].filter((e) => e.textContent).length === 3, null, { timeout: 10000 });
 
 // Moves the timeline to each of `at` (0 to 1000) and reads the screen; also reads the caption just after each mark under the timeline.
 const read = (page, at) => page.evaluate((places) => {
@@ -127,24 +122,29 @@ async function race(page, runs, setups, where) {
   }
 }
 
-(async () => {
-  const browser = await chromium.launch();
+async function check(browser, folder) {
+  take(folder);
+  const notes = [], { results, kinds, budgets, levels } = set;
+  // the three main setups, then each other setup of the set in the manager's place
+  const pairs = [RACERS, ...set.setups.filter((s) => !RACERS.includes(s)).map((other) => ['single', other, 'best_of_3'])];
   try {
     const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' });     // opens paused
     await context.route(/^https?:/, (route) => route.abort());
     const page = await context.newPage();
     await page.goto(pathToFileURL(path.resolve(built, 'index.html')).href);
     await loaded(page);
-    for (const kind of KINDS) for (const budget of BUDGETS) for (const steps of LEVELS) {
-      await page.click(`#kinds button[value="${kind}"]`);
-      await page.click(`#budgets button[value="${budget}"]`);
+    await choose(page, set);
+    if (set.world) await page.click('#card-close');                       // it lies over the list beside the lanes
+    for (const kind of kinds) for (const budget of budgets) for (const steps of levels) {
+      await pick(page, '#kinds', kind, kinds);
+      await pick(page, '#budgets', budget, budgets);
       await page.click(`#levels button[value="${steps}"]`);
       const cell = results.filter((r) => r.kind === kind && r.budget_usd === budget && r.steps === steps);
       const ran = (setup) => cell.filter((r) => r.setup === setup).map(number), shared = ran('single').filter((t) => ran('manager').includes(t) && ran('best_of_3').includes(t));
-      for (const [i, task] of shared.sort((a, b) => a - b).slice(0, TASKS).entries()) {
+      for (const [i, task] of shared.sort((a, b) => a - b).entries()) {
         if (i) await page.click('#another');
         const runs = cell.filter((r) => number(r) === task);
-        for (const setups of LANES) {
+        for (const setups of pairs) {
           if (!setups.every((s) => runs.some((r) => r.setup === s))) continue;
           await page.locator('.lane select').nth(1).selectOption(setups[1]);
           await race(page, runs, setups, `${kind} $${budget} ${steps} steps, task ${task}`);
@@ -152,17 +152,22 @@ async function race(page, runs, setups, where) {
         await page.locator('.lane select').nth(1).selectOption('manager');
       }
     }
-    for (const [what, n] of Object.entries(compared)) console.log(`${String(n).padStart(6)}  ${what}`);
-    console.log(`runs looked at: ${runsSeen.size} (${Object.entries(setupsSeen).map(([s, r]) => `${LABEL[s]} ${r.size}`).join(', ')}); lanes still running when read: ${running}`);
-    console.log(`races where workers overlapped and no caption tells it: ${parallelUntold}`);
-    if (Object.keys(setupsSeen).length < 4 || !compared['workers on different steps at once, and when'] || !running) wrong.push('the check did not reach everything it is for');
-    wrong.forEach((w) => console.log(`MISMATCH  ${w}`));
-    console.log(`${Object.values(compared).reduce((a, n) => a + n, 0)} values compared, ${wrong.length} mismatches`);
+    notes.push(`runs looked at: ${runsSeen.size} (${Object.entries(setupsSeen).map(([s, r]) => `${LABEL[s]} ${r.size}`).join(', ')}); lanes still running when read: ${running}`,
+      `races where workers overlapped and no caption tells it: ${parallelUntold}`);
+    if (Object.keys(setupsSeen).length < set.setups.length || !compared['workers on different steps at once, and when'] || !running) wrong.push('the check did not reach everything it is for');
+    await context.close();
   } catch (e) {
     console.error(e);
-    wrong.push(e.message);
+    wrong.push(`the check stopped: ${e.message}`);
+  }
+  return { compared, wrong, notes };
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    await each(given.length ? given : ['runs/practice-toy'], (folder) => check(browser, folder));
   } finally {
     await browser.close();
   }
-  process.exitCode = wrong.length ? 1 : 0;
 })();
