@@ -29,7 +29,7 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 | Coding task generator | Implementation Lead | Done | Test harness | References pass, broken versions fail, at several sizes | EXP-014 |
 | Math task generator (Lean) | Implementation Lead | Done | Test harness | References proved by Lean with allowed axioms, broken versions fail | EXP-015 |
 | Cheat-proofing the checkers and the meter | Auditor | Done | Harness and both generators | Every attack tried is blocked or listed as open | EXP-016 |
-| Full practice run with simulated agents | Implementation Lead | In review | Harness and both generators | Scoring recovers the ability set in advance; repeats needed reported | EXP-017 |
-| Fix the scoring where success is flat, then falls off a cliff | Implementation Lead | In review | Practice run | Scoring marks met, or shown to be impossible; checked on curves its builders never saw | EXP-019 |
+| Full practice run with simulated agents | Implementation Lead | Done | Harness and both generators | Scoring recovers the ability set in advance; repeats needed reported | EXP-017 |
+| Fix the scoring where success is flat, then falls off a cliff | Implementation Lead | Done | Practice run | Scoring marks met, or shown to be impossible; checked on curves its builders never saw | EXP-019 |
 | Check a simpler score: average number of rungs passed | Auditor and Implementation Lead | Waiting on the client | Repaired scoring | Independent check says adopt, change or reject, with runs needed; the client decides | EXP-020 |
 | Morning report page | PM | Done | All of the above | Page sent to the client | EXP-018 |

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Practice run report</title>
-<meta name="claude:search" content="Report on building and rehearsing a benchmark that compares ways of organising teams of AI agents. Shows what was built, a chart of the pattern that upset the scoring, how many runs a fair comparison needs, sample coding and Lean tasks, what broke and what is unfinished. Dark plum page with one large line chart. Also called the morning report or build report.">
+<meta name="claude:search" content="Report on building and rehearsing a benchmark that compares ways of organising teams of AI agents. Shows what was built, a chart of the pattern that upset the scoring, the repaired scoring, a proposed simpler score, how many runs and how much money a fair comparison needs, sample coding and Lean tasks, what broke and what is unfinished. Dark plum page with one large line chart. Also called the morning report or build report.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@300;500&family=Inter:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#1a0f1f;--up:#261830;--ink:#fff;--soft:#cdbfd8;--line:#4a3a57;--rose:#ff8fa3;--dusk:#a48fbd}
@@ -21,42 +21,64 @@ svg text{fill:var(--soft);font:13px Inter,sans-serif}
 table{border-collapse:collapse;width:100%}th,td{text-align:start;vertical-align:top;padding:10px 14px 10px 0;border-top:1px solid var(--line)}th{color:var(--soft);font-weight:400;font-size:14px;border:0}
 .row{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr);gap:4px 18px;align-items:center;padding-block:9px}
 .bar{display:flex;align-items:center;gap:10px}.bar i{height:20px;border-radius:0 4px 4px 0;background:var(--rose);flex:none}.bar b{font-weight:600;white-space:nowrap}
+.key{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px 40px}
 pre{overflow-x:auto;background:#120a16;padding:12px 14px;border-radius:6px;font-size:13px;line-height:1.5}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--rose)}summary:focus-visible{outline:2px solid var(--rose)}
 @media(max-width:600px){.row{grid-template-columns:1fr}.row{padding-block:11px}td{font-size:15px}}
 </style></head><body>
 <section class="band">
-<h1>The benchmark runs end to end, but its scoring needs a repair first</h1>
-<p>All five parts are built, attacked and rehearsed. The practice run met 10 of its 16 marks. Every mark for the harness, the tasks and the checkers was met; all six misses are in how scores are worked out. That repair is under way.</p>
+<h1>The benchmark works end to end, and one scoring choice is yours</h1>
+<p>All five parts are built, attacked and rehearsed, and the scoring has been repaired. The practice run now meets 13 of its 16 marks, up from 10. The repaired scoring rarely names a wrong winner, but it needs many runs. A simpler score would need far fewer in the most expensive case, and I recommend it.</p>
 <svg id="c" role="img" aria-label="Share of tasks finished by number of steps, for two simulated setups. One stays at 100% and then drops sharply after 13 steps. The other falls to about 60%, stays nearly flat, then drops after 19 steps."></svg>
 <div id="tip" aria-live="polite">Share of tasks finished, by steps in the task. Simulated agents.</div>
 <details><summary>The numbers in this chart</summary><table id="ct"></table></details>
-<h3>Why it missed, as far as we know now</h3>
-<p>The scoring draws one smooth curve through each setup’s results. Agents that miss their own mistakes don’t follow one. They lose some tasks early, level off, then hit a cliff when the money runs out. In the worst case, a range meant to hold the true answer 95% of the time held it 54% of the time.</p>
-<p>Real agents may well behave like this, so no model money should be spent until it is fixed and tested on patterns the repair team hasn’t seen.</p>
+<h3>What was wrong, and what changed</h3>
+<p>The first scoring drew one smooth curve through each setup’s results. Agents that miss their own mistakes don’t follow one. They lose some tasks early, level off, then hit a cliff when the money runs out.</p>
+<table><tr><th>In the practice run</th><th>Before</th><th>Now</th><th>Mark</th></tr>
+<tr><td>How often the stated range holds the true score, worst case</td><td>54%</td><td>94%</td><td>90% or more</td></tr>
+<tr><td>Wrong winner when setups are close, worst case</td><td>4.5%</td><td>0.4%</td><td>3% or less</td></tr>
+<tr><td>How far the score leans, worst case, in difficulty levels</td><td>0.96</td><td>0.64</td><td>0.15 or 0.2</td></tr></table>
+<p style="margin-top:14px">The lean accounts for all three missed marks, nearly always for setups whose success stays flat as tasks get longer. A separate check on 41 new patterns found one more weak spot. If success jumps from high to low between two levels, a wrong winner can come up 5 to 10% of the time.</p>
 </section>
 
 <section class="band up">
+<h2>Your decision: score by levels passed?</h2>
+<p>Our tasks come in eight difficulty levels, from 3 steps to 40.</p>
+<div class="two">
+<div><h3>Today</h3><p>The score is the task length a setup finishes half the time. We have to estimate it from a fitted curve.</p></div>
+<div><h3>Proposed</h3><p>The score is how many of the eight levels a setup finishes on average. We count it directly, so there is no curve to get wrong.</p></div></div>
+<p><b>What you’d give up:</b> an easy level counts as much as a hard one, so this is no longer strictly “the hardest task achieved”. Scores also only compare on the same eight levels.</p>
+<p><b>The safeguard:</b> a setup is named the winner only if it also does at least as well on the four hardest levels. Otherwise the result is “mixed”. In one test pair without this rule, the setup that was weaker on hard tasks was named the winner 65% of the time. With it, that never happened in our simulations.</p>
+<p><b>I recommend switching.</b> We would still show the success rate at every level, and the half-the-time task length as a description.</p>
+</section>
+
+<section class="band">
 <h2>What got built</h2>
 <table><tr><th>Part</th><th>Where it stands</th></tr>
 <tr><td>Test harness</td><td>Works. Runs a single agent, a manager with parallel workers, and several separate tries, each cut off at its dollar cap. Results matched exact formulas in all 64 comparisons.</td></tr>
 <tr><td>Coding tasks</td><td>Work. 480 practice runs, no wrong verdicts.</td></tr>
 <tr><td>Lean tasks</td><td>Work. 480 practice runs, no wrong verdicts.</td></tr>
 <tr><td>Cheat-proofing</td><td>Two rounds of attacks. No wrong answer got past the coding or Lean checkers. 752 attacks and honest look-alikes are now permanent tests.</td></tr>
-<tr><td>Practice run</td><td>Finished in 3 hours. 10 of 16 marks met; scoring repair under way.</td></tr></table>
-</section>
-
-<section class="band">
-<h2>Five repeats won’t separate close setups</h2>
-<p>These are the runs each setup needs for a good chance (80%) of telling two setups apart when one handles tasks about 1.4 times as long. That is one rung on our ladder. The answer depends on how quickly agents fail as tasks get longer, which only real models can tell us.</p>
-<div id="bars"></div>
-<p><small>Per setup, for one ladder at one budget. Extra runs go where a setup starts to fail. Worked out with the scoring as it was before the repair, so expect changes.</small></p>
-<h3>What that could mean in money</h3>
-<p>Take three setups, coding and math, loose and tight tasks, and a cap of $5 a task, purely as an example. The most it could cost is about <b>$3,400</b> if agents fail suddenly and about <b>$28,000</b> if they fail gradually. Looking only for larger gaps, of two rungs, would cut the second figure to about $6,700. A small first trial would show which case we are in before you commit to more.</p>
+<tr><td>Practice run</td><td>Done twice, before and after the scoring repair. 13 of 16 marks met.</td></tr></table>
 </section>
 
 <section class="band up">
+<h2>Five repeats won’t separate close setups</h2>
+<p>These are the runs each setup needs for a good chance (80%) of telling two setups apart when one handles tasks about 1.4 times as long. The answer depends on how quickly agents fail as tasks get longer, which only real models can tell us.</p>
+<p class="key"><span><i style="background:var(--dusk)"></i>Today’s score</span><span><i style="background:var(--rose)"></i>Proposed score</span></p>
+<div id="bars"></div>
+<p><small>Per setup, for one ladder at one budget. Five repeats at every level is 40 runs. For today’s score, extra runs go where a setup starts to fail. The 1,600 comes from a smaller side trial.</small></p>
+<h3>What that could mean in money</h3>
+<p>Take three setups, coding and math, loose and tight tasks, and a cap of $5 a task at one budget level, purely as an example. These are the most it could cost:</p>
+<table><tr><th>If agents…</th><th>Today’s score</th><th>Proposed score</th></tr>
+<tr><td>fail suddenly</td><td>$3,800</td><td>$4,800</td></tr>
+<tr><td>fail gradually</td><td>$96,000</td><td>$23,500</td></tr>
+<tr><td>fail gradually, and we only look for gaps twice as large</td><td>$26,400</td><td>$6,700</td></tr></table>
+<p style="margin-top:14px">A small first trial would show which case we are in before you commit to more.</p>
+</section>
+
+<section class="band">
 <h2>What the tasks look like</h2>
 <div class="two">
 <div><h3>Coding, 3 steps</h3><p>Write a function that turns one list of numbers into another by following nine linked rules, given in shuffled order.</p>
@@ -76,14 +98,14 @@ target((8, 2)) == (886, 291)</pre>
 <p>They are checked automatically and can be made fresh at any length. They are also artificial: they test keeping many linked steps straight, not designing software or finding new ideas.</p>
 </section>
 
-<section class="band">
+<section class="band up">
 <h2>What broke, and what we did</h2>
 <table><tr><th>Problem</th><th>Now</th></tr>
 <tr><td>Some wrong programs passed the final coding check, and hidden Lean steps leaked through feedback</td><td>Fixed in review</td></tr>
 <tr><td>Agents’ code could fill the machine’s disk and memory</td><td>Fixed: hard limits</td></tr>
 <tr><td>Some cancelled calls were free and not logged</td><td>Fixed: every call is charged</td></tr>
 <tr><td>Doctored results passed our log check</td><td>Fixed for every way we found. A very careful forger with access to our files could still do it; agents have none</td></tr>
-<tr><td>Scoring too sure of itself on flat-then-cliff patterns</td><td>Being repaired</td></tr></table>
+<tr><td>Scoring too sure of itself on flat-then-cliff patterns</td><td>Repaired, with the weak spots listed at the top</td></tr></table>
 <h3>Limits to know about</h3>
 <ul>
 <li><b>This says nothing about which way of organising agents is best.</b> Every agent here was simulated, with an ability we chose. We also adjusted most of the simulated worlds after a first look, so seeing the expected winner there proves nothing.</li>
@@ -92,14 +114,14 @@ target((8, 2)) == (886, 291)</pre>
 <li><b>No real model has been run,</b> and no model money has been spent.</li></ul>
 </section>
 
-<section class="band up">
+<section class="band">
 <h2>What comes next</h2>
-<p><b>From us:</b> finish the scoring repair, update the run counts above, and bring you a priced plan that starts with a small trial.</p>
-<p><b>From you, when you have a moment:</b> do the sample tasks look like what you had in mind? The model key and spending limit can wait for the priced plan.</p>
+<p><b>From us:</b> build the score you choose, then bring you a priced plan that starts with a small trial.</p>
+<p><b>From you:</b> choose the score, and tell me whether the sample tasks look like what you had in mind. The model key and spending limit can wait for the priced plan.</p>
 </section>
 <script>{
 const S=[3,4,6,9,13,19,28,40],
-A={n:'What the scoring expects',w:'Drops once',c:'var(--dusk)',d:[1,1,1,1,.999,.834,.012,0]},
+A={n:'What the first scoring expected',w:'Drops once',c:'var(--dusk)',d:[1,1,1,1,.999,.834,.012,0]},
 B={n:'What upset it',w:'Flat, then a cliff',c:'var(--rose)',d:[.823,.785,.74,.668,.623,.583,.331,.019]};
 const pc=v=>Math.round(v*100)+'%',svg=document.getElementById('c'),tip=document.getElementById('tip'),base=tip.textContent;
 document.getElementById('ct').innerHTML='<tr><th>Steps</th><th>'+A.n+'</th><th>'+B.n+'</th></tr>'+S.map((s,i)=>`<tr><td>${s}</td><td>${pc(A.d[i])}</td><td>${pc(B.d[i])}</td></tr>`).join('');
@@ -116,7 +138,7 @@ const ro=new ResizeObserver(draw);ro.observe(svg);
 svg.addEventListener('pointermove',e=>{const x=e.clientX-svg.getBoundingClientRect().left;let i=0;S.forEach((s,j)=>{if(Math.abs(X(s)-x)<Math.abs(X(S[i])-x))i=j});
 const q=document.getElementById('hair');q.setAttribute('x1',X(S[i]));q.setAttribute('x2',X(S[i]));q.setAttribute('opacity','.5');tip.textContent=`${S[i]} steps: ${A.n.toLowerCase()} ${pc(A.d[i])}, ${B.n.toLowerCase()} ${pc(B.d[i])}`});
 svg.addEventListener('pointerleave',()=>{tip.textContent=base;document.getElementById('hair').setAttribute('opacity','0')});
-const R=[['Fail suddenly',56],['Fail fairly fast',64],['Fail more slowly',136],['Fail gradually',464]];
-document.getElementById('bars').innerHTML=R.map(([n,v])=>`<div class="row"><span>${n}</span><span class="bar"><i style="width:${v/464*78}%"></i><b>about ${v}</b></span></div>`).join('')
-+`<div class="row"><span>The five-repeat minimum</span><span class="bar"><i style="width:${40/464*78}%;background:var(--dusk)"></i><b>40</b></span></div>`;
+const R=[['Fail suddenly',64,80],['Fail fairly fast',120,104],['Fail more slowly',424,176],['Fail gradually',1600,392]];
+const bar=(v,c,n)=>`<span class="bar"><i style="width:${v/1600*70}%;background:var(--${c})" title="${n}"></i><b>about ${v.toLocaleString('en-US')}</b></span>`;
+document.getElementById('bars').innerHTML=R.map(([n,o,p])=>`<div class="row"><span>${n}</span><span>${bar(o,'dusk','Today’s score')}${bar(p,'rose','Proposed score')}</span></div>`).join('');
 }</script></body></html>
