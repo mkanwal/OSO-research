@@ -70,6 +70,7 @@ As built in Task 2:
 - `races` lists tasks that `single`, `manager` and `best_of_3` all ran. A setup beyond those may lack a listed task.
 - `changed` is null only for a world with no change after a first look; today all six have it. `note` is null for three worlds.
 - SETS `world.pairs` is aligned one to one with `planted` (same length and order): `{a: {setup, ceiling}, b: {setup, ceiling}, relation}`. `setup` is one of the set's setup ids, `ceiling` is true where the side is that setup's checker's pick, and `relation` is the string from `expect`, unchanged.
+- A pair whose `relation` is `> on short tasks` has one more key, `short`: `{steps, a: {wins, runs}, b: {wins, runs}}`. `steps` are the set's first three task lengths, ascending (three, as `practice.expected` compares them). `runs` is the number of that setup's rows in INDEX `runs` at those lengths, `wins` how many of them finished. The rows do not hold the checker's pick, so the export fails for such a pair with a `ceiling` side. Other pairs lack the key.
 
 ---
 

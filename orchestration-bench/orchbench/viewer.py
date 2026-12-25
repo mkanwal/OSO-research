@@ -196,6 +196,20 @@ def pair_of(a: str, relation: str, b: str) -> dict:
     return {"a": side(a), "b": side(b), "relation": relation}
 
 
+def short_of(pair: dict, index: dict) -> dict:
+    """How many runs on the set's short tasks each side of `pair` finished, counted from the rows of its index."""
+    steps = index["levels"][:3]             # three, as `practice.expected` compares the two setups
+    ids = [s["id"] for s in index["setups"]]
+
+    def count(side):
+        if side["ceiling"]:
+            raise ValueError(f"the runs do not say what the checker's pick of {side['setup']!r} finished")
+        ends = [r[5] for r in index["runs"] if ids[r[0]] == side["setup"] and index["levels"][r[3]] in steps]
+        return {"wins": ends.count(0), "runs": len(ends)}
+
+    return {"steps": steps, "a": count(pair["a"]), "b": count(pair["b"])}
+
+
 def card_of(world: dict, notes: dict) -> dict:
     """What the page says of a practice world, from its world.json and our notes on all worlds."""
     name = world["name"]
@@ -298,6 +312,9 @@ def export(folders: Path | list[Path], out: Path, page: Path = HERE / "viewer", 
             for name in (pair[side]["setup"] for pair in one["world"]["pairs"] for side in "ab"):
                 if name not in ran:
                     raise ValueError(f"{folder}: what the world is set up to show names {name!r}, not one of its setups")
+            for pair in one["world"]["pairs"]:
+                if pair["relation"] == "> on short tasks":
+                    pair["short"] = short_of(pair, content[one["id"]][0])
     order = list(told)
     sets.sort(key=lambda x: order.index(x["name"].lower()) if x["world"] else -1)
 

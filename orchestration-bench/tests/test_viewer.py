@@ -498,6 +498,53 @@ def test_a_world_carries_its_card(folder, notes, tmp_path):
     assert (hard["note"], hard["changed"]) == (None, None)
 
 
+def short_world(work, expect):
+    """A world's run folder written by hand, one kind and budget: of each (setup, steps), which tasks finished."""
+    for name in ("configs", "ladders", "prices"):
+        (work / name).symlink_to(HERE / name)
+    finished = {("single", 3): (True, False), ("single", 4): (False, False), ("single", 6): (True, False),
+                ("single", 9): (True, True), ("best_of_3", 3): (True, True), ("best_of_3", 4): (True, False),
+                ("best_of_3", 6): (True, True), ("best_of_3", 9): (False, True)}
+    folder, rows = work / "runs" / "short", []
+    for where in (folder / "logs", work / "tasks" / "toy-loose"):
+        where.mkdir(parents=True)
+    for (setup, steps), ends in finished.items():
+        for number, done in enumerate(ends):
+            task_id = f"toy-loose-{steps:03}-{number:04}"
+            run_id, status = f"{setup}__0.50__{task_id}", "finished" if done else "failed"
+            (work / "tasks" / "toy-loose" / f"{task_id}.json").write_text(json.dumps({"nodes": []}))
+            events = [{"e": "start", "spec": {"run_id": run_id, "budget_usd": "0.50"}},
+                      {"e": "end", "spent": 0, "wall_s": 1.0, "status": status, "stop": "done", "steps_standing": 0}]
+            (folder / "logs" / f"{run_id}.jsonl").write_text("".join(json.dumps(e) + "\n" for e in events))
+            rows.append({"run_id": run_id, "setup": setup, "budget_usd": "0.50", "task_id": task_id, "kind": "loose",
+                         "steps": steps})
+    (folder / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (folder / "experiment.json").write_text(json.dumps({
+        "name": "short", "client": {"kind": "sim"}, "settings": {"reveal": "hidden"}, "budgets_usd": ["0.50"],
+        "ladders": ["ladders/toy-loose.json"], "setups": {"single": SINGLE, "best_of_3": BEST}}))
+    (folder / "scores.json").write_text(json.dumps({"cells": []}))
+    (folder / "world.json").write_text(json.dumps({"id": "world-plain", "name": "Plain", "note": None,
+                                                   "expect": expect}))
+    return folder
+
+
+def test_a_pattern_about_short_tasks_carries_the_counts_on_the_first_three_lengths(notes, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    folder = short_world(tmp_path, [["best_of_3", "> on short tasks", "single"], ["best_of_3", ">", "single"]])
+    viewer.export(folder, tmp_path / "out", tmp_path / "no-page", notes)
+    short, longer = read_data(tmp_path / "out" / "data" / "sets.js")[1][0]["world"]["pairs"]
+    assert short["short"] == {"steps": [3, 4, 6], "a": {"wins": 5, "runs": 6}, "b": {"wins": 2, "runs": 6}}
+    assert "short" not in longer
+
+
+def test_the_checkers_pick_on_short_tasks_cannot_be_counted(notes, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    folder = short_world(tmp_path, [["best_of_3 (checker's pick)", "> on short tasks", "single"]])
+    with pytest.raises(ValueError, match="checker's pick"):
+        viewer.export(folder, tmp_path / "out", tmp_path / "no-page", notes)
+    assert not (tmp_path / "out").exists()
+
+
 @pytest.mark.parametrize("change, named", [
     ({"name": "Slips add up"}, "Slips add up"),
     ({"name": "Hard to choose", "note": "Changed."}, "Hard to choose"),             # and the notes do not say so
