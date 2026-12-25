@@ -54,4 +54,5 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-25 | Implementation Lead and Storyteller (builder) | Race front end stage 2 task 2: export of several sets, the worlds' texts, one ruling round | 222,724 | 27 | 7 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Auditor (task reviewer) | Race front end stage 2 task 2 review (export and the worlds' texts) | 149,325 | 11 | 2 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Storyteller (builder) | Race front end stage 2 task 2 fix round 1 (the worlds' texts) | 129,961 | 12 | 2 min (as reported by the tool) | none (no record) | 0 |
-| 2026-12-25 | Auditor (task reviewer) | Race front end stage 2 task 2 fix re-review | n/a (not yet reported) | n/a | n/a | none (no record) | 0 |
+| 2026-12-25 | Auditor (task reviewer) | Race front end stage 2 task 2 fix re-review | 90,017 | 6 | 1 min (as reported by the tool) | none (no record) | 0 |
+| 2026-12-25 | UI/UX Engineer (builder) | Race front end stage 2 task 3: world chooser, world card, race in any set | 273,872 | 52 | 19 min (as reported by the tool) | none (no record) | 0 |
