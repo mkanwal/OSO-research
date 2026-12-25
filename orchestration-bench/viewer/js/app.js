@@ -350,7 +350,7 @@
       if (view !== 'field') return;
       show('race');
       scrollTo(0, left.scroll);
-      if (left.playing && !failed) app.play(); else draw();
+      if (left.playing && !failed && now.u < 1) app.play(); else draw();
       $('see-all').focus({ preventScroll: true });
     },
     speed(x) { now.speed = Number(x) || 1; $('speed').value = String(now.speed); },

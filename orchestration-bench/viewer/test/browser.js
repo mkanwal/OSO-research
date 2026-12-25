@@ -554,6 +554,11 @@ async function allRuns(browser, size) {
   check('"Back to the race" returns to it as it was', now.view === 'race' && now.task === s.task && now.u === s.u && !now.playing
     && await page.locator('#race').isVisible() && !(await page.locator('#field').isVisible()) && (await page.locator('#flight').count()) === 0, now);
   check('its lanes are drawn', (await lit(page)).every((n) => n > 200));
+  await page.evaluate(() => { Race.app.seek(0.999); Race.app.play(); });
+  await page.waitForFunction(() => Race.app.state().u === 1);
+  await page.evaluate(() => { Race.app.field(); Race.app.back(); });
+  now = await state(page);
+  check('a race left just after its end does not start again', now.u === 1 && !now.playing, [now.u, now.playing]);
 
   // Another kind and budget; then a light of the setup that is in no lane.
   await page.click('#see-all');
