@@ -58,3 +58,4 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-25 | UI/UX Engineer (builder) | Race front end stage 2 task 3: world chooser, world card, race in any set | 273,872 | 52 | 19 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Auditor (task reviewer) | Race front end stage 2 task 3 review (drove the page in all six worlds) | 149,873 | 15 | 2 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Implementation Lead (builder) | Race front end stage 2: exporter field naming the two setups of each planted sentence | 86,117 | 7 | 1 min (as reported by the tool) | none (no record) | 0 |
+| 2026-12-25 | UI/UX Engineer (builder) | Race front end stage 2 task 4: all runs in a world, what we set up beside what the scoring says | 244,271 | 54 | 24 min (as reported by the tool) | none (no record) | 0 |
