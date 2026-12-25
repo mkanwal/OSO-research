@@ -1138,11 +1138,13 @@ async function setField(page, size, set) {
   check(`${set.name}: after that, what was changed after a first look`, block === ['What we set up', ...wanted, PLANTED, 'Changed after a first look:', own].join(' '), block);
   const order = await page.evaluate(() => {
     const at = (q) => document.querySelector(q), before = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const tidyWords = (x) => x.replace(/\s+/g, ' ').trim();
     const told = (e) => e.checkVisibility() && !e.closest('[aria-hidden="true"], [inert]'), lights = at('#lights');
     return { told: told(at('#set-up > p')) && told(at('#set-up li')), first: ['#lights', '#labels', '#field-side', '#field-table'].every((q) => before(at('#set-up'), at(q))),
-      focus: document.activeElement === lights, described: document.getElementById(lights.getAttribute('aria-describedby'))?.id ?? null };
+      focus: document.activeElement === lights, described: tidyWords((lights.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? `no #${id}`).join(' ')) };
   });
-  check(`${set.name}: a screen reader meets it before any light or score, and with the lights, where it is put`, order.told && order.first && order.focus && order.described === 'set-up', order);
+  check(`${set.name}: a screen reader meets it before any light or score, and hears with the lights, where it is put, that we set it up and what was changed`,
+    order.told && order.first && order.focus && order.described.replace('look:', 'look: ').replace(/ +/g, ' ') === `${PLANTED} Changed after a first look: ${own}`, order);
   const verdicts = (await page.locator('#verdicts li').evaluateAll((all) => all.map((e) => e.innerText))).map(tidy);
   check(`${set.name}: the verdicts are the scoring's own and no more`, JSON.stringify(verdicts) === JSON.stringify(index.setups.filter((id) => cell.verdicts[id])
     .map((id) => `${SETUPS[id]} ${cell.verdicts[id]}`)), verdicts);
@@ -1531,6 +1533,78 @@ async function planted(browser, size) {
   await context.close();
 }
 
+// A first index that does not load leaves the choice of worlds as the way out: every world in it can be read and clicked.
+async function wayOut(browser) {
+  for (const [width, height] of [[360, 640], [390, 844], [412, 915], [900, 700], [1200, 800], [1440, 900]]) {
+    screen = `${width} x ${height}`;
+    const context = await browser.newContext({ viewport: { width, height } }), page = await context.newPage();
+    await page.route(/^https?:|data\/practice\/index\.js/, (route) => route.abort());
+    await page.goto(page0);
+    await page.locator('#problem').waitFor({ state: 'visible', timeout: 5000 });
+    await page.click('#world');
+    const [wide, inner] = await noSideScroll(page);
+    check('after a first index that does not load, the open list of worlds does not scroll the page sideways', wide <= inner, [wide, inner]);
+    const hidden = await page.locator('#worlds button').evaluateAll((all) => all.filter((e) => {
+      const b = e.getBoundingClientRect(), words = document.createRange();
+      words.selectNodeContents(e);
+      const w = words.getBoundingClientRect(), y = (b.top + b.bottom) / 2;
+      return b.left < 0 || b.right > innerWidth || b.bottom > innerHeight || [w.left + 2, (w.left + w.right) / 2, w.right - 2, (b.left + b.right) / 2].some((x) => document.elementFromPoint(x, y) !== e);
+    }).map((e) => e.textContent));
+    check('and nothing lies over a world in it', hidden.length === 0 && (await page.locator('#worlds button').count()) === 7, hidden);
+    await page.locator('#worlds button', { hasText: 'Plain' }).click();
+    await ready(page);
+    const apart = await page.evaluate(() => { const a = document.querySelector('#worlds').getBoundingClientRect(), b = document.querySelector('#problem').getBoundingClientRect(); return [a.bottom, b.top, b.bottom, innerHeight]; });
+    check('nor over the message, which is whole beside it', apart[0] <= apart[1] && apart[2] <= apart[3], apart);
+    check('a click on Plain brings its race', (await state(page)).set === 'world-plain' && !(await page.locator('#problem').isVisible()));
+    await context.close();
+  }
+}
+
+// What has the keyboard is never under a panel that was left open: Tab through the page, both ways, from each open panel.
+async function uncovered(browser) {
+  for (const [width, height] of [[390, 844], [360, 640], [900, 690]]) {
+    screen = `${width} x ${height}`;
+    const { page, errors, context } = await open(browser, { width, height }, { reducedMotion: 'reduce' });
+    // from the button on, to the end or the start of the page: how many stops there were, and those whose middle is under something else
+    const walk = async (button, key) => {
+      await page.focus(button);
+      if ((await page.getAttribute(button, 'aria-expanded')) !== 'true') await page.keyboard.press('Enter');
+      const under = [], stops = [];
+      for (let i = 0; i < 60; i++) {
+        await page.keyboard.press(key);
+        const at = await page.evaluate(async () => {
+          await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+          const e = document.activeElement;
+          if (e === document.body) return null;
+          const b = e.getBoundingClientRect(), x = (Math.max(b.left, 0) + Math.min(b.right, innerWidth)) / 2, y = (Math.max(b.top, 0) + Math.min(b.bottom, innerHeight)) / 2, top = document.elementFromPoint(x, y);
+          return { name: e.id || e.value || `${e.className} ${e.closest('.lane')?.dataset.setup}`, by: e.contains(top) ? null : top?.closest('[id]')?.id ?? 'out of view' };
+        });
+        if (!at) break;
+        stops.push(at.name);
+        if (at.by) under.push([at.name, at.by]);
+      }
+      await page.evaluate(() => { document.activeElement.blur(); scrollTo(0, 0); });
+      return { stops: stops.length, under };
+    };
+    for (const where of ['Practice run', 'Agents get stuck', 'Agents get stuck, all runs']) {
+      if (where.startsWith('Agents')) await page.evaluate(() => Race.app.set('world-agents-get-stuck'));
+      if (where.startsWith('Agents')) await page.evaluate(() => { if (document.querySelector('#card').hidden) document.querySelector('#about-world').click(); });
+      if (where.endsWith('all runs')) { await page.evaluate(() => Race.app.field()); await page.waitForFunction(() => Race.app.state().field?.settled); }
+      for (const [button, panel] of [['#world', 'the list of worlds'], ['#marks', 'the key'], ['#badge', 'the note of the badge']]) {
+        if (!(await page.locator(button).isVisible())) continue;
+        for (const [key, way] of [['Tab', 'on'], ['Shift+Tab', 'back']]) {
+          const seen = await walk(button, key);
+          check(`${where}: with ${panel} opened, nothing lies over what Tab reaches, ${way}`, (way === 'back' || seen.stops > 5) && seen.under.length === 0, seen);
+          if (panel === 'the list of worlds') check(`${where}: the list of worlds closes when the keyboard leaves it, ${way}`, !(await page.locator('#worlds').isVisible()) && (await page.getAttribute('#world', 'aria-expanded')) === 'false');
+          await page.keyboard.press('Escape');
+        }
+      }
+    }
+    check('no errors on these ways', errors.length === 0, errors);
+    await context.close();
+  }
+}
+
 // The page on small phones and short screens, each with the web fonts and with those of the device.
 async function small(browser) {
   const settled = (page) => page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
@@ -1573,6 +1647,10 @@ async function small(browser) {
           await page.click('#card-close');
         }
         check(`"What the marks mean" is on the first screen, ${where}`, await inScreen(page, '#marks') && (await page.evaluate(() => scrollY)) === 0);
+        if (phone) {
+          const word = await page.evaluate(() => { const e = document.querySelector('#marks'), css = getComputedStyle(e, '::before'), pen = document.createElement('canvas').getContext('2d'); pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`; return [css.content, css.fontSize, pen.measureText('Key').width < e.clientWidth, e.getAttribute('aria-label'), getComputedStyle(document.querySelector('#about')).fontSize]; });
+          check(`its button says "Key", whole, and the line under the title is no smaller than 15 px, ${where}`, JSON.stringify(word) === '["\\"Key\\"","15px",true,"What the marks mean","15px"]', word);
+        }
         await page.click('#marks');
         const key = await goesOn(page, '#marks-note');
         check(`the key is whole, or shows that it goes on, ${where}`, key.ok, key);
@@ -1636,6 +1714,38 @@ async function small(browser) {
         }
         await page.click('#back');
       }
+      if (!phone) {
+        // The card of every world: whole with the web fonts, and where it goes on its buttons can be read and the arrow seen.
+        const cards = await page.evaluate(async () => {
+          const web = [...document.fonts].some((f) => f.status === 'loaded'), over = [], unread = [], card = document.querySelector('#card'), sign = card.querySelector('.cue');
+          sign.style.pointerEvents = 'auto';              // so that a point finds the fade, where it lies over something
+          for (const { id, name, world } of Race.get('sets')) {
+            if (!world) continue;
+            await Race.app.set(id);
+            if (card.hidden) document.querySelector('#about-world').click();
+            for (const more of [false, true]) {
+              if (more) document.querySelector('#more-about').click();
+              else if (card.scrollHeight - card.clientHeight > 1) over.push(name);
+              for (let y = 0; y <= card.scrollHeight - card.clientHeight; y += 6) {
+                card.scrollTop = y;
+                await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+                const end = card.getBoundingClientRect().bottom, cue = sign.checkVisibility({ visibilityProperty: true }) && sign.getBoundingClientRect();
+                for (const b of card.querySelectorAll('#card-buttons button')) {
+                  const words = document.createRange();
+                  words.selectNodeContents(b);
+                  const w = words.getBoundingClientRect();
+                  if (w.top < card.getBoundingClientRect().top || w.bottom > end) continue;
+                  const free = [w.left + 1, w.right - 1].every((x) => document.elementFromPoint(x, (w.top + w.bottom) / 2) === b);
+                  if (!free || (cue && b.getBoundingClientRect().right > cue.right - 14)) unread.push([name, more, y, b.id]);
+                }
+              }
+            }
+          }
+          return { web, over, unread };
+        });
+        check('the card of every world is whole with the web fonts', !cards.web || cards.over.length === 0, cards.over);
+        check('where a card goes on, its fade covers no words of a button, nor a button the arrow', cards.unread.length === 0, cards.unread.slice(0, 6));
+      }
       await context.close();
     }
   }
@@ -1649,7 +1759,7 @@ async function small(browser) {
       screen = `${size.width} px`;
       for (const part of [race, honesty, key, noIndex, access, captions, allRuns, planted, worlds, keyboard]) if (!parts || parts.includes(part.name)) await part(browser, size);
     }
-    if (!parts || parts.includes('small')) await small(browser);
+    for (const part of [wayOut, uncovered, small]) if (!parts || parts.includes(part.name)) await part(browser);
     console.log(parts ? `the checks of ${parts.join(', ')} passed` : 'all checks passed');
   } catch (e) {
     console.error(e.message);

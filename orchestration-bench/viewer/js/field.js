@@ -417,8 +417,9 @@
       const [changed = ''] = world?.changed ?? [], heading = $('set-up-changed').firstElementChild.textContent;
       $('set-up-changed').hidden = !changed;
       $('set-up-changed').lastElementChild.textContent = changed;
-      // the keyboard is put on the lights, past the block, so the lights carry its words for a screen reader
-      if (world) canvas.setAttribute('aria-describedby', 'set-up'); else canvas.removeAttribute('aria-describedby');
+      // the keyboard is put on the lights, past the block, so the lights carry what it must not miss: that we set
+      // the world up, and what was changed. Not the whole block, which is long to listen to each time
+      if (world) canvas.setAttribute('aria-describedby', changed ? 'set-up-honest set-up-changed' : 'set-up-honest'); else canvas.removeAttribute('aria-describedby');
 
       // of each setup, what the scoring says: the verdict, then its note, which belongs to the verdict
       const said = f.verdicts.map((text, i) => [['verdict', text], ['note', f.notes[i]]].filter(([, words]) => words));

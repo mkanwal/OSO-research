@@ -46,6 +46,8 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 }
 .cue::after { content: ''; width: 7px; height: 7px; margin-bottom: 8px; border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .goes-on > .cue { visibility: visible; }
+#card-buttons { position: relative; z-index: 1; }      /* over the fade, which leaves them their words */
+.buttons-at-edge > .cue { justify-content: flex-end; font-size: 0; }        /* its words would lie under them: the arrow alone, at their right */
 #marks-note .cue { bottom: -18px; }       /* the panel's own padding, which would lift it */
 .lane header:has(#badge-note) { z-index: 2; }
 
@@ -73,7 +75,7 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 #card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #card h2 { font: 600 25px/1.1 var(--label); text-shadow: 0 0 18px rgb(232 238 252 / 45%); }
 #card h3 { font: 500 15px/1.35 var(--label); color: var(--dim); margin-bottom: 2px; }
-#card button { flex: none; border: 1px solid var(--line); font: 500 15px/1.35 var(--label); }
+#card button { flex: none; border: 1px solid var(--line); background: var(--bg); font: 500 15px/1.35 var(--label); }
 #card-about { margin: 8px 0 14px; }
 #card-setup { border: 1px dashed var(--dim); border-radius: 4px; padding: 12px 14px; }
 #card-planted { list-style: none; padding: 0; }
@@ -153,7 +155,8 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 }
 #captions-toggle[aria-pressed="true"]::before { background: var(--ink); border-color: var(--ink); box-shadow: 0 0 8px var(--ink); }
 #captions-toggle[aria-pressed="false"] { color: var(--dim); }
-#problem { position: fixed; inset: auto 16px 76px; z-index: 5; background: var(--bg); border: 1px solid var(--bad); padding: 14px; font: 400 16px/1.4 var(--text); }
+#problem { position: fixed; inset: auto 16px 76px; z-index: 2; background: var(--bg); border: 1px solid var(--bad); padding: 14px; font: 400 16px/1.4 var(--text); }     /* under the open list of worlds */
+.focusing #problem { z-index: 5; }
 
 @media (hover: hover) {
   #worlds button:hover { background: var(--line); }
@@ -245,6 +248,7 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #levels { flex-wrap: wrap; }              /* on a screen narrower than eight of its buttons */
   #transport:has(> #marks-note:not([hidden])) { z-index: 5; }
   #top:has(#about-world:not([hidden])) #where { flex-basis: 100%; }      /* in a world the clock stands beside the button for its card */
+  .no-set #where { flex-basis: 100%; }                                    /* without the badge beside the title, its list would run off the screen */
   .field #top:has(#about-world:not([hidden])) #badge { order: 1; }       /* and in its all runs the two buttons share a row */
   .field #about-world { order: 2; }
   #marks-note { position: absolute; inset: auto 0 100%; max-height: calc(100dvh - 57px); border-block: 1px solid var(--dim); border-bottom-color: var(--line); }     /* on the play bar, over the lanes while it is open */
@@ -276,21 +280,22 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #picked button { flex: 0 1 auto; }
 }
 
-/* A phone held upright has room in the play bar for the sign of the key alone; its name is the same. */
+/* A phone held upright has room in the play bar for a short word alone; the name of the button is the same. */
 @media (max-width: 599.98px) {
   #marks { width: 44px; padding: 0; font-size: 0; }
-  #marks::before { content: '?'; font-size: 20px; font-weight: 600; }
+  #marks::before { content: 'Key'; font-size: 15px; }
 }
 @media (max-width: 389.98px) {
   #levels { margin-inline: -12px; }         /* eight buttons of 44 px */
-  #about { font-size: 14px; }
-  #top .badge { padding: 0 10px; }
+  #top { column-gap: 8px; }
+  #top .badge { padding: 0 6px; }           /* so that the line under the title, at 15 px, mostly keeps to one line */
   body:not(.field) #what { flex: 1 1 calc(100% - 170px); min-width: 0; }     /* the badge stays beside the title */
 }
 
 /* Big screen: three tracks above one another, all in view, with captions and outcomes beside them. */
 @media (min-width: 900px) {
   #problem { inset: 118px auto auto var(--edge); }           /* clear of the play button and the lane labels */
+  .no-set #problem { inset: auto auto 76px var(--edge); }    /* no lanes: over Play, which tries again, and clear of the open list of worlds */
   :root { --edge: 28px; }
   body { display: flex; flex-direction: column; height: 100dvh; min-height: 690px; }
   #top { justify-content: flex-start; gap: 0 20px; padding-block: 8px; }
@@ -339,16 +344,17 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #map-note { grid-area: side; align-self: end; padding: 0 var(--edge) 12px 23px; }
   #marks-note li + li { margin-top: 5px; }
   #marks { grid-area: reading; margin: 6px var(--edge) 6px 23px; }
-  @media (max-height: 759.98px) {           /* a short screen: closer lines, so that what was changed is in view too */
-    #race > #card { padding-block: 4px 14px; line-height: 1.33; }
+  @media (max-height: 799.98px) {           /* a short screen: closer lines, so that what was changed is in view too */
+    #race > #card { padding-block: 4px 6px; line-height: 1.3; }
+    #card .cue { bottom: -6px; }
     #card h2 { font-size: 21px; }
     #race > #card #card-about { margin: 2px 0 8px; }
-    #race > #card #card-setup { padding: 5px 14px; }
+    #race > #card #card-setup { padding: 4px 14px; }
     #race > #card #card-planted li + li { margin-top: 4px; }
-    #race > #card #card-note { margin-top: 6px; padding-top: 6px; }
-    #race > #card #card-changed { margin-top: 7px; }
+    #race > #card #card-note { margin-top: 5px; padding-top: 5px; }
+    #race > #card #card-changed { margin-top: 6px; }
     #race > #card #card-changed h3 { margin: 0; }
-    #race > #card #card-buttons { margin-top: 10px; }
+    #race > #card #card-buttons { margin-top: 8px; }
   }
   #marks-note { grid-area: side; z-index: 2; border-left: 1px solid var(--dim); padding-left: 22px; border-bottom: 1px solid var(--line); }       /* over the captions and results beside the lanes, never over a lane */
   #choose { grid-area: choose; align-items: end; flex-wrap: nowrap; gap: 28px; padding-block: 8px 16px; }

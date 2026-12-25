@@ -12,6 +12,7 @@
   const NUDGE = 0.02;                       // share of the race that an arrow key moves
   const SPILL = 48;                         // a lane's canvas reaches this far above and below its box, for the glow
   const RETELL = 1000;                      // ms between the texts a screen reader finds in a lane, while playing
+  const CUE = 42;                           // px at the lower edge of a panel that its cue takes, as in style.css
   const REMEMBERED = 'race-captions';       // where this browser keeps whether captions are off
   // shown until the first caption of a race
   const INTRO = "Each moving light is an agent at work. A hollow light is an answer being checked. The burning line is the team's money.";
@@ -556,6 +557,15 @@
     opener = note = null;
   }
 
+  // What has the keyboard is never under an open panel: one that lies over it closes, and the choice of worlds, as a list
+  // of choices does, as soon as the keyboard leaves it.
+  function uncover() {
+    const on = document.activeElement;
+    if (!opener || on === opener || on === document.body || note.contains(on)) return;
+    const a = on.getBoundingClientRect(), b = note.getBoundingClientRect();
+    if (note === $('worlds') || (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top)) closeNote();
+  }
+
   function drawKey() {                      // each time it opens, as the screen may have changed
     $('marks-note').querySelector('ul').replaceChildren(...Race.marks.map((mark) => {
       const sample = make('canvas', { role: 'img', ariaLabel: mark.name });
@@ -564,8 +574,11 @@
     }));
   }
 
-  // A panel that is taller than its place says so at its lower edge, until its end is in view.
+  // A panel that is taller than its place says so at its lower edge, until its end is in view. Beside the card's buttons
+  // there is room for the arrow alone.
   function cue(panel) {
+    const buttons = panel.querySelector('#card-buttons')?.getBoundingClientRect(), end = panel.getBoundingClientRect().bottom;
+    panel.classList.toggle('buttons-at-edge', !!buttons && buttons.top < end && buttons.bottom > end - CUE);
     panel.classList.toggle('goes-on', panel.scrollHeight - panel.clientHeight - panel.scrollTop > 8);
   }
 
@@ -636,6 +649,8 @@
     }
     $('marks').addEventListener('click', (e) => (opener === e.currentTarget ? closeNote(true) : openNote(e.currentTarget, $('marks-note'))));
     for (const id of ['badge-close', 'marks-close']) $(id).addEventListener('click', () => closeNote(true));
+    // at once, and again when the browser has scrolled to what the keyboard reached
+    document.addEventListener('focusin', () => { uncover(); requestAnimationFrame(uncover); });
     // before anything else on the page hears of the key, which would act on it too
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !opener) return;

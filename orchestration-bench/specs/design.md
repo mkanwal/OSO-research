@@ -58,7 +58,7 @@ A **set** is one run folder on the page: `Practice run` (stage 1's runs), or a p
 | All runs: line through a row | the share that finished at each level |
 | All runs: bar under the rows | the range of the score; a dot is its middle, shown only where the range is narrow; an arrow means it goes on past the levels |
 
-The race has a key to these marks: the button `What the marks mean`, beside the play bar on the big screen and in the play bar on a phone. Under 600 px wide it shows only `?`; its name for a screen reader stays `What the marks mean`. The key has one entry for each mark of the race in the table above, with a sample drawn by the lanes' own brushes and a few words (`Race.marks` in `viewer/js/draw.js`). `viewer/test/browser.js` reads the table above and fails if the key and the table name different marks. On the big screen the key lies over the captions and results beside the lanes, never over a lane; on a phone it lies over the lower lanes, on the play bar, and in a full screen lane too. The race goes on under it. Where it does not fit it scrolls, and says `More below`.
+The race has a key to these marks: the button `What the marks mean`, beside the play bar on the big screen and in the play bar on a phone. Under 600 px wide it shows only the word `Key`; its name for a screen reader stays `What the marks mean`. The key has one entry for each mark of the race in the table above, with a sample drawn by the lanes' own brushes and a few words (`Race.marks` in `viewer/js/draw.js`). `viewer/test/browser.js` reads the table above and fails if the key and the table name different marks. On the big screen the key lies over the captions and results beside the lanes, never over a lane; on a phone it lies over the lower lanes, on the play bar, and in a full screen lane too. The race goes on under it. Where it does not fit it scrolls, and says `More below`, as the card of a world does; where the card's buttons are at its lower edge, an arrow alone stands beside them, so that nothing lies over their words.
 
 The log holds a call's cost once, at its end. While a call is running, the dollars shown, in the lane, in the list and as the burning line, are that cost spread evenly over the call.
 
@@ -84,6 +84,7 @@ The log holds a call's cost once, at its end. While a call is running, the dolla
 - The other texts about a world come from `configs/world-notes.json` (plain words) and `configs/practice-worlds.json` (the recorded note), never from the page's code.
 - Under `What the scoring says`, in the report's own words: `"Not resolved" means these runs cannot tell, not that the two are equal.` Where `scores.json` has notes on a setup, they follow its verdict, there and in the table: `The scoring's note: organisation and model choice together.`
 - If the index does not load: `The recorded runs could not be loaded. Reload the page.` The badge and the empty race are then hidden.
+- If the runs of one set do not load: `These runs could not be loaded.` Without its index only this, `World` and Play (which tries again) stay. The message stands over the play bar there, clear of the open list of worlds; elsewhere the open list lies over it.
 - By the map, when the run hid the steps: `Agents are not shown these steps.`
 - Only the scoring's own verdict text may say that a setup is better or worse. No caption or label does.
 
@@ -91,12 +92,13 @@ The log holds a call's cost once, at its end. While a call is running, the dolla
 
 - Space plays and pauses; the left and right arrows move the time by 2%. In all runs the arrows move among the lights, Enter watches the chosen run, Escape lets it go.
 - The note is a small panel after its badge. Its button, the badge or Escape closes it, and the focus returns to the badge. The key to the marks works the same way, from its own button, and only one of the two is open at a time. Escape closes the note first, then a full screen lane.
-- When a card opens by itself the keyboard is put on its name, so that a screen reader reads it. From there Tab goes through the card, then the lanes. In all runs the keyboard is put on the lights, which carry the block `What we set up` as their description.
+- No open panel covers what has the keyboard (WCAG 2.2, 2.4.11). The choice of worlds closes as soon as the keyboard leaves it. The note and the key stay open while the keyboard is on something beside them, such as Play, and close when it reaches something they lie over.
+- When a card opens by itself the keyboard is put on its name, so that a screen reader reads it. From there Tab goes through the card, then the lanes. In all runs the keyboard is put on the lights, which carry the fixed sentence and the first sentence of what was changed as their description, not the whole block, which is long to listen to each time.
 - Every control has a name and shows a 2 px ring in `--ink` when reached by keyboard.
 - The maps are pictures, so each lane also has a text: the team, the steps right (for the tries, each try's too), red rings and the crosses of a failed final check in words (`1 step looks right but is wrong`), each try that stopped as `out of money`, the warning under the map (`Try 1: too little left for the next call`) while it shows, and once over the outcome, the try handed in and the checker's pick. The brief cross for a wrong answer caught during the race is not in this text; a caption may tell of one in a lane, not of each. The text changes at most once a second while playing, so at 4 times the speed it can miss a warning, and at once on a pause or a jump. It is not read out by itself; the captions are.
 - All runs has a table of how the runs ended, with the scoring's verdicts and notes (`Show as a table`).
 - Contrast on `--bg`: ink 16.9, dim 5.7, the teams 11.2, 11.0, 7.6 and 7.2, red 6.5. The target is 4.5. `viewer/test/browser.js` measures two kinds of text, on both screens, and the lowest of each is 5.7. Page text: as styled, in a race, at its end with the note open and with the key open, with the choice of worlds open, in a phone's full screen lane, in all runs with the table, and for each of the six worlds with its card open to the end, at the end of a race, and in all runs with the table and the card. Words drawn in the maps (`manager`, `Try 1, handed in`): colour and transparency as drawn, against `--bg`, at the start, half way and the end of one race of every kind, budget and level of all seven sets, finished and unfinished lanes included. All runs draws no words in its picture. Not measured: words against a light or line that may pass behind them, and text while it fades in.
-- The same script checks the order of Tab through the choice of worlds, the card and the key, and in each world that every control can be reached and shows its ring and that each lane is told in words.
+- The same script checks the order of Tab through the choice of worlds, the card and the key, and in each world that every control can be reached and shows its ring and that each lane is told in words. It goes through the page with Tab, both ways, from the open choice of worlds, key and note, at 390x844, 360x640 and 900x690, and requires that nothing lies over the middle of what is reached.
 
 ### Reduced motion
 
@@ -191,10 +193,8 @@ Each script was tried on copies of the page with one thing wrong, and reported e
 - Maps of 40 steps are dense on a phone, most of all the three tries; the full screen helps.
 - "Loose" and "tight" are not explained on the page.
 - On a phone the scores, the whole block `What we set up` and the verdicts of all runs are below the first screen, and some levels are off to the side until scrolled.
-- On a phone the open choice of worlds, and the open key, stay open when Tab goes on past them, and cover the control that has the keyboard (WCAG 2.2, 2.4.11). Found by the checks of 2026-12-25, not yet mended.
-- `?` in the phone's play bar is less clear than words.
+- The word `Key` on the phone is not in that button's spoken name, `What the marks mean`, so a person who uses the page by voice cannot call it by what they see (WCAG 2.5.3).
 - In all runs on a phone the badge is shown after the `World` button and reached before it; a screen reader hears the fixed sentence twice there.
-- The description of the lights is the whole block, long to listen to.
 - With all runs and the card open on the big screen, what was changed is shown twice.
 - The recorded notes show setup ids and settings' names, as they are word for word.
 - `--t4` stands for a different setup in `Practice run` and in Long conversations tire (`specs/style.md`). A set with five setups would need a fifth colour.
