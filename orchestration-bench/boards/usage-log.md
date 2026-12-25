@@ -28,3 +28,6 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-25 | Implementation Lead (builder) | Race front end task 3: lane state and map layout | 117,927 | 17 | 3 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Auditor (task reviewer) | Race front end task 3 review | 93,083 | 4 | under 1 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | UI/UX Engineer (builder) | Race front end task 4: the race view | 205,146 | 40 | 9 min (as reported by the tool) | none (no record) | 0 |
+| 2026-12-25 | Implementation Lead (builder) | Race front end task 3 fix round 1 (fuse flicker) | 81,368 | 6 | under 1 min (as reported by the tool) | none (no record) | 0 |
+| 2026-12-25 | Auditor (task reviewer) | Race front end task 3 fix re-review | 76,445 | 3 | under 1 min (as reported by the tool) | none (no record) | 0 |
+| 2026-12-25 | Auditor (task reviewer) | Race front end task 4 review (the race view) | 139,020 | 14 | 2 min (as reported by the tool) | none (no record) | 0 |
