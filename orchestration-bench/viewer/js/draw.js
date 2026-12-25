@@ -1,7 +1,7 @@
 // Draws one lane on a canvas: the map as a circuit, agents as moving lights, money as a burning fuse.
 //   Race.laneLayout(kind, nodes, w, h)      where the copies of the map, the traces and the fuses go
 //   Race.effects(timeline, t, rate, after)  what has just happened at time t, and how long ago
-//   Race.drawLane(ctx, box, nodes, layout, state, team)
+//   Race.drawLane(ctx, box, nodes, layout, state, team)   -> what it drew, for the tests
 // Every light stands for something in the log. All motion follows the playback time, so a paused race is still.
 (() => {
   const INK = '#e8eefc', DIM = '#7d8aa8', LINE = '#243049', BG = '#070b16', BAD = '#ff5c5c', WHITE = '#ffffff';
@@ -9,7 +9,7 @@
   const RIGHT = 1, LOOKS_RIGHT = 2, WRONG = 3, BROKEN = 4;
   const FLIGHT = 0.42;                                     // share of a call spent travelling to its step
   const LIT_FOR = 0.9, WRONG_FOR = 0.75, BREAK_FOR = 1.3;  // seconds of playback that an event stays visible
-  const PULSE_FOR = 1.1, REST_FOR = 0.45, WARN_FOR = 2.5, SURGE_FOR = 1.5;
+  const PULSE_FOR = 1.1, WARN_FOR = 2.5, SURGE_FOR = 1.5;
 
   const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (2 - 2 * x) ** 3 / 2);
   const between = (a, b, k) => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k });
@@ -105,6 +105,7 @@
       return {
         x, y, w: cw, h: ch, points, fuse, label,
         r: Race.clamp(map.minGap * 0.26, 2.6, thin ? 4.4 : 6),
+        start: { x: x - 6, y: y + ch / 2 },                 // for an agent at work that has had no step yet
         traces: edges.map(([a, b]) => {
           const others = points.filter((_, i) => i !== a && i !== b);
           return { a, b, path: route(points[a], points[b], others, y + 2, y + ch - 2) };
@@ -136,11 +137,9 @@
 
   // `rate` is seconds of playback for one simulated second; `after` is playback time since the race ended.
   Race.effects = (timeline, t, rate, after = 0) => {
-    const fx = { lit: [], wrong: [], broke: [], rest: [], pulses: [], warned: null, ended: null, tries: [] };
+    const fx = { lit: [], wrong: [], broke: [], pulses: [], warned: null, ended: null, tries: [] };
     if (!timeline) return fx;
     const age = (when) => (t - when) * rate + after;
-    const last = new Map();                                 // agent -> its latest call that has ended, and its step
-    const busy = new Set();
     const tried = timeline.fuses.map(() => ({ until: 0, refused: false }));
     for (const e of timeline.ev) {
       if (e[0] === 'c') {
@@ -157,10 +156,7 @@
       if (e[1] > t) continue;
       if (e[0] === 'c') {
         const [, , until, i, , targets] = e;
-        const at = targets.length ? targets[0] : last.get(i)?.at ?? null;
-        if (until > t) { busy.add(i); continue; }
-        last.set(i, { at, until });
-        if (timeline.agents[i].role === 'manager' && !targets.length && age(until) < PULSE_FOR) fx.pulses.push(age(until));
+        if (until <= t && timeline.agents[i].role === 'manager' && !targets.length && age(until) < PULSE_FOR) fx.pulses.push(age(until));
       } else if (e[0] === 'k') {
         const [, when, , scope, final, ok, changed] = e;
         if (final && !ok && age(when) < BREAK_FOR) fx.broke.push({ scope, age: age(when) });
@@ -172,12 +168,8 @@
         fx.warned = { try: timeline.agents[e[2]].try };
       }
     }
-    // An agent whose call has just ended waits at its step while its work is checked.
-    for (const [i, { at, until }] of last) {
-      const { role, try: own } = timeline.agents[i];
-      if (!busy.has(i) && at !== null && age(until) < REST_FOR) fx.rest.push({ i, role, try: own, at, age: age(until) });
-    }
-    fx.tries = tried.map((x) => ({ ended: t >= x.until, refused: x.refused }));
+    // `early`: the try ended before the run did, so it was already dim when the lane ended
+    fx.tries = tried.map((x) => ({ ended: t >= x.until, early: x.until < timeline.wall, refused: x.refused }));
     if (t >= timeline.wall) fx.ended = age(timeline.wall);
     return fx;
   };
@@ -270,7 +262,11 @@
 
   const lit = (s) => s === RIGHT || s === LOOKS_RIGHT;
 
-  function drawMap(ctx, copy, steps, last, colour, fx, scope) {
+  // `drawn` notes the marks that stand for something, where they are drawn, and by name the effects that move by
+  // themselves. With reduced motion there must be none of those.
+  const moves = (drawn, effect) => { if (!drawn.effects.includes(effect)) drawn.effects.push(effect); };
+
+  function drawMap(ctx, copy, steps, last, colour, fx, scope, drawn) {
     const { points, traces, r } = copy;
     for (const { a, b, path } of traces) if (!(lit(steps[a]) && lit(steps[b]))) line(ctx, path.points, LINE, 1.3);
     points.forEach((p, i) => {
@@ -285,19 +281,28 @@
     points.forEach((p, i) => {
       if (lit(steps[i])) dot(ctx, p, r, colour);
       if (i === last) ring(ctx, p, r + 3.4, lit(steps[i]) ? colour : DIM, 1, 0.8);         // the whole answer
-      if (steps[i] === LOOKS_RIGHT) ring(ctx, p, r + (i === last ? 6 : 3), BAD, 1.5);
-      if (steps[i] === BROKEN) cross(ctx, p, r + 0.5);
+      if (steps[i] === LOOKS_RIGHT) {
+        ring(ctx, p, r + (i === last ? 6 : 3), BAD, 1.5);
+        drawn.redRings.push([scope, i]);
+      }
+      if (steps[i] === BROKEN) {
+        cross(ctx, p, r + 0.5);
+        drawn.crosses.push([scope, i]);
+      }
     });
     add(ctx, () => {
       for (const { scope: s, node, age } of fx.lit) {
         if (s !== scope || !lit(steps[node])) continue;
         const k = age / LIT_FOR, p = points[node];
         glow(ctx, p, r * (4 + 5 * k), WHITE, 0.8 * (1 - k) ** 2);
-        if (fx.motion) ring(ctx, p, r + 22 * (1 - (1 - k) ** 3), colour, 1.6, 1 - k);
+        if (!fx.motion) continue;
+        ring(ctx, p, r + 22 * (1 - (1 - k) ** 3), colour, 1.6, 1 - k);
+        moves(drawn, 'burst');
       }
     });
     for (const { scope: s, age } of fx.broke) {
       if (s !== scope || !fx.motion) continue;
+      moves(drawn, 'break');
       add(ctx, () => points.forEach((p, i) => { if (steps[i] === BROKEN) glow(ctx, p, r * 8, BAD, (1 - age / BREAK_FOR) ** 2); }));
     }
   }
@@ -313,7 +318,8 @@
   }
 
   // The finish: one sweep of light through the finished circuit.
-  function surge(ctx, copy, colour, age) {
+  function surge(ctx, copy, colour, age, drawn) {
+    moves(drawn, 'surge');
     const k = age / SURGE_FOR, front = copy.x - 80 + (copy.w + 160) * k;
     add(ctx, () => copy.points.forEach((p) => {
       const near = Math.max(0, 1 - Math.abs(p.x - front) / 80);
@@ -326,8 +332,9 @@
     return copy.traces.find((x) => x.a === from && x.b === to)?.path ?? hop(copy.points[from], copy.points[to]);
   }
 
-  function light(ctx, at, r, colour, alpha, phase) {        // an agent
-    const breath = 1 + 0.16 * Math.sin(phase * 7);
+  function light(ctx, at, r, colour, alpha, fx, seed, drawn) {   // an agent at work
+    const breath = fx.motion ? 1 + 0.16 * Math.sin((fx.phase + seed * 0.9) * 7) : 1;
+    if (fx.motion) moves(drawn, 'breath');
     add(ctx, () => {
       glow(ctx, at, r * 7 * breath, colour, 0.75 * alpha);
       glow(ctx, at, r * 3, WHITE, 0.8 * alpha);
@@ -335,17 +342,31 @@
     dot(ctx, at, Math.max(2.4, r * 0.62), WHITE, alpha);
   }
 
-  function drawAgent(ctx, copy, home, steps, agent, colour, fx) {
-    const { points, traces } = copy, r = Math.max(3.4, copy.r);
-    const phase = fx.motion ? fx.phase + agent.i * 0.9 : 0;
-    const to = agent.to ?? agent.from;
-    if (to === null || agent.role === 'manager') return;    // at home, drawn there
-    const start = agent.from !== null ? points[agent.from] : home;
-    const flies = start && (agent.from === null || agent.from !== to);
+  function hollow(ctx, at, r, colour) {                     // an agent whose work is being checked
+    add(ctx, () => glow(ctx, at, r * 6, colour, 0.6));
+    dot(ctx, at, r, BG);
+    ring(ctx, at, r, WHITE, 2, 0.9);                        // as large as the step, so that it does not seem to go out
+  }
+
+  function drawAgent(ctx, copy, home, steps, agent, colour, fx, drawn) {
+    if (agent.role === 'manager') return;                   // at home, drawn there
+    const { points, traces } = copy, r = Math.max(3.4, copy.r), { from, to } = agent;
+    const note = { i: agent.i, look: 'working', ring: false, charging: 0 };
+    drawn.agents.push(note);
+    if (agent.checking || to === null) {                    // where it is, and nothing more: no step is being worked on
+      const place = points[to ?? from] ?? home ?? copy.start;
+      note.look = agent.checking ? 'checking' : 'no step';
+      if (agent.checking) hollow(ctx, place, r, colour);
+      else light(ctx, place, r, colour, 1, fx, agent.i, drawn);
+      return;
+    }
+    const start = from !== null ? points[from] : home;
+    const flies = start && from !== to;
     const flown = flies ? Math.min(1, agent.p / FLIGHT) : 1;
     const work = flies ? Math.max(0, (agent.p - FLIGHT) / (1 - FLIGHT)) : agent.p;
     if (flown < 1) {
-      const path = agent.from === null ? hop(home, points[to]) : traceTo(copy, agent.from, to);
+      const path = from === null ? hop(home, points[to]) : traceTo(copy, from, to);
+      note.look = 'on its way';
       const k = ease(flown), tail = Math.max(0, k - 0.4 * Math.sin(Math.PI * flown));
       add(ctx, () => {
         for (let i = 0; i < 6; i++) {
@@ -353,28 +374,36 @@
           line(ctx, stretch(path, a, b), colour, 1 + i * 0.55, ((i + 1) / 6) ** 1.6);
         }
       });
-      light(ctx, along(path, k), r, colour, 1, phase);
+      light(ctx, along(path, k), r, colour, 1, fx, agent.i, drawn);
       return;
     }
     // The traces from the steps it builds on charge up as the call runs, and a ring closes around the step.
     add(ctx, () => {
-      for (const x of traces) if (x.b === to && lit(steps[x.a]) && !lit(steps[to])) live(ctx, stretch(x.path, 0, work), colour, 0.7, 1.4);
+      for (const x of traces) {
+        if (x.b !== to || !lit(steps[x.a]) || lit(steps[to])) continue;
+        live(ctx, stretch(x.path, 0, work), colour, 0.7, 1.4);
+        note.charging += 1;
+      }
     });
+    note.ring = true;
     ring(ctx, points[to], r + 5, colour, 1.6, 0.95, work);
-    light(ctx, points[to], r, colour, Math.min(1, 0.35 + agent.p * 6), phase);
+    light(ctx, points[to], r, colour, Math.min(1, 0.35 + agent.p * 6), fx, agent.i, drawn);
   }
 
-  function drawManager(ctx, home, agents, colour, fx) {
-    const call = agents.find((a) => a.role === 'manager');
+  // Between its calls the manager has no step to wait at, and its next check comes only after its workers' calls,
+  // so then it is drawn at rest, `checking` or not.
+  function drawManager(ctx, home, agents, colour, fx, drawn) {
+    const call = agents.find((a) => a.role === 'manager' && !a.checking);
     for (const age of fx.pulses) {
       if (!fx.motion) break;
+      moves(drawn, 'pulse');
       const k = age / PULSE_FOR;
       add(ctx, () => { for (const lag of [0, 14, 28]) ring(ctx, home, 10 + 74 * (1 - (1 - k) ** 2) - lag, colour, 1.6, (1 - k) * 0.8); });
     }
     ring(ctx, home, 11, call ? colour : DIM, 1.2, 0.9);
     if (call) {
       ring(ctx, home, 15, colour, 1.8, 1, call.p);
-      light(ctx, home, 5.2, colour, 1, fx.motion ? fx.phase : 0);
+      light(ctx, home, 5.2, colour, 1, fx, 0, drawn);
     } else dot(ctx, home, 4, colour, 0.75);
     ctx.fillStyle = DIM;
     ctx.font = '500 12px "Chakra Petch", ui-sans-serif, system-ui, sans-serif';
@@ -384,20 +413,25 @@
 
   const chance = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };
 
-  function drawFuse(ctx, fuse, share, burning, flicker, colour, fx, seed) {
+  // `out`: the team has stopped for lack of money, so what is left of its fuse no longer glows.
+  function drawFuse(ctx, fuse, share, burning, flicker, out, colour, fx, seed, drawn) {
     const { x, y, w } = fuse, end = { x: x + w * share, y };
     ctx.setLineDash([1.5, 5]);
     line(ctx, [{ x: x + w * share, y }, { x: x + w, y }], DIM, 1.4, 0.55);                  // what has burnt away
     ctx.setLineDash([]);
+    drawn.fuses.push({ share, flicker, lit: share > 0.002 && !out });
     if (share <= 0.002) return;
+    if (out) { line(ctx, [{ x, y }, end], DIM, 2.6); return; }
     const beat = Math.floor(fx.phase * 16);
     const dip = flicker ? (fx.motion ? 0.25 + 0.6 * (beat % 2) : 0.55) : 1;
+    if (flicker && fx.motion) moves(drawn, 'flicker');
     add(ctx, () => live(ctx, [{ x, y }, end], colour, dip, 2.6));
     if (fx.ended !== null) return;
     add(ctx, () => {
       glow(ctx, end, burning ? 17 : 9, colour, 0.9 * dip);
       glow(ctx, end, burning ? 9 : 5, WHITE, dip);
       if (!burning || !fx.motion) return;
+      moves(drawn, 'sparks');
       for (let i = 0; i < 9; i++) {                         // sparks thrown while a call is being paid for
         // each spark flies off, slows, drops a little and fades
         const life = fx.phase * (1.6 + chance(i + seed)) + i / 7, n = Math.floor(life) * 7 + i + seed * 100, k = life % 1;
@@ -423,7 +457,7 @@
 
   // `layout` is from Race.laneLayout; `state` is from Race.stateAt, with `fuses` (dollars) and `fx` added.
   Race.drawLane = (ctx, box, nodes, layout, state, team) => {
-    const fx = state.fx;
+    const fx = state.fx, drawn = { redRings: [], crosses: [], outlined: null, agents: [], fuses: [], bright: [], effects: [] };
     ctx.save();
     ctx.translate(box.x, box.y);
     ctx.lineCap = ctx.lineJoin = 'round';
@@ -432,28 +466,26 @@
     layout.copies.forEach((copy, i) => {
       if (state.missing) {
         ctx.globalAlpha = 0.4;
-        drawMap(ctx, copy, state.steps[0], nodes.length - 1, team, fx, i);
+        drawMap(ctx, copy, state.steps[0], nodes.length - 1, team, fx, i, drawn);
         ctx.globalAlpha = 1;
         return;
       }
       const several = layout.copies.length > 1;
       const mine = several ? state.agents.filter((a) => a.try === i) : state.agents;
-      const resting = fx.rest.filter((a) => !several || a.try === i);
       const picked = several && state.picked.includes(i);
-      let bright = 1 - settled * (picked ? 0 : several ? 0.62 : state.outcome === 0 ? 0.25 : 0.45);
-      if (several && !state.over && fx.tries[i].ended) bright = 0.5;
+      const last = picked ? 1 : several ? 0.38 : state.outcome === 0 ? 0.75 : 0.55;         // how bright it ends up
+      const before = several && fx.tries[i].ended && (!state.over || fx.tries[i].early) ? 0.5 : 1;
+      const bright = before + (last - before) * settled;
       ctx.globalAlpha = bright;
-      drawMap(ctx, copy, state.steps[i], nodes.length - 1, team, fx, i);
-      if (state.outcome === 0 && (!several || picked) && fx.motion && fx.ended < SURGE_FOR) surge(ctx, copy, team, fx.ended);
-      if (layout.home) drawManager(ctx, layout.home, state.agents, team, fx);
-      for (const a of resting) {
-        const at = copy.points[a.at];
-        light(ctx, at, Math.max(3.4, copy.r), team, 1 - a.age / REST_FOR, 0);
-      }
-      for (const a of mine) drawAgent(ctx, copy, layout.home, state.steps[i], a, team, fx);
+      drawn.bright.push(bright);
+      drawMap(ctx, copy, state.steps[i], nodes.length - 1, team, fx, i, drawn);
+      if (state.outcome === 0 && (!several || picked) && fx.motion && fx.ended < SURGE_FOR) surge(ctx, copy, team, fx.ended, drawn);
+      if (layout.home) drawManager(ctx, layout.home, state.agents, team, fx, drawn);
+      for (const a of mine) drawAgent(ctx, copy, layout.home, state.steps[i], a, team, fx, drawn);
       drawCaught(ctx, copy, state.steps[i], fx, i);
       const share = Math.max(0, 1 - state.spent[i] / state.fuses[i]);
-      drawFuse(ctx, copy.fuse, share, mine.length > 0, state.flicker[i], team, fx, i);
+      const paying = mine.some((a) => !a.checking), out = state.outcome === 2 && !state.flicker[i];
+      drawFuse(ctx, copy.fuse, share, paying, state.flicker[i], out, team, fx, i, drawn);
       ctx.globalAlpha = 1;
       if (copy.label) words(ctx, copy.label, i, state, fx);
       if (several && state.over && state.checker === i && !picked) {
@@ -462,9 +494,11 @@
         ctx.lineWidth = 1.2;
         ctx.strokeRect(copy.x - 4, copy.y, copy.w + 8, copy.h - 1);
         ctx.setLineDash([]);
+        drawn.outlined = i;
       }
     });
     ctx.restore();
+    return drawn;
   };
 })();
 

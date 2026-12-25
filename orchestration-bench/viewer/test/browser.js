@@ -62,6 +62,17 @@ async function race(browser, size) {
     .map((e) => [e.id || e.textContent.trim() || e.className, e.getBoundingClientRect()])
     .filter(([, r]) => r.width < 44 || r.height < 44).map(([n, r]) => [n, r.width, r.height]));
   check('every control is at least 44 px', small.length === 0, small);
+  const opens = await page.locator('.lane .open').evaluateAll((all) => all.map((b) => b.disabled));
+  check(phone ? 'lanes can be opened' : 'lanes are no stop for the keyboard', opens.every((off) => off === !phone), opens);
+  check('the page says agents do not see the steps',
+    (await page.locator('#map-note').textContent()) === 'Agents are not shown these steps.');
+  const toggle = page.locator('#captions-toggle');
+  const names = [];
+  for (const shown of [false, true]) {
+    await toggle.click();
+    names.push([await toggle.textContent(), await toggle.getAttribute('aria-pressed'), await page.locator('#caption').isVisible() === shown]);
+  }
+  check('the captions button keeps its name', JSON.stringify(names) === '[["Captions","false",true],["Captions","true",true]]', names);
 
   const before = s.u;
   await page.waitForFunction((u) => Race.app.state().u > u, before, { timeout: 5000 });
@@ -89,6 +100,12 @@ async function race(browser, size) {
   await page.evaluate(() => Race.app.seek(0.5));
   await page.waitForFunction(() => { const x = Race.app.state(); return x.steps === 40 && x.lanes.length === 3; });
   await page.waitForTimeout(150);
+  const cut = await page.evaluate(() => [...document.querySelectorAll('.lane .who')].filter((e) => {
+    const css = getComputedStyle(e), pen = document.createElement('canvas').getContext('2d');
+    pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+    return pen.measureText(e.selectedOptions[0].text).width > e.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + 1;
+  }).map((e) => `${e.value} beside ${e.closest('.lane').querySelector('.count').textContent}`));
+  check('no setup label is cut', cut.length === 0, cut);
   s = await state(page);
   check('a 40 step race, half way', s.steps === 40 && s.u >= 0.5 && s.u < 0.7, s);
   const pixels = await lit(page);
@@ -162,6 +179,13 @@ async function race(browser, size) {
   const step = (await state(page)).u - back;
   check('arrows move it once from the timeline too', Math.abs(step - (on - u)) < 1e-6, [step, on - u]);
 
+  const other = SCREENS.find((x) => x !== size);
+  await page.setViewportSize(other);
+  await page.waitForFunction((off) => [...document.querySelectorAll('.lane .open')].every((b) => b.disabled === off), phone, { timeout: 5000 });
+  await page.setViewportSize(size);
+  await page.waitForFunction((off) => [...document.querySelectorAll('.lane .open')].every((b) => b.disabled === off), !phone, { timeout: 5000 });
+  check('opening lanes follows a change of screen size', true);
+
   if (phone) {
     await page.locator('.lane .open').nth(1).click();
     const full = await page.locator('.lane.focus').boundingBox();
@@ -173,16 +197,161 @@ async function race(browser, size) {
     check('and closes again', (await page.locator('.lane.focus').count()) === 0);
   }
 
+  await drawing(page);
+  await outOfMoney(page);
+  await fading(page);
   check('no errors', errors.length === 0, errors);
+  await failedLoad(page);
   await context.close();
 
   const calm = await open(browser, size, { reducedMotion: 'reduce' });
   check('reduced motion opens paused', (await state(calm.page)).playing === false);
+  // The same moments that have moving effects without it: calls, a refusal, a broken answer and a finish.
+  const effects = async (p) => {
+    const seen = new Set();
+    for (const kind of ['loose', 'tight']) {
+      await p.evaluate((k) => Race.app.open(k, '0.50', 13), kind);
+      for (let i = 0; i <= 60; i++) {
+        await p.evaluate((u) => { Race.app.pause(); Race.app.seek(u); }, i / 60);
+        (await state(p)).lanes.forEach((l) => l.drawn.effects.forEach((x) => seen.add(x)));
+      }
+    }
+    return [...seen];
+  };
+  let moving = await effects(calm.page);
+  check('reduced motion draws no moving effects', moving.length === 0, moving);
+  const lively = await open(browser, size);
+  moving = await effects(lively.page);
+  check('which are drawn otherwise', ['breath', 'sparks'].every((x) => moving.includes(x)), moving);
+  await lively.context.close();
+  await calm.page.evaluate(() => Race.app.seek(0));
   await calm.page.click('#play');
   await calm.page.waitForFunction(() => Race.app.state().u > 0);
   check('reduced motion can still play', (await state(calm.page)).playing === true);
   check('no errors with reduced motion', calm.errors.length === 0, calm.errors);
   await calm.context.close();
+}
+
+// Finds a race with a run that `fits`, given as the source of a function of (timeline, all runs of the task, the
+// setups in the lanes), and opens it. -> what `fits` returned, with the lane's place and the length of the race
+const find = (page, fits) => page.evaluate(async (source) => {
+  const fits = eval(source), index = Race.get('index');
+  const shown = Race.app.state().lanes.map((l) => l.setup);
+  for (const key of Object.keys(index.races)) {
+    const [kind, budget, n] = key.split('|');
+    const shard = await Race.load(key);
+    for (const [task, { nodes, runs }] of Object.entries(shard.tasks)) {
+      for (const [lane, setup] of shown.entries()) {
+        const found = runs[setup] && fits(runs[setup], nodes.length);
+        const wall = Math.max(...shown.map((x) => runs[x]?.wall ?? 0));
+        if (!found || found.longest && runs[setup].wall < wall) continue;
+        await Race.app.open(kind, budget, +n, +task);
+        Race.app.pause();
+        return { ...found, lane, wall };
+      }
+    }
+  }
+  return null;
+}, `(${fits})`);
+
+// What is on the canvas agrees with the state of the lane, at moments that hold each kind of mark.
+async function drawing(page) {
+  const lane = async (at) => {
+    await page.evaluate((u) => Race.app.seek(u), at.t / at.wall);
+    return (await state(page)).lanes[at.lane];
+  };
+  const same = (marks, steps, value) => JSON.stringify(marks) === JSON.stringify(
+    steps.flatMap((of, copy) => of.flatMap((x, node) => (x === value ? [[copy, node]] : []))));
+
+  let at = await find(page, (tl, n) => {
+    const e = tl.ev.find((x) => x[0] === 'k' && !x[4] && x[6].some(([, to]) => to === 2));
+    return e && { t: e[1] + 0.01 };
+  });
+  let l = await lane(at);
+  check('steps that only look right have a red ring', l.drawn.redRings.length > 0 && same(l.drawn.redRings, l.steps, 2), l);
+  at = await find(page, (tl, n) => Race.stateAt(tl, n, tl.wall).steps.some((s) => s.includes(4)) && { t: tl.wall });
+  l = await lane(at);
+  check('broken steps have a cross', l.drawn.crosses.length > 0 && same(l.drawn.crosses, l.steps, 4), l);
+  at = await find(page, (tl) => tl.checker !== null && !tl.handed.includes(tl.checker) && { t: tl.wall, checker: tl.checker });
+  l = await lane(at);
+  check("the checker's pick has an outline", l.drawn.outlined === at.checker, l);
+  l = await lane({ ...at, t: at.t * 0.99 });
+  check('but not before the end', l.drawn.outlined === null, l);
+
+  at = await find(page, (tl) => {
+    const e = tl.ev.find((x, i) => x[0] === 'c' && !x[5].length && tl.agents[x[3]].role === 'solver' && x[2] - x[1] > 1
+      && tl.ev.slice(0, i).some((y) => y[0] === 'c' && y[3] === x[3] && y[5].length));
+    return e && { t: (e[1] + e[2]) / 2, i: e[3] };
+  });
+  l = await lane(at);
+  let light = l.drawn.agents.find((a) => a.i === at.i);
+  check('a call with no step has a light and no ring', light?.look === 'no step' && light.ring === false && light.charging === 0, l);
+  at = await find(page, (tl) => {
+    const e = tl.ev.find((x) => x[0] === 'c' && x[5].length && tl.agents[x[3]].role === 'solver'
+      && tl.ev.some((y) => y[0] === 'k' && y[2] === x[3] && y[1] > x[2] + 0.9 && y[1] < x[2] + 1.1));
+    return e && { t: e[2] + 0.5, end: e[2] - 0.05, i: e[3] };
+  });
+  l = await lane(at);
+  light = l.drawn.agents.find((a) => a.i === at.i);
+  check('an agent whose work is checked is hollow, with no ring', light?.look === 'checking' && light.ring === false, l);
+  l = await lane({ ...at, t: at.end });
+  light = l.drawn.agents.find((a) => a.i === at.i);
+  check('and one at work on a step has a ring', light?.look === 'working' && light.ring === true, l);
+}
+
+// A run stopped by a refusal in the last moments of the longest lane: its fuse flickers, then goes out for good.
+async function outOfMoney(page) {
+  const at = await find(page, (tl) => tl.outcome === 2 && tl.fuses.length === 1
+    && tl.ev.some((e) => e[0] === 'r' && e[3] !== null && e[1] > 0.985 * tl.wall) && { longest: true });
+  const fuse = async () => (await state(page)).lanes[at.lane].drawn.fuses[0];
+  await page.evaluate(() => { Race.app.seek(0.9); });
+  let f = await fuse();
+  check('the fuse burns before the end', f.lit && !f.flicker, f);
+  await page.evaluate(() => { Race.app.seek(0.995); Race.app.play(); });
+  await page.waitForFunction((lane) => { const x = Race.app.state(); return x.playing && x.lanes[lane].drawn.fuses[0].flicker; }, at.lane, { timeout: 5000 });
+  check('it flickers when the money is refused', true);
+  await page.waitForFunction(() => !Race.app.state().playing, null, { timeout: 5000 });
+  f = await fuse();
+  check('it is out and steady on the last frame', !f.lit && !f.flicker, f);
+  await page.evaluate(() => { Race.app.seek(0.5); Race.app.seek(1); });
+  f = await fuse();
+  check('and after a jump to the end', !f.lit && !f.flicker, f);
+}
+
+// Tries that ended early are dim already; those not handed in only get dimmer as their lane ends.
+async function fading(page) {
+  const at = await find(page, (tl) => tl.fuses.length > 1 && tl.handed.length === 1 && { longest: true, handed: tl.handed[0] });
+  const seen = await page.evaluate((lane) => new Promise((done) => {
+    const all = [];
+    Race.app.seek(0.998);
+    Race.app.play();
+    const look = () => {
+      const s = Race.app.state();
+      all.push(s.lanes[lane].drawn.bright);
+      if (s.playing) requestAnimationFrame(look); else done(all);
+    };
+    look();
+  }), at.lane);
+  const rises = seen.filter((b, i) => i && b.some((x, k) => k !== at.handed && x > seen[i - 1][k] + 1e-9));
+  check('tries not handed in never brighten at the end', seen.length > 10 && rises.length === 0, [at, rises.slice(0, 3)]);
+}
+
+// A race whose file does not load: the page says so, and nothing of the race before it is left.
+async function failedLoad(page) {
+  await page.evaluate(() => {
+    const load = Race.load;
+    Race.load = () => Promise.reject(new Error('gone'));
+    Race.app.seek(0.5);
+    return Race.app.open('loose', '0.50', 19).finally(() => { Race.load = load; });
+  });
+  check('a failed load is told', (await page.locator('#problem').innerText()) === 'These runs could not be loaded.');
+  const seen = [await page.locator('#play').getAttribute('aria-label'), (await state(page)).playing, await lit(page),
+    await page.locator('.lane .count, .lane .words, .lane .left, #board .money, #board .result').allTextContents()];
+  check('the play button says Play', seen[0] === 'Play' && seen[1] === false, seen);
+  check('the lanes are empty', seen[2].every((n) => n === 0) && seen[3].every((x) => x === ''), seen);
+  await page.click('#play');
+  await ready(page);
+  check('Play loads it again', (await state(page)).playing === true && !(await page.locator('#problem').isVisible()));
 }
 
 (async () => {

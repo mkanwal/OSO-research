@@ -224,6 +224,15 @@ def test_export_writes_the_index_and_one_shard_per_cell_and_level(folder, tmp_pa
     assert shard["runs"]["single"]["run"] == "single__0.50__toy-tight-006-0000" and shard["runs"]["single"]["ev"]
 
 
+@pytest.mark.parametrize("reveal", ["hidden", "given"])
+def test_the_index_says_whether_agents_see_the_steps(folder, tmp_path, reveal):
+    exp = json.loads((folder / "experiment.json").read_text())
+    exp["settings"]["reveal"] = reveal
+    (folder / "experiment.json").write_text(json.dumps(exp))
+    index, _ = exported(folder, tmp_path / "out")
+    assert index["reveal"] == reveal
+
+
 def test_times_are_rounded_to_hundredths_and_dollars_to_millionths(folder, tmp_path):
     _, shards = exported(folder, tmp_path / "out")
     for shard in shards.values():

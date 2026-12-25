@@ -197,6 +197,7 @@ def export(folder: Path, out: Path, page: Path = HERE / "viewer") -> dict:
     scored = json.loads((folder / "scores.json").read_text())["cells"]
     index = {
         "name": exp["name"], "simulated": exp["client"]["kind"] == "sim",
+        "reveal": exp["settings"]["reveal"],            # "hidden" or "given": whether agents see the steps
         "setups": [{"id": s, "kind": args["kind"]} for s, args in exp["setups"].items()],
         "levels": levels, "kinds": kinds, "budgets": budgets, "runs": runs,
         "races": {key: sorted(n for n, t in cells[cell].items() if racers <= t["runs"].keys())

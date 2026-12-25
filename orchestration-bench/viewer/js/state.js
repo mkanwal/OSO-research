@@ -53,10 +53,18 @@
     const flicker = timeline.fuses.map(() => false);
     const agents = [];
     const at = new Map();           // agent -> the step of its latest call that had one
+    const ended = new Map();        // agent -> its latest call, if that is over and nothing of its own came after
     let spentAll = 0;
 
     for (const e of timeline.ev) {
-      if (e[1] > t) break;          // events are sorted by time
+      const who = e[0] === 'c' ? e[3] : e[2];
+      if (e[1] > t) {               // events are sorted by time, so the rest only tells who waits for a check
+        if (!ended.size) break;
+        if (e[0] === 'k' && ended.has(who)) agents.push({ ...ended.get(who).light, p: 1, checking: true });
+        ended.delete(who);
+        continue;
+      }
+      if (e[0] === 'c' || e[1] >= ended.get(who)?.until) ended.delete(who);     // a refusal may fall within a call
       if (e[0] === 'k') {
         check(steps[e[3]], timeline, e);
       } else if (e[0] === 'r') {
@@ -72,7 +80,9 @@
         if (fuse !== null) spent[fuse] += cost * p;
         spentAll += cost * p;
         const to = targets.length ? targets[0] : null;
-        if (t < until) agents.push({ i, role: agent.role, try: agent.try, from: at.get(i) ?? null, to, p });
+        const light = { i, role: agent.role, try: agent.try, from: at.get(i) ?? null, to };
+        if (t < until) agents.push({ ...light, p, checking: false });
+        else ended.set(i, { light, until });
         if (to !== null) at.set(i, to);
       }
     }

@@ -25,6 +25,7 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const phone = matchMedia('(max-width: 899.98px)');
   let index = null, race = null;            // race: the open task's nodes and runs; null while it loads
+  let failed = false;                       // the open task could not be shown
   let wall = 1, seconds = 30, after = AFTERGLOW;
   let lanes = [], asked = 0, frame = 0, before = 0;
   const colours = new Map();                // setup id -> its team colour, the same in every lane
@@ -43,12 +44,12 @@
       const canvas = make('canvas');
       canvas.setAttribute('aria-hidden', 'true');
       Object.assign(canvas.style, { top: `${-SPILL}px`, height: `calc(100% + ${2 * SPILL}px)` });
-      const open = make('button', { type: 'button', className: 'open' }, canvas);
+      const open = make('button', { type: 'button', className: 'open', disabled: !phone.matches }, canvas);
       const show = make('button', { type: 'button', className: 'nearest', textContent: 'Show a task all three ran' });
       const lane = {
         setup: setup.id, choice, close, canvas, open, show,
         count: make('p', { className: 'count' }), words: make('p', { className: 'words' }), left: make('p', { className: 'left' }),
-        layout: null, state: null, w: 0, h: 0,
+        layout: null, drawn: null, w: 0, h: 0,
       };
       lane.missing = make('div', { className: 'missing', hidden: true }, make('p', { textContent: 'This setup did not run this task' }), show);
       lane.stage = make('div', { className: 'stage' }, open, lane.missing);
@@ -152,12 +153,13 @@
     const timeline = race.runs[lane.setup] ?? null, t = now.u * wall, rate = seconds / wall;
     const state = stateOf(lane), fx = Race.effects(timeline, t, rate, after);
     Object.assign(fx, { phase: now.u * seconds + after, motion: !calm.matches });
-    lane.state = state;
+    // On the last frame there is nothing left to flicker; until then a refusal at the very end still does.
+    if (now.u >= 1 && !now.playing) state.flicker.fill(false);
     if (lane.w > 0 && lane.h > 0) {
       const box = { x: lane.edge, y: SPILL, w: lane.w - 2 * lane.edge, h: lane.h };
       const kind = index.setups.find((s) => s.id === lane.setup).kind;
       lane.layout ??= Race.laneLayout(state.missing ? 'single' : kind, race.nodes, box.w, box.h);
-      Race.drawLane(fitCanvas(lane), box, race.nodes, lane.layout,
+      lane.drawn = Race.drawLane(fitCanvas(lane), box, race.nodes, lane.layout,
         { ...state, fuses: timeline?.fuses ?? [], fx }, lane.team);
     }
     write(lane, state, timeline, fx, t);
@@ -171,7 +173,7 @@
     lane.el.classList.toggle('no-run', state.missing);
     lane.missing.hidden = !state.missing;
     lane.show.hidden = nearest() === null || nearest() === now.task;
-    set(lane.count, state.missing ? '' : `${tries && !state.over ? 'Best try: ' : ''}${state.right} of ${steps} steps`);
+    set(lane.count, state.missing ? '' : `${tries && !state.over ? 'Best try: ' : ''}${state.right} of ${steps}${tries && !state.over ? '' : ' steps'}`);
     const warning = fx.warned && `${fx.warned.try === null ? 'Too' : `Try ${fx.warned.try + 1}: too`} little left for the next call`;
     set(lane.words, state.missing ? '' : state.words || warning || '');
     const left = timeline ? `$${Math.max(0, timeline.cap - state.spentAll).toFixed(2)} left` : '';
@@ -181,15 +183,24 @@
     lane.row.result.classList.toggle('bad', bad);
   }
 
+  function clear(lane) {                    // no race: nothing of the one before may stay
+    if (lane.w > 0 && lane.h > 0) fitCanvas(lane);
+    lane.drawn = null;
+    lane.el.classList.remove('over', 'bad', 'no-run');
+    lane.missing.hidden = true;
+    lane.row.result.classList.remove('bad');
+    for (const el of [lane.count, lane.words, lane.left, lane.row.result, lane.row.money]) set(el, '');
+  }
+
   function draw() {
-    if (!race) return;
-    lanes.forEach(drawLane);
-    set($('now'), now.u < 1 ? clockText(now.u * wall) : total(wall));
-    set($('whole'), `of ${total(wall)}`);
-    const bar = $('timeline'), text = `${$('now').textContent} of ${total(wall)}`;
+    lanes.forEach(race ? drawLane : clear);
+    const at = !race ? 0 : now.u;
+    set($('now'), at < 1 ? clockText(at * wall) : total(wall));
+    set($('whole'), race ? `of ${total(wall)}` : '');
+    const bar = $('timeline');
     bar.value = String(Math.round(now.u * 1000));
     bar.style.setProperty('--u', now.u);
-    bar.setAttribute('aria-valuetext', text);
+    bar.setAttribute('aria-valuetext', race ? `${$('now').textContent} of ${total(wall)}` : 'No race');
     const ended = now.u >= 1 && !now.playing;
     $('play').dataset.shows = now.playing ? 'pause' : ended ? 'again' : 'play';
     $('play').setAttribute('aria-label', now.playing ? 'Pause' : ended ? 'Play again' : 'Play');
@@ -219,6 +230,7 @@
       const first = index.races[`${kind}|${budget}|${steps}`]?.[0] ?? 0;
       Object.assign(now, { kind, budget, steps: Number(steps), task: task ?? first, u: 0 });
       race = null;
+      failed = false;
       after = 0;
       press();
       app[calm.matches ? 'pause' : 'play']();
@@ -226,7 +238,7 @@
       try {
         shard = await Race.load(key());
       } catch {
-        if (turn === asked) fail('This race did not load. Check that the data folder is next to the page, then load it again.');
+        if (turn === asked) fail('These runs could not be loaded.');
         return;
       }
       if (turn !== asked) return;           // something else was opened meanwhile
@@ -239,6 +251,7 @@
       draw();
     },
     play() {
+      if (failed && index) { app.open(now.kind, now.budget, now.steps, now.task); return; }    // try once more
       if (now.u >= 1) { now.u = 0; after = 0; }
       now.playing = true;
       before = performance.now();
@@ -253,17 +266,21 @@
       draw();
     },
     speed(x) { now.speed = Number(x) || 1; $('speed').value = String(now.speed); },
-    // `lanes` is empty while a race loads.
+    // `lanes` is empty while a race loads. `drawn` is what Race.drawLane last put on the lane's canvas.
     state() {
       const { kind, budget, steps, task, u, playing } = now;
       return {
         view: 'race', kind, budget, steps, task, u, playing,
-        lanes: race ? lanes.map((l) => { const s = stateOf(l); return { setup: l.setup, right: s.right, words: s.words, missing: s.missing }; }) : [],
+        lanes: race ? lanes.map((l) => {
+          const s = stateOf(l);
+          return { setup: l.setup, right: s.right, words: s.words, missing: s.missing, steps: s.steps.map((x) => [...x]), drawn: l.drawn };
+        }) : [],
       };
     },
   };
 
   function fail(text) {
+    failed = true;
     app.pause();
     $('problem').textContent = text;
     $('problem').hidden = false;
@@ -296,7 +313,6 @@
     $('captions-toggle').addEventListener('click', (e) => {
       const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
       e.currentTarget.setAttribute('aria-pressed', String(on));
-      e.currentTarget.textContent = on ? 'Captions on' : 'Captions off';
       $('caption').hidden = !on;
     });
     $('badge').textContent = index.simulated ? 'Simulated agents' : 'Real agents';
@@ -309,8 +325,7 @@
       note.hidden = !note.hidden;
       $('badge').setAttribute('aria-expanded', String(!note.hidden));
     });
-    // Runs that gave the agents the steps have "-given" in their name (see practice.py).
-    $('map-note').textContent = /-given\b/.test(index.name) ? '' : 'The agents are not shown these steps.';
+    $('map-note').textContent = index.reveal === 'hidden' ? 'Agents are not shown these steps.' : '';
 
     document.addEventListener('keydown', (e) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -325,7 +340,10 @@
       }
     });
     calm.addEventListener('change', () => { if (calm.matches) app.pause(); });
-    phone.addEventListener('change', () => focusLane(null));
+    phone.addEventListener('change', () => {
+      focusLane(null);
+      lanes.forEach((l) => { l.open.disabled = !phone.matches; });      // only the phone has a full screen for a lane
+    });
     document.fonts?.ready.then(draw);
   }
 

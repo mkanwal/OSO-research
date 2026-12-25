@@ -92,25 +92,57 @@ test('a failing final check breaks nothing when it judges no answer of that try'
   assert.equal(at(100, nothingHanded).steps[0][1], 2);
 });
 
-test('agents appear only during their calls, with where they come from and go to', () => {
+test('agents at work appear during their calls, with where they come from and go to', () => {
   assert.deepEqual(at(5).agents, [
-    { i: 0, role: 'solver', try: 0, from: null, to: 0, p: 0.5 },
-    { i: 1, role: 'solver', try: 1, from: null, to: 0, p: 0.25 },
+    { i: 0, role: 'solver', try: 0, from: null, to: 0, p: 0.5, checking: false },
+    { i: 1, role: 'solver', try: 1, from: null, to: 0, p: 0.25, checking: false },
   ]);
-  assert.deepEqual(at(10).agents.map((a) => a.i), [1]);
-  assert.deepEqual(at(50).agents, [{ i: 0, role: 'solver', try: 0, from: 1, to: null, p: 0.5 }]);
-  assert.deepEqual(at(70).agents, [{ i: 0, role: 'solver', try: 0, from: 1, to: 2, p: 0.5 }]);
+  assert.deepEqual(at(50).agents, [{ i: 0, role: 'solver', try: 0, from: 1, to: null, p: 0.5, checking: false }]);
+  assert.deepEqual(at(70).agents, [{ i: 0, role: 'solver', try: 0, from: 1, to: 2, p: 0.5, checking: false }]);
   assert.deepEqual(at(82).agents, []);
 });
 
-test('agents appear only during their calls, at most 4 at once in the real task', { skip }, () => {
+test('an agent is checking from the end of its call to its own check, when that is its next event', () => {
+  const checking = (t, tl) => at(t, tl).agents.filter((a) => a.checking);
+  const first = { i: 0, role: 'solver', try: 0, from: null, to: 0, p: 1, checking: true };
+  assert.deepEqual(checking(9.99), []);
+  assert.deepEqual(checking(10), [first]);
+  assert.deepEqual(checking(10.99), [first]);
+  assert.deepEqual(checking(11), []);                               // the check has come, and the next call has begun
+  assert.deepEqual(checking(30.5), [{ i: 0, role: 'solver', try: 0, from: 0, to: 1, p: 1, checking: true }]);
+  assert.deepEqual(at(31).agents, []);
+});
+
+test('an agent is not checking when its next event is a call or a refusal, or there is none', () => {
+  assert.deepEqual(at(22).agents.map((a) => a.i), [0]);             // agent 1 is refused at 25
+  assert.deepEqual(at(60).agents.map((a) => a.checking), [false]);  // the next call begins as this one ends
+  const tl = timeline();
+  tl.ev.splice(-1, 0, ['k', 99, 0, 0, false, false, []]);
+  assert.deepEqual(at(82, tl).agents.map((a) => [a.i, a.checking]), [[0, true]]);
+  tl.ev.splice(-2, 0, ['c', 96, 97, 0, 0, []]);                     // a call of its own in between
+  assert.deepEqual(at(82, tl).agents, []);
+});
+
+test('a call that named no step keeps that while it is checked', () => {
+  const tl = timeline();
+  tl.ev.splice(8, 1, ['k', 62, 0, 0, false, false, []]);
+  assert.deepEqual(at(61, tl).agents, [{ i: 0, role: 'solver', try: 0, from: 1, to: null, p: 1, checking: true }]);
+});
+
+test('agents appear only while a call or its check is on, at most 4 at work at once in the real task', { skip }, () => {
   const most = { single: 1, manager: 4, manager_cheap_workers: 4, best_of_3: 3 };
   for (const [setup, tl] of Object.entries(real.runs)) {
     const calls = tl.ev.filter((e) => e[0] === 'c');
     for (const t of [...moments(tl), ...calls.map((e) => e[1])]) {
       const agents = Race.stateAt(tl, real.nodes.length, t).agents;
-      assert.ok(agents.length <= most[setup], `${setup} has ${agents.length} at ${t}`);
-      for (const a of agents) assert.ok(calls.some((e) => e[3] === a.i && e[1] <= t && t < e[2]));
+      const working = agents.filter((a) => !a.checking);
+      assert.ok(working.length <= most[setup], `${setup} has ${working.length} at ${t}`);
+      for (const a of working) assert.ok(calls.some((e) => e[3] === a.i && e[1] <= t && t < e[2]));
+      for (const a of agents.filter((x) => x.checking)) {
+        const own = tl.ev.filter((e) => (e[0] === 'c' ? e[3] : e[2]) === a.i);
+        const next = own.findIndex((e) => e[1] > t);
+        assert.ok(own[next][0] === 'k' && own[next - 1][0] === 'c' && own[next - 1][2] <= t);
+      }
     }
   }
 });
