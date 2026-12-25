@@ -2,6 +2,7 @@
 import argparse
 import json
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -27,6 +28,11 @@ def main(argv: list[str] | None = None) -> int:
     c = commands.add_parser("viewer", help="export a scored run folder as the race page")
     c.add_argument("folder", type=Path)
     c.add_argument("--out", type=Path, required=True, help="the folder to write the page and its data to")
+    c = commands.add_parser("worlds", help="record and score the practice worlds, each as a run folder")
+    c.add_argument("--only", metavar="WORLD", help="only this one, for example long-conversations-tire")
+    c.add_argument("--jobs", type=int, default=1)
+    c.add_argument("--min-runs", type=int, default=5, help="runs of each setup on every rung")
+    c.add_argument("--extra-runs", type=int, default=40, help="runs of each setup added where they tell most")
     a = parser.parse_args(argv)
 
     if a.command == "make-tasks":
@@ -59,6 +65,17 @@ def main(argv: list[str] | None = None) -> int:
         from orchbench.viewer import export
         wrote = export(a.folder, a.out)
         print(f"{wrote['runs']} runs, {wrote['files']} files, {wrote['bytes']} bytes in {a.out}")
+    elif a.command == "worlds":
+        from orchbench import worlds
+        try:
+            slugs = worlds.chosen(a.only)
+        except ValueError as e:
+            parser.error(str(e))
+        for slug in slugs:
+            began = time.monotonic()
+            folder, = worlds.record(slug, a.jobs, a.min_runs, a.extra_runs)
+            print(f"{folder.name}: {len(results(folder))} runs, {time.monotonic() - began:.0f} s", flush=True)
+            print_voids(folder)
     return 0
 
 
