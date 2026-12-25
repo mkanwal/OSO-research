@@ -69,6 +69,7 @@ As built in Task 2:
 - INDEX `runs` holds one row per run. A run done again after being void has the row of its last attempt, the one whose TIMELINE is kept.
 - `races` lists tasks that `single`, `manager` and `best_of_3` all ran. A setup beyond those may lack a listed task.
 - `changed` is null only for a world with no change after a first look; today all six have it. `note` is null for three worlds.
+- SETS `world.pairs` is aligned one to one with `planted` (same length and order): `{a: {setup, ceiling}, b: {setup, ceiling}, relation}`. `setup` is one of the set's setup ids, `ceiling` is true where the side is that setup's checker's pick, and `relation` is the string from `expect`, unchanged.
 
 ---
 

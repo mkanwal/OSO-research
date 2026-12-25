@@ -473,6 +473,7 @@ def test_a_world_carries_its_card(folder, notes, tmp_path):
     expect = [["single", ">", "best_of_3"], ["manager", "not above", "single"], ["manager", "close to", "single"],
               ["best_of_3", "> on short tasks", "single"], ["best_of_3 (checker's pick)", ">", "single_clears_memory"]]
     folders = [world(folder, expect=expect, note="skill, from `2.4` to 3.4."), world(folder, "Hard to choose")]
+    edit_setups(folders[0], lambda setups: setups | {"single_clears_memory": setups["single"]})
     out = tmp_path / "out"
     viewer.export(folders, out, tmp_path / "no-page", notes)
     plain, hard = (s["world"] for s in read_data(out / "data" / "sets.js")[1])
@@ -486,6 +487,14 @@ def test_a_world_carries_its_card(folder, notes, tmp_path):
         "We set this up so that the three separate tries should finish more of the short tasks than the single agent.",
         "We set this up so that the checker's pick among the three tries should finish longer tasks than the single "
         "agent that clears its memory."]
+    assert [(p["a"]["setup"], p["a"]["ceiling"], p["relation"], p["b"]["setup"], p["b"]["ceiling"])
+            for p in plain["pairs"]] == [
+        ("single", False, ">", "best_of_3", False), ("manager", False, "not above", "single", False),
+        ("manager", False, "close to", "single", False), ("best_of_3", False, "> on short tasks", "single", False),
+        ("best_of_3", True, ">", "single_clears_memory", False)]
+    assert plain["pairs"][0] == {"a": {"setup": "single", "ceiling": False},
+                                 "b": {"setup": "best_of_3", "ceiling": False}, "relation": ">"}
+    assert len(plain["pairs"]) == len(plain["planted"])
     assert (hard["note"], hard["changed"]) == (None, None)
 
 
@@ -493,7 +502,8 @@ def test_a_world_carries_its_card(folder, notes, tmp_path):
     ({"name": "Slips add up"}, "Slips add up"),
     ({"name": "Hard to choose", "note": "Changed."}, "Hard to choose"),             # and the notes do not say so
     ({"expect": [["single", "far above", "manager"]]}, "far above"),
-    ({"expect": [["single", ">", "committee"]]}, "committee")])
+    ({"expect": [["single", ">", "committee"]]}, "committee"),
+    ({"expect": [["single", ">", "single_clears_memory"]]}, "single_clears_memory")])     # not one of this set's
 def test_a_world_that_cannot_be_told_fails_and_writes_nothing(folder, notes, tmp_path, change, named):
     out = tmp_path / "out"
     with pytest.raises(ValueError, match=named):
@@ -502,12 +512,16 @@ def test_a_world_that_cannot_be_told_fails_and_writes_nothing(folder, notes, tmp
 
 
 def test_the_real_notes_cover_the_real_worlds():
-    worlds = json.loads((HERE / "configs" / "practice-worlds.json").read_text())["worlds"]
+    file = json.loads((HERE / "configs" / "practice-worlds.json").read_text())
+    worlds = file["worlds"]
     told = json.loads(viewer.NOTES.read_text())
     assert list(told) == list(worlds)                           # the page shows them in this order
     assert all(x["about"] and x["changed"] for x in told.values())
     for name, x in worlds.items():
-        assert viewer.card_of({"name": name.capitalize(), "note": None, **x}, told)["planted"]
+        card = viewer.card_of({"name": name.capitalize(), "note": None, **x}, told)
+        assert card["planted"] and len(card["pairs"]) == len(card["planted"])
+        setups = file["base"]["setups"] | x.get("setups", {})
+        assert {p[side]["setup"] for p in card["pairs"] for side in "ab"} <= setups.keys()
 
 
 def test_setups_come_in_showing_order(folder, tmp_path):

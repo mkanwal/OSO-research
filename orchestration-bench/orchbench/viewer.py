@@ -10,6 +10,7 @@ from pathlib import Path
 from orchbench import report, store
 from orchbench.config import load_ladder
 from orchbench.money import dollars
+from orchbench.practice import PICK
 from orchbench.run import read_log
 
 HERE = Path(__file__).parent.parent
@@ -187,6 +188,14 @@ def planted(a: str, relation: str, b: str) -> str:
     return f"We set this up so that {PLANTED[relation].format(SIDES[a], SIDES[b])}."
 
 
+def pair_of(a: str, relation: str, b: str) -> dict:
+    """The two setups one entry of `expect` is about; `ceiling`: the side is the checker's pick among its tries."""
+    def side(name):
+        return {"setup": name.removesuffix(PICK), "ceiling": name.endswith(PICK)}
+
+    return {"a": side(a), "b": side(b), "relation": relation}
+
+
 def card_of(world: dict, notes: dict) -> dict:
     """What the page says of a practice world, from its world.json and our notes on all worlds."""
     name = world["name"]
@@ -196,7 +205,7 @@ def card_of(world: dict, notes: dict) -> dict:
     if world["note"] and not told.get("changed"):
         raise ValueError(f"the world {name!r} was changed after a first look, and its notes do not say how")
     return {"about": told["about"], "planted": [planted(*x) for x in world["expect"]], "changed": told.get("changed"),
-            "note": world["note"]}
+            "note": world["note"], "pairs": [pair_of(*x) for x in world["expect"]]}
 
 
 def set_of(folder: Path) -> tuple[dict, dict[tuple, dict]]:
@@ -284,6 +293,11 @@ def export(folders: Path | list[Path], out: Path, page: Path = HERE / "viewer", 
             raise ValueError(f"{folder}: a second set {one['id']}")
         sets.append(one)
         content[one["id"]] = set_of(folder)
+        if world:
+            ran = {s["id"] for s in content[one["id"]][0]["setups"]}
+            for name in (pair[side]["setup"] for pair in one["world"]["pairs"] for side in "ab"):
+                if name not in ran:
+                    raise ValueError(f"{folder}: what the world is set up to show names {name!r}, not one of its setups")
     order = list(told)
     sets.sort(key=lambda x: order.index(x["name"].lower()) if x["world"] else -1)
 
