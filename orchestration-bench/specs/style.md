@@ -20,9 +20,9 @@ Chosen by the client on cards `race-look-1` (2026-12-25), from three mockups (`d
 | `--t1` | `#5ad1ff` | Single agent |
 | `--t2` | `#ffb347` | Manager + workers |
 | `--t3` | `#ff6fae` | Three separate tries |
-| `--t4` | `#a78bfa` | Manager + cheap workers |
+| `--t4` | `#a78bfa` | The fourth setup of a set: Manager + cheap workers in `Practice run`; Single agent, clears its memory in the world Long conversations tire |
 
-A team keeps its colour everywhere. Text never wears a team colour except the team's own name.
+A team keeps its colour everywhere within a set, and the three main setups keep theirs in every set. `--t4` is the one shared colour: it stands for whichever fourth setup a set has (stage 2, 2026-12-25). No set has both, so no view needs five colours; a set that did would need a fifth colour, checked as below, before it is shown. Text never wears a team colour except the team's own name.
 
 **Check of the team colours** (the `dataviz` skill's validator, dark mode, ground `#070b16`, every pair compared, 2026-12-25):
 - Colour-blind separation: passes (worst pair `--t4` and `--t1`, 11.5; the target is 8).
