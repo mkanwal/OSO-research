@@ -322,7 +322,8 @@ def test_scores_are_copied_not_recomputed(folder, tmp_path):
         for s, scored in cell["setups"].items():
             half = scored["fit"] and {**{k: scored["fit"]["half"][k] for k in ("steps", "lo", "hi", "state")},
                                       "middle": report.has_middle(scored["fit"]["half"], cell["steps"])}
-            assert got["setups"][s] == {"wins": scored["wins"], "runs": scored["runs"], "half": half}
+            own = {k: x for k, x in got["setups"][s].items() if k != "ceiling"}
+            assert own == {"wins": scored["wins"], "runs": scored["runs"], "half": half}
         assert got["verdicts"] == {s: v["text"] for s, v in cell["verdicts"].items()} and got["verdicts"]
         assert got["notes"] == {s: x["notes"] for s, x in cell["setups"].items()}
     assert index["scores"]["loose|0.50"]["notes"] == {
@@ -330,6 +331,26 @@ def test_scores_are_copied_not_recomputed(folder, tmp_path):
         "manager": ["organisation and model choice together", "unfinished: 3 of 5 runs done"]}
     assert index["scores"]["loose|0.50"]["setups"]["manager"]["half"] is None
     assert index["scores"]["loose|0.50"]["setups"]["single"]["wins"] == [1, 2]
+
+
+def test_the_checkers_pick_is_copied_for_a_best_of_setup_alone(folder, tmp_path):
+    def change(scores):
+        scores["cells"][0]["setups"]["best_of_3"]["ceiling"]["wins"] = [2, 1]                # not what the runs say
+        scores["cells"][1]["setups"]["best_of_3"]["ceiling"]["fit"] = None
+
+    edit_scores(folder, change)
+    index, _ = exported(folder, tmp_path / "out")
+    loose, tight = json.loads((folder / "scores.json").read_text())["cells"]
+    for cell, got in ((loose, index["scores"]["loose|0.50"]), (tight, index["scores"]["tight|0.50"])):
+        assert [s for s, x in got["setups"].items() if "ceiling" in x] == ["best_of_3"]
+        scored, pick = cell["setups"]["best_of_3"], got["setups"]["best_of_3"]["ceiling"]
+        assert (pick["wins"], pick["runs"]) == (scored["ceiling"]["wins"], scored["runs"])   # of the same runs
+        if cell is tight:
+            assert pick["half"] is None
+        else:
+            fit = scored["ceiling"]["fit"]["half"]
+            assert pick["wins"] == [2, 1] and pick["half"] == {
+                **{k: fit[k] for k in ("steps", "lo", "hi", "state")}, "middle": report.has_middle(fit, cell["steps"])}
 
 
 @pytest.mark.parametrize("lo, hi, middle", [(7.5, 10.8, True), (10.0, 25.5, False), (0.0, 8.3, False),

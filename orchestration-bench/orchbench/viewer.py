@@ -168,8 +168,13 @@ def scores_of(cell: dict, levels: list[int]) -> dict:
         return fit and {**{k: fit["half"][k] for k in ("steps", "lo", "hi", "state")},
                         "middle": report.has_middle(fit["half"], cell["steps"])}
 
-    return {"setups": {s: {"wins": along(x["wins"]), "runs": along(x["runs"]), "half": half(x["fit"])}
-                       for s, x in cell["setups"].items()},
+    def curve(x, runs):
+        return {"wins": along(x["wins"]), "runs": along(runs), "half": half(x["fit"])}
+
+    def scored(x):                          # "ceiling": the checker's pick among the tries, of the same runs
+        return curve(x, x["runs"]) | ({"ceiling": curve(x["ceiling"], x["runs"])} if "ceiling" in x else {})
+
+    return {"setups": {s: scored(x) for s, x in cell["setups"].items()},
             "verdicts": {s: v["text"] for s, v in cell["verdicts"].items()},
             "notes": {s: x["notes"] for s, x in cell["setups"].items()}}
 

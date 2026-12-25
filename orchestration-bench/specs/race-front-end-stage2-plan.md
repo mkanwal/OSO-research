@@ -65,6 +65,7 @@ As built in Task 2:
 - The files of stage 1's layout (`data/index.js`, `data/race-*.js`) are gone; an export removes any that are left, and the files of sets it is not given.
 - The order of SETS does not depend on the order of the folders given. The worlds come in the order of `configs/world-notes.json`, which a test holds equal to the config's.
 - One change inside a set: INDEX `setups` is now in showing order, so in `practice` it reads `single`, `manager`, `best_of_3`, `manager_cheap_workers`. The setup numbers in `runs` follow it.
+- INDEX `scores["<kind>|<budget>"].setups[id]` has one more key, `ceiling`, for a best-of setup only: the checker's pick among its tries, `{wins, runs, half: {steps, lo, hi, state, middle} | null}`, copied from `scores.json` as the setup's own `wins`, `runs` and `half` are. It is a ceiling, not a competitor. `scores.json` holds no `runs` of its own for it: they are the setup's. Other setups lack the key, and so does a best-of setup whose tries stop at the first success (its ceiling is not measured).
 - INDEX `runs` holds one row per run. A run done again after being void has the row of its last attempt, the one whose TIMELINE is kept.
 - `races` lists tasks that `single`, `manager` and `best_of_3` all ran. A setup beyond those may lack a listed task.
 - `changed` is null only for a world with no change after a first look; today all six have it. `note` is null for three worlds.
