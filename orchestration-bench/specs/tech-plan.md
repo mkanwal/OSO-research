@@ -400,30 +400,46 @@ Everything is per ladder, budget and reveal: one such combination is a **cell**.
 
 With `lost` 1 and `bend` 1 the first part is `p^steps`, errors adding up step by step; with `lost` 0 only the cliff is left. The cliff is a normal curve (40%), a logistic one (20%) or a compounding one, `exp(-ln2 · exp(-1.18 s (d - x)))` (40%): where a curve falls between two rungs, the shape assumed there decides the 80% crossing, so no single shape may.
 
-There is no search for a best curve. 400,000 curves are spread evenly over what is thought possible before any run, and each is weighed by how well it explains the results: d from 3 units below the ladder to 1.5 above; log s ~ Normal(log 1.5, 0.8); `lost` 0 (15%), 1 (15%) or anything between; `rate` from 0.02 to 3 per step, even in its logarithm; `bend` 1 (50%) or 0.5 to 8, even in its logarithm. Crossings are found by halving. Report the median and 95% interval in steps; if the median is off the ladder, "below the first rung" or "above the last". Always print raw successes per rung beside it, and the fitted slope per rung.
+There is no search for a best curve. 400,000 curves are spread evenly over what is thought possible before any run, and the likelihood of the results is worked out for each: d from 3 units below the ladder to 1.5 above; log s ~ Normal(log 1.5, 0.8); `lost` 0 (15%), 1 (15%) or anything between; `rate` from 0.02 to 3 per step, even in its logarithm; `bend` 1 (30%) or 0.5 to 16, even in its logarithm. Crossings are found by halving.
 
-**Guard.** No curve considered is quite the true one, and with many runs a few that happen to lie near would take all the weight and give a narrow, wrong interval. So at least 200 curves (counted as 1/Σ weight²) must share it; until they do, all runs are trusted 0.8 times as much. This starts to bind at about 100 runs per rung. **Beyond that, more runs hardly narrow an interval:** on the practice worlds the 95% interval of the 50% crossing stays 0.35 to 0.5 rung wide where success drops, and about 1.3 rungs on a flat curve, whether there are 200 or 1,000 runs per rung.
+**Intervals hold what the runs cannot rule out.** The 95% interval of a crossing runs from the lowest to the highest crossing of any curve whose log-likelihood is within 1.25 × 1.92 of the best curve's. 1.92 is the usual rule for many runs; the quarter more is for few. So how likely a curve was thought beforehand plays no part, only whether it was thought of at all. Two setups are compared the same way: the interval of the ratio holds every pair of crossings whose two curves together lie within 1.25 × z²/2 of the best pair, with z from the level asked for, both crossings cut to the ladder. A winner is named only if no such pair says otherwise. The middle value is the median with every curve weighed by its likelihood, kept within the interval.
 
-Measured with study C's own code, seeds and saved curves, 1,000 repeats, first fit against this one (the full practice run is still to be done with it):
+An earlier version took the interval from the weights too. It met every coverage mark on the practice worlds, but on a curve that is lost at once down to a shelf near 50%, and then meets a cliff, it missed the truth 20 to 49% of the time at 5 runs per rung, with or without 40 placed: such curves were in the set, with little weight.
 
-| | First fit | This fit | Mark |
-|---|---|---|---|
-| Truth held, average of 141 | 92.9% | 96.9% | 93% |
-| Truth held, lowest curve | 53.9% | 92.2% | 90% |
-| Largest bias at 50%, rungs: 5 / 5 + 40 / 100 runs | -0.96 / -0.84 / -0.46 | **-0.60 / -0.39 / +0.44** | 0.2 / 0.15 / 0.15 |
-| Curves over the bias mark, of 27 | 7 / 9 / 3 | 3 / 6 / 2 | 0 |
-| Wrong winner, true gap under 0.5 rung | 4.5% | 1.8% | 3% |
-| Wrong winner, gap of 0.5 or more | 0.1% | 0% | 1% |
-| Median width at 50%, rungs | 2.12 / 1.34 / 0.54 | 2.53 / 1.63 / 0.68 | |
-| Right winner, mean over gaps of 0.5 or more | 70 / 88 / 98% | 60 / 78 / 98% | |
+**Two guards**, since no curve considered is quite the true one:
+- *Rungs off any smooth curve.* If the best curve misses the counts by more than chance allows (its deviance is over 4, the 8 rungs less the 4 that a curve's height, two places and steepness take up), all runs are trusted less, by that factor.
+- *Very many runs.* A few curves that happen to lie near would take all the weight and give a narrow, wrong interval. So at least 200 curves (counted as 1/Σ weight²) must share it; until they do, all runs are trusted 0.8 times as much. This starts to bind at about 100 runs per rung. **Beyond about 200 runs per rung, more runs do not narrow an interval:** with 200, 1,000 or 4,000 it stays 0.2 to 0.8 rung wide where success drops, 1.1 to 1.6 on curves that run flat near 50%, and 3 to 4 on the flattest ("hard to choose", best of 3).
 
-- **Wrong winners.** The 4.5% was the worst of many pairs, so partly bad luck: over 4,000 repeats, that pair (manager against best of 3 in "shared blind spots", 5 + 40 runs) gave 3.0% with the first fit and 1.1% with this one.
-- **The price is power on shallow curves with few runs.** 0.9^steps against 0.95^steps is told apart 17% of the time at 5 runs per rung (was 38%) and 43% with 40 placed (was 71%); both always at 100. Steep curves lose nothing.
-- **The three bias marks are still missed, by far the most on "hard to choose".** Its curves run flat at 0.4 to 0.7, so a few runs cannot say where they cross 50%. At 5 runs per rung, an estimate within the mark on these curves and on five others that look alike in the data must scatter by at least 1.5 (single), 1.1 (manager) and 7 rungs (best of 3); this fit scatters by 0.9, 0.8 and 1.2. With 10 even runs, standing in for 5 + 40, the figures are 1.6, 1.1 and 3.3. So there the mark can only be bought with worse estimates. At 100 runs we have no such proof: best of 3 (+0.44) is a weakness of this fit. The intervals on these curves hold the truth 93 to 98% of the time.
-- **Three curves of "slips add up" are at 0.15 to 0.16 with 40 placed**, a hair over. The measured truth, from 4,000 runs per step, lies 0.02 to 0.03 rung below the exact formula, `0.95^steps` or one of three such tries; against the formula they would be at 0.13 to 0.14.
-- **An even curve that falls by only 1 per rung** now misses the bias mark at 5 runs: +0.21 against 0.2. The first fit met it.
-- **The spread of curves was chosen with these worlds in view**, so 24 other curves were tried as a check (300 repeats). The weakest are 30% random failure on a shallow curve (85% held at 100 runs per rung) and 45% lost early with a late cliff (88% at 5 runs, bias -1.7 rungs).
+**In the report** the interval leads. The middle is given only where the interval is at most 1.5 rungs wide; elsewhere it can be well off and would look like a finding. If the whole interval is off the ladder it says "below 3" or "above 40". Raw successes per rung stand beside it, and the fitted slope per rung. A very steep curve is known only to within the gap between two rungs. The 80% crossing is less sure than the 50% one: draw no conclusion from it alone.
 
+Measured in the full practice run (study C, 1,000 repeats): the first fit (two plain shapes), the early loss times a cliff with intervals from the weights, and what is used now.
+
+| | First fit | From the weights | Now | Mark |
+|---|---|---|---|---|
+| Truth held, average of 141 | 92.9% | 96.9% | 98.2% | 93% |
+| Truth held, lowest curve | 53.9% | 92.2% | 94.2% | 90% |
+| Largest bias at 50%, rungs: 5 / 5 + 40 / 100 runs | -0.96 / -0.84 / -0.46 | -0.60 / -0.39 / +0.44 | **-0.64 / -0.42 / +0.51** | 0.2 / 0.15 / 0.15 |
+| Curves over the bias mark, of 27 | 7 / 9 / 3 | 3 / 6 / 2 | 3 / 4 / 3 | 0 |
+| Wrong winner, true gap under 0.5 rung | 4.5% | 1.8% | 0.4% | 3% |
+| Wrong winner, gap of 0.5 or more | 0.1% | 0% | 0% | 1% |
+| Width at 50%, rungs: median of a curve, averaged | 2.12 / 1.34 / 0.54 | 2.53 / 1.63 / 0.68 | 4.13 / 2.75 / 0.89 | |
+| Right winner, mean over gaps of 0.5 or more | 70 / 88 / 98% | 60 / 78 / 98% | 44 / 57 / 95% | |
+
+On curves the fit was not built for: 30 drawn at random (one to three drops of any size, place and steepness, or any falling staircase), once, after everything was settled. 100 repeats each, with intervals from the weights and as now. The winners are against three plain curves with the same true 50% crossing, so any winner is wrong.
+
+| Runs per rung | 5 | 5 + 40 | 20 | 100 |
+|---|---|---|---|---|
+| 50% crossing: truth held, average | 92 → 98% | 90 → 97% | 90 → 97% | 92 → 98% |
+| ... on the lowest curve | 62 → 95% | 50 → 90% | 52 → 81% | 21 → 93% |
+| ... curves under 90%, of 30 | 6 → 0 | 8 → 0 | 11 → 2 | 3 → 0 |
+| 80% crossing: curves under 90%, of 20 | 5 → 0 | 6 → 1 | 6 → 1 | 4 → 2 |
+| Pairs with over 3% wrong winners, of 90 | 20 → 0 | 25 → 1 | 40 → 1 | 18 → 0 |
+| Right winner, true gap of one rung | 10 → 3% | 30 → 15% | 37 → 19% | 58 → 45% |
+
+- **The price is power with few runs**, as the last row and study E show. Part of the first fit's power was false: between setups that cross 50% at one place but have unlike shapes it named a winner up to 96% of the time.
+- **The three bias marks are missed**, by far the most on "hard to choose". Its curves run flat at 0.4 to 0.7, so a few runs cannot say where they cross 50%. At 5 runs per rung, an estimate within the mark on these curves and on five others that look alike in the data must scatter by at least 1.5 (single), 1.1 (manager) and 7 rungs (best of 3). With 10 even runs, standing in for 5 + 40, the figures are 1.6, 1.1 and 3.3. So there the mark can only be bought with much worse estimates. **At 100 runs we have no such proof.** The fit misses by 0.51 (best of 3), 0.17 (single) and 0.16 (manager); the simplest reading without any curve, straight lines between the never-rising rates, misses by 0.13, 0.26 and 0.21 there, and on more curves elsewhere. The intervals hold the truth on all of these.
+- **The curves that broke the version before** are in the slow tests (`HOSTILE`, `UNEVEN`), 1,000 repeats each. At 50% every one now holds the truth 94% of the time or more; with intervals from the weights the worst were at 43 to 53%. Setups of unlike shape that cross 50% at the same step get a wrong winner at most 2.3% of the time (was up to 54%).
+- **Known misses.** 0.96^steps: bias +0.18 rung with 40 placed, against 0.15. The 80% crossing of a curve with three drops: held 89% of the time at 20 runs per rung. Among the random curves the 80% crossing was held only 30 and 51% of the time on two of 20 at 100 runs, mostly missed by less than a quarter rung: the drop lies between two rungs, and the fit puts it elsewhere between them.
 ```python
 @dataclass(frozen=True)
 class Crossing: q: float; steps: float; lo: float; hi: float; state: Literal["on", "below", "above"]
@@ -434,9 +450,7 @@ class Fit:
     def crossing(self, q: float) -> Crossing
     def curve(self) -> np.ndarray                     # mean P(finish) per rung
     def slope(self) -> float                          # fall in log-odds per rung at the 50% crossing, posterior median
-    def random_failure(self) -> float                 # chance that 15% or more are lost by the first rung, whatever the steps
-    def sample(self, q: float, n: int, rng) -> np.ndarray
-def compare(a: Fit, b: Fit, q: float, level: float, rng) -> Contrast      # ratio of steps, clipped to the ladder; more wins
+def compare(a: Fit, b: Fit, q: float, level: float) -> Contrast           # ratio of steps, clipped to the ladder; more wins
 def next_rung(steps, wins, runs) -> int               # index of the rung to add runs to
 def verdict(single: Contrast, tries: Contrast) -> str                     # the team is "a" in both
 def falls_with_steps(wins, runs, rng) -> tuple[Literal["falls", "does not fall", "cannot tell"], str]
@@ -527,11 +541,20 @@ The real checker judges what it returns.
 | hard to choose | `slip` high, `pick` low, `toy-quiet` | checker's pick clearly above the tries' own pick |
 | slips add up | `slip` set so that e = 0.05, ample money | nobody by much between single and manager; a shallow curve |
 
-The curves' truth comes from simulation, not from these expectations; if an expected order fails, report it, don't tune it. Results go to `results/practice-2026-12-24/` as `summary.json` and `summary.md`. Each cell is saved as it finishes, so a stopped run resumes. Use 4 processes in the background. `--quick` finishes in under 2 minutes.
+The curves' truth comes from simulation, not from these expectations; if an expected order fails, report it, don't tune it. Results go to `results/practice-2026-12-24-rescored/` as `summary.json` and `summary.md`; `results/practice-2026-12-24/` is the first run, scored with the first fit, and stays as the record of it. Each cell is saved as it finishes, so a stopped run resumes. Use 4 processes in the background. `--quick` finishes in under 2 minutes.
 
 **What it cannot show:** which organisation is better. It tests the measuring. The summary says so, and says that a simulated manager's good plan is exact and complete, which a real one's will not be.
 
-**What to expect from study E**, from a trial with the first fit (this one needs more runs on shallow curves; the full practice run will say how many): telling two setups one rung apart needs very roughly 50 runs per setup in a cell when success drops steeply, and about 500 when it fades as 0.95^steps. A cost ratio of 1.5 needs about 40 to 80 runs at a finish rate of 0.94 or more, and over 80 at 0.8. The first real runs show which slope we have; the priced plan is read off the table at that slope.
+**What study E says**, in runs per rung for each setup that give an 80% chance of telling two setups apart at the 50% crossing (each setup then makes 8 times as many runs, per ladder and budget). "Placed" is 5 on every rung and the rest where the setup starts to fail. In brackets, the first fit; its numbers were too low, because its intervals were too narrow.
+
+| How success falls | One rung apart, even | One rung apart, placed | Half a rung apart, placed |
+|---|---|---|---|
+| 0.95^steps | over 100 (65) | over 100 (58) | over 100 (over 100) |
+| log-odds fall 1 per rung | 84 (26) | 53 (17) | over 100 (71) |
+| 2 per rung | 31 (12) | 15 (8) | 82 (19) |
+| 4 per rung | 11 (7) | 8 (7) | 51 (11) |
+
+On 0.95^steps, one rung apart is resolved 50% of the time at 100 runs per rung. A side trial of 300 repeats gave 81% at 200, so about 1,600 runs per setup. Half a rung apart was resolved 20% of the time at most, even with 1,000 runs per rung: **a gap that small cannot be shown there at any price.** The same goes for a fall of 1 per rung with the runs spread evenly (7 to 17% at 100 to 400 runs). Two rungs apart needs about 55. A cost ratio of 1.5 needs 25 runs at a finish rate near 1, 43 at 0.83 and over 80 at 0.47. The first real runs show which slope we have; the priced plan is read off the table at that slope.
 
 ## 2. Packages
 
@@ -572,7 +595,8 @@ Package 0 goes first: extract the appendix. Then 1 to 5 run in parallel, each ne
 After review:
 
 - **Loose tasks are trees with at most 3 parts per join**, not one join of everything. The client decided single steps stay alike; a last step joining 39 parts broke that. Branches still never depend on each other.
-- **An early loss times a cliff, in the fit.** The first fit had two plain shapes, even and compounding. On curves that first level off and then drop, its 95% intervals held the truth as little as 54% of the time, and in the worst close pair it named a wrong winner 4.5% of the time (full practice run, study C).
+- **An early loss times a cliff, in the fit.** The first fit had two plain shapes, even and compounding. On curves that first level off and then drop, its 95% intervals held the truth as little as 54% of the time, and in the worst close pair it named a wrong winner 4.5% of the time (first full practice run, study C).
+- **Intervals from what fits, not from what was thought likely** (1.9). Rejected: only giving sudden early losses more weight (the worst curves went from 51 to 71% held at 5 runs, not to 90%); an interval that assumes only "never rises" (always right, but 5 to 7 rungs wide at 5 runs); and a warning beside a wrong interval.
 - **Checks take one of the four slots.** This replaces logging the wait for a box: with one job at a time there is no queue of ours left to subtract.
 - **The box is stopped by killing its first process.** The launcher's own kill switch is lost when the box changes user: in a test of the first version, a process that called `setsid` was still running after the box had returned. With everything in the box dead, its pipes close; reading them without blocking, as a finding proposed, is not needed.
 - **Rejected: a 92-98% band on average coverage as a pass mark.** Only the floors (90% per curve, 93% on average) fail a build. Cautious intervals are reported with their width, since a ceiling would push builders to narrow correct ones.
@@ -587,8 +611,8 @@ After the build (details in the packages' commits):
 - **A dropped call is waited for before the run ends**, so a setup that races agents saves neither the money nor all of the time.
 - **Lean, steps not given:** the check that writes feedback runs without our steps, so it cannot give them away. Only a final check asks a second time, with them, to fill `matched`: on a setup's time it cost up to half as much again. So `matched` is null for a piece that is in no judged answer, as in code. A broken answer may take more than 4 compiles; the 600 s limit still holds.
 - **Tasks made by older code are refused**, not mixed with new ones: move the folder under `tasks/` away and they are made again.
-- **The bias marks of study C stay as they are, and may be missed on very steep curves** (over about 8 log-odds per rung: 0.21 to 0.22 rung measured at 5 runs per rung, with or without 40 placed) and on very shallow ones at 5 runs. There the rungs are too far apart to say more. Curves that run flat near 50% miss them too, and by more (1.9). The intervals still hold the truth. Report a miss as a miss, with the curve's slope.
-- **A setup that often fails whatever the steps gets a warning** in the report: its curve is flat, so the middle of an interval may be well off (0.5 to 0.9 rung too low at 5 runs per rung with 30 to 40% random failure). The interval still holds the truth.
+- **The bias marks of study C stay as they are, and may be missed on very steep curves** (over about 8 log-odds per rung: up to 0.22 rung at 5 runs per rung, 0.21 with 40 placed, 0.17 at 40). There the rungs are too far apart to say more. Curves that run flat near 50% miss them too, and by more (1.9). Report a miss as a miss, with the curve's slope.
+- **No warning for a setup that often fails whatever the steps.** There was one. At 5 runs per rung it stood beside 57% of the results of a setup that never does (0.9^steps), and never beside the curves whose intervals were wrong. Now a wide interval says the same by itself, without a middle.
 - **The two-minute limit for quick tests is per package.** All together take several minutes.
 
 After the attacks (two rounds; every case stays in `orchbench/attack/` and in the tests):
@@ -607,7 +631,7 @@ After the attacks (two rounds; every case stays in `orchbench/attack/` and in th
 Each is a setting with a practice value, not an answer.
 
 1. **Budget amounts** (`budgets_usd`), and which models fill which roles.
-2. **Number of runs** (`extra_runs`, `cost_runs`): study E gives the tables; a priced plan follows. If success fades slowly with steps, a one-rung gap needs hundreds of runs per setup in each cell, not tens.
+2. **Number of runs** (`extra_runs`, `cost_runs`): study E gives the tables; a priced plan follows. If success fades slowly with steps, a one-rung gap needs well over a thousand runs per setup in each cell, not tens, and a half-rung gap cannot be shown at all (1.11).
 3. **How many separate tries** (`k`; practice uses 3), and whether the others stop once one passes its own check (`stop_at_first`; false here). Stopping saves money, but in code it changes the result too: it lowers the checker's-pick ceiling and makes the bar a team must beat easier, because the tries no longer get to choose between finished answers. If wanted, it runs as a setup of its own.
 4. **Single agent's memory** (`fresh_after`): may it clear its conversation when stuck? If not, the baseline may be unfairly weak.
 5. **Checks billed or free** (`check_usd_per_second`; practice "0", seconds always logged).
@@ -623,14 +647,15 @@ Each is a setting with a practice value, not an answer.
 4. **A long Lean chain might fall to one joint induction.** That is a fair proof, but then the steps would not force work in order. `matched` shows it.
 5. **Checked steps are hard to see in hidden code.** A piece that loads counts as `ok`; only `matched`, computed after the run, says it is right.
 6. **Money is stranded near the cap, more so for long conversations.** The hold prices all input at the dearest rate, while most of a long conversation is cheap cached input: by the example prices, a call after 40,000 tokens holds about $0.20 and costs about $0.03. That works against the single agent. Clearing the conversation and trying once more should recover most of it; `unspent_refused` is printed per setup to show what is left. With real models the bound also counts bytes, not tokens; a provider's token counter would fix that part.
-7. **Real curves are not exactly this shape.** Claim no gap under about 0.1 rung.
-8. **Simulated agents cannot say how real agents fail.** Study E's repeat counts are a first estimate for a range of slopes, to be redone on real results.
-9. **A compiled Lean file made to attack the checker program** is not ruled out. It could print a false verdict without leaving the box. The second kernel makes this harder, not impossible. Ordinary cheating does not reach it.
-10. **Lean checks depend on machine load.** Limits are far above the reference's time; `timeout` is logged apart from `wrong`.
-11. **With real models, a careful forger of our own files is not stopped.** Tokens lowered everywhere, an invented reply, an invented fault of ours followed by a second try, or a run deleted with its log and done again leave nothing to compare with. Only the provider's receipts and a copy of the logs kept elsewhere would show it. Simulated runs are safe from this through `--again`. Agents cannot reach these files.
-12. **Whoever runs the program can stop it when a run looks lost.** The run is then done again, and a real model may do better. The report says how many runs of each setup were cut off, but not why. *The client should know this.*
-13. **Setups are trusted code.** One that cancels every task it finds, calls `sys.exit`, loops without waiting or reaches into the meter can still stop or distort an experiment. An OSO design has to be read before it is run.
-14. **A setup or client that hangs is ended only an hour after `wall_limit_s`**, 24 hours by default. A real client needs a timeout of its own. Usage that is tiny but not zero for a long reply is accepted.
+7. **Real curves are not exactly this shape.** Claim no gap under about 0.1 rung. Where the rungs do not follow a smooth curve the interval widens, but may still hold the truth less often than it says: 81% at worst among 30 random curves (1.9). Every run gets a task of its own, so one odd task cannot shift a rung.
+8. **Small differences will mostly stay open.** Intervals that can be trusted are wide with few runs, and a setup whose success runs flat near 50% stays unresolved however much is spent. *The client should know this before the priced plan.*
+9. **Simulated agents cannot say how real agents fail.** Study E's repeat counts are a first estimate for a range of slopes, to be redone on real results.
+10. **A compiled Lean file made to attack the checker program** is not ruled out. It could print a false verdict without leaving the box. The second kernel makes this harder, not impossible. Ordinary cheating does not reach it.
+11. **Lean checks depend on machine load.** Limits are far above the reference's time; `timeout` is logged apart from `wrong`.
+12. **With real models, a careful forger of our own files is not stopped.** Tokens lowered everywhere, an invented reply, an invented fault of ours followed by a second try, or a run deleted with its log and done again leave nothing to compare with. Only the provider's receipts and a copy of the logs kept elsewhere would show it. Simulated runs are safe from this through `--again`. Agents cannot reach these files.
+13. **Whoever runs the program can stop it when a run looks lost.** The run is then done again, and a real model may do better. The report says how many runs of each setup were cut off, but not why. *The client should know this.*
+14. **Setups are trusted code.** One that cancels every task it finds, calls `sys.exit`, loops without waiting or reaches into the meter can still stop or distort an experiment. An OSO design has to be read before it is run.
+15. **A setup or client that hangs is ended only an hour after `wall_limit_s`**, 24 hours by default. A real client needs a timeout of its own. Usage that is tiny but not zero for a long reply is accepted.
 
 ## Appendix: package 0, final files
 
