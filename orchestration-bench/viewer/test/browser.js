@@ -36,8 +36,9 @@ async function open(browser, size, options = {}) {
 }
 
 // Runs in the page before its own scripts: while window.written is a list, every text drawn in a canvas is added to it,
-// with its colour and how solid it is, the styles of the canvas included.
+// with its colour and how solid it is, the styles of the canvas included. Also adds theIndex(), the index of the set shown.
 function noteTexts() {
+  window.theIndex = () => Race.get(`${Race.app.state().set}|index`);
   const pen = CanvasRenderingContext2D.prototype;
   for (const [draw, style] of [['fillText', 'fillStyle'], ['strokeText', 'strokeStyle']]) {
     const own = pen[draw];
@@ -100,7 +101,7 @@ async function race(browser, size) {
   // The end of a race agrees with the index, for the opening race and for every kind and budget.
   for (const [kind, budget, steps] of [['loose', '0.50', 13], ['tight', '0.50', 19], ['loose', '2.00', 28], ['tight', '2.00', 3]]) {
     const wrong = await page.evaluate(async ([k, b, n]) => {
-      const index = Race.get('index');
+      const index = theIndex();
       await Race.app.open(k, b, n, index.races[`${k}|${b}|${n}`][0]);
       Race.app.seek(1);
       const end = Race.app.state();
@@ -147,11 +148,11 @@ async function race(browser, size) {
 
   // A task that not every setup ran: its lane says so, the others still play, and the button leads back.
   const extra = await page.evaluate(async () => {
-    const index = Race.get('index');
+    const index = theIndex();
     const racers = ['single', 'manager', 'best_of_3'];
     for (const [key, shared] of Object.entries(index.races)) {
       const [kind, budget, n] = key.split('|');
-      const shard = await Race.load(key);
+      const shard = await Race.load(`${Race.app.state().set}|${key}`);
       for (const [task, t] of Object.entries(shard.tasks)) {
         const absent = racers.filter((r) => !t.runs[r]);
         if (absent.length && absent.length < 3 && !shared.includes(+task)) {
@@ -255,11 +256,11 @@ async function race(browser, size) {
 // Finds a race with a run that `fits`, given as the source of a function of (timeline, all runs of the task, the
 // setups in the lanes), and opens it. -> what `fits` returned, with the lane's place and the length of the race
 const find = (page, fits) => page.evaluate(async (source) => {
-  const fits = eval(source), index = Race.get('index');
+  const fits = eval(source), index = theIndex();
   const shown = Race.app.state().lanes.map((l) => l.setup);
   for (const key of Object.keys(index.races)) {
     const [kind, budget, n] = key.split('|');
-    const shard = await Race.load(key);
+    const shard = await Race.load(`${Race.app.state().set}|${key}`);
     for (const [task, { nodes, runs }] of Object.entries(shard.tasks)) {
       for (const [lane, setup] of shown.entries()) {
         const found = runs[setup] && fits(runs[setup], nodes.length);
@@ -432,7 +433,7 @@ async function honesty(browser, size) {
   await real.addInitScript(() => {         // the same data, as it would be had the agents not been simulated
     const race = {};
     let put;
-    Object.defineProperty(race, 'put', { get: () => put, set: (f) => { put = (key, value) => f(key, key === 'index' ? { ...value, simulated: false } : value); } });
+    Object.defineProperty(race, 'put', { get: () => put, set: (f) => { put = (key, value) => f(key, key.endsWith('|index') ? { ...value, simulated: false } : value); } });
     window.Race = race;
   });
   const other = await real.newPage();
@@ -510,11 +511,12 @@ async function key(browser, size) {
 // The index does not load: the page says so in words for a reader, and shows no empty badge.
 async function noIndex(browser, size) {
   const context = await browser.newContext({ viewport: size }), page = await context.newPage();
-  await page.route(/^https?:|data\/index\.js/, (route) => route.abort());
+  await page.route(/^https?:|data\/sets\.js/, (route) => route.abort());
   await page.goto(page0);
   await page.locator('#problem').waitFor({ state: 'visible', timeout: 5000 });
   check('without the index the page says what to do', (await page.locator('#problem').innerText()) === 'The recorded runs could not be loaded. Reload the page.',
     await page.locator('#problem').innerText());
+  check('and offers no world', !(await page.locator('#where').isVisible()) && !(await page.locator('#about-world').isVisible()));
   check('and shows no empty badge', !(await page.locator('#badge').evaluate((e) => e.checkVisibility())));
   const on = await page.evaluate(() => [...document.querySelectorAll('button')].filter((e) => e.checkVisibility() && !e.disabled).map((e) => e.id));
   check('nor a button that does nothing', on.length === 0, on);
@@ -599,6 +601,14 @@ async function access(browser, size) {
   await look('at its end, with the key open');
   await page.click('#marks-close');
 
+  await page.evaluate(() => Race.app.set('world-long-conversations-tire'));
+  await page.click('#more-about');
+  await look("with a world's card open");
+  await page.click('#world');
+  await look('with the choice of worlds open');
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => Race.app.set('practice'));
+
   // Every text drawn in a canvas, on --bg: before, half way and at the end of a race of every kind, budget and level.
   const drawnTexts = async (where, texts) => {
     const seen = new Map();
@@ -614,7 +624,7 @@ async function access(browser, size) {
   };
   const written = await page.evaluate(async () => {
     const found = [], ends = { finished: 0, not: 0 };
-    for (const key of Object.keys(Race.get('index').races)) {
+    for (const key of Object.keys(theIndex().races)) {
       const [kind, budget, n] = key.split('|');
       await Race.app.open(kind, budget, +n);
       Race.app.pause();
@@ -820,7 +830,7 @@ async function allRuns(browser, size) {
   const field = async () => (await state(page)).field;
   const settled = () => page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
   const counted = (kind, budget) => page.evaluate(([k, b]) => {
-    const index = Race.get('index');
+    const index = theIndex();
     return index.runs.filter((r) => index.kinds[r[1]] === k && index.budgets[r[2]] === b).length;
   }, [kind, budget]);
   // Clicks where light `i` is, in the middle of the screen if it is not in view.
@@ -839,7 +849,7 @@ async function allRuns(browser, size) {
     const ends = ['Finished', 'Handed in a wrong answer', 'Out of money'];
     return `${names[index.setups[run[0]].id]}, ${index.levels[run[3]]} steps, task ${run[4] + 1}: ${ends[run[5]]}, $${run[7].toFixed(2)}, ${mmss(run[8])}`;
   };
-  const index = await page.evaluate(() => { const { runs, levels, setups, scores } = Race.get('index'); return { runs, levels, setups, scores }; });
+  const index = await page.evaluate(() => { const { runs, levels, setups, scores } = theIndex(); return { runs, levels, setups, scores }; });
 
   await page.evaluate(async () => { await Race.app.open('loose', '0.50', 13, 2); Race.app.pause(); Race.app.seek(0.4); });
   const before = Date.now();
@@ -916,7 +926,7 @@ async function allRuns(browser, size) {
     (await page.locator('#lights').getAttribute('aria-describedby')) === null && (await page.locator('[aria-live] #which-run').count()) === 1);
   const scored = await page.locator('.score .value').allTextContents();
   check('a wide range stands alone', JSON.stringify(scored)
-    === JSON.stringify(['10.0 to 25.5', '10.6 to 25.7', 'below 3 to 8.3', '8.8 (7.5 to 10.8)']), scored);
+    === JSON.stringify(['10.0 to 25.5', '10.6 to 25.7', '8.8 (7.5 to 10.8)', 'below 3 to 8.3']), scored);
   const counts = await page.locator('#labels .n').allTextContents();
   check('the number of runs is printed for each setup and level', JSON.stringify(counts)
     === JSON.stringify(index.setups.flatMap((s) => cell.setups[s.id].runs.map((n) => `${n} runs`))), counts);
@@ -934,7 +944,7 @@ async function allRuns(browser, size) {
   await page.click('#as-table');
   const rows = await page.locator('#field-table tbody tr').evaluateAll((all) => all.map((tr) => [...tr.children].map((e) => e.textContent.trim())));
   const ended = (setup, level, outcome) => index.runs.filter((r) => index.setups[r[0]].id === setup && r[1] === 0 && r[2] === 0 && r[3] === level && r[5] === outcome).length;
-  const names = ['Single agent', 'Manager + workers', 'Manager + cheap workers', 'Three separate tries'];
+  const names = ['Single agent', 'Manager + workers', 'Three separate tries', 'Manager + cheap workers'];
   check('the table says how many finished, were wrong and ran out of money', JSON.stringify(rows) === JSON.stringify(index.setups.flatMap((s, i) => [
     [names[i]],
     ['Finished', ...cell.setups[s.id].runs.map((n, level) => `${cell.setups[s.id].wins[level]} of ${n}`)],
@@ -1014,7 +1024,7 @@ async function allRuns(browser, size) {
   await settled();
   const other = () => page.evaluate(() => [document.querySelector('#key-other').offsetHeight > 0, document.querySelector('#field-table').textContent.includes('Ended another way')]);
   check('no "Ended another way" where no run did', JSON.stringify(await other()) === '[false,false]', await other());
-  await page.evaluate(() => { Race.get('index').runs.find((r) => r[1] === 0 && r[2] === 1)[5] = 3; });
+  await page.evaluate(() => { theIndex().runs.find((r) => r[1] === 0 && r[2] === 1)[5] = 3; });
   await page.click('#field-kinds button[value="loose"]');
   await settled();
   check('"Ended another way" is in the key where one did', JSON.stringify(await other()) === '[true,true]'
@@ -1032,6 +1042,215 @@ async function allRuns(browser, size) {
   await calm.context.close();
 }
 
+const SET_NAMES = ['Practice run', 'Plain', 'Long conversations tire', 'Agents get stuck', 'Shared blind spots', 'Hard to choose', 'Slips add up'];
+const PLANTED = 'We set this world up to produce this pattern. It shows what the benchmark can see, not how real agents behave.';
+const SETUPS = {
+  single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries', manager_cheap_workers: 'Manager + cheap workers',
+  single_clears_memory: 'Single agent, clears its memory',
+};
+const NOTES = JSON.parse(fs.readFileSync(path.join(__dirname, '../../configs/world-notes.json'), 'utf8'));
+const CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, '../../configs/practice-worlds.json'), 'utf8'));
+
+// Choosing a world: its control, its card, and a race in every set.
+async function worlds(browser, size) {
+  const { page, errors, context } = await open(browser, size);
+  const phone = size.width < 900, world = page.locator('#world'), card = page.locator('#card'), about = page.locator('#about-world');
+  const focused = (selector) => page.evaluate((s) => document.activeElement.matches(s), selector);
+  const shown = (id) => page.waitForFunction((x) => Race.app.state().set === x && Race.app.state().lanes.length === 3, id, { timeout: 5000 });
+  const choose = async (name) => {
+    await world.click();
+    await page.locator('#worlds button', { hasText: name }).click();
+    await shown(await page.evaluate((n) => Race.get('sets').find((x) => x.name === n).id, name));
+  };
+  const lines = async (locator) => (await locator.innerText()).split('\n').map((x) => x.trim()).filter(Boolean);
+  const sets = await page.evaluate(() => Race.get('sets'));
+
+  let s = await state(page);
+  check('the page opens with the practice run, which has no card', s.set === 'practice' && (await world.innerText()).replace(/\s+/g, ' ') === 'World Practice run'
+    && !(await card.isVisible()) && !(await about.isVisible()), [s.set, await world.innerText()]);
+  await world.focus();
+  await page.keyboard.press('Enter');
+  check('the World button opens the choice', (await world.getAttribute('aria-expanded')) === 'true' && await page.locator('#worlds').isVisible());
+  check('of the practice run and the six worlds, in order', JSON.stringify(await page.locator('#worlds button').allInnerTexts()) === JSON.stringify(SET_NAMES),
+    await page.locator('#worlds button').allInnerTexts());
+  const boxes = await page.locator('#worlds button').evaluateAll((all) => all.map((e) => {
+    const b = e.getBoundingClientRect();
+    return b.width >= 44 && b.height >= 44 && b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && document.elementFromPoint(b.left + 9, b.top + 22) === e;
+  }));
+  check('each at least 44 px and in view', boxes.length === 7 && boxes.every(Boolean), boxes);
+  check('the one shown is marked', JSON.stringify(await page.locator('#worlds [aria-current="true"]').allInnerTexts()) === '["Practice run"]');
+  await page.keyboard.press('Escape');
+  check('Escape closes it, back to its button', !(await page.locator('#worlds').isVisible()) && await focused('#world'));
+
+  // In the middle of a race of the practice run, with a setup that no world has, by the keyboard.
+  await page.locator('.lane select').nth(1).selectOption('manager_cheap_workers');
+  await page.locator('.lane .sim').first().evaluate((e) => { e.click(); e.click(); });       // the note now lies in a lane, which goes with the set
+  await page.evaluate(() => { Race.app.seek(0.6); Race.app.play(); });
+  await world.focus();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('ArrowDown');
+  check('the arrows move among the worlds', await focused('#worlds li:nth-child(2) button'));
+  const between = await page.evaluate(() => {
+    document.activeElement.click();                 // what a press of Enter does; then the page as it is before the world's file has come
+    const text = (q) => [...document.querySelectorAll(q)].map((e) => e.textContent).join('');
+    const { playing, lanes, captions, u } = Race.app.state();
+    return { playing, lanes: lanes.length, captions: captions.length, u, words: text('.lane .count, .lane .words, .lane .left, .lane .story, #board .money, #board .result, #about, #which, #ticks'),
+      caption: text('#caption'), ticks: document.querySelectorAll('#ticks i').length };
+  });
+  const dark = await lit(page);
+  check('choosing a world stops the race and takes all of it off the screen at once', !between.playing && !between.lanes && !between.captions && between.u === 0
+    && between.words === '' && between.ticks === 0 && between.caption === INTRO, between);
+  await shown('world-plain');
+  s = await state(page);
+  check("the world's first race is there, at its start", s.set === 'world-plain' && s.kind === 'loose' && s.budget === '0.40' && s.steps === 13 && s.u === 0
+    && s.lanes.every((l) => l.right === 0), s);
+  check('it waits while the card is read', !s.playing && await focused('#world'), s.playing);
+  check('the header names the world', (await page.locator('#top').innerText()).includes('Plain') && (await page.locator('#about').innerText()) === '13 steps, loose, $0.40 each');
+  check('nothing of the old set is left', dark.length === 3 && !(await page.evaluate(() => document.body.textContent)).includes('Manager + cheap workers')
+    && JSON.stringify(s.lanes.map((l) => l.setup)) === '["single","manager","best_of_3"]' && s.captions.length > 0
+    && (await page.locator('.lane').count()) === 3 && (await page.locator('#board li').count()) === 3);
+  await page.click('#badge');
+  check('the badge still opens its note', await page.locator('#badge-note').isVisible() && (await page.locator('#badge-note p').innerText()) === NOTE);
+  await page.click('#badge-close');
+
+  // The card, for every world, as it opens by itself the first time.
+  for (const [i, set] of sets.entries()) {
+    if (!set.world) continue;
+    if (i > 1) await choose(set.name);
+    const own = NOTES[set.name[0].toLowerCase() + set.name.slice(1)], { note = null, expect } = CONFIG.worlds[set.name[0].toLowerCase() + set.name.slice(1)];
+    check(`${set.name}: the card opens by itself`, await card.isVisible() && (await about.getAttribute('aria-expanded')) === 'true');
+    const first = await lines(card), { planted } = set.world;
+    check(`${set.name}: it says what is different, what we set up, and that it is no finding`, planted.length === expect.length
+      && planted.every((x) => x.startsWith('We set this up so that ') && x.includes('should')) && JSON.stringify(first) === JSON.stringify([set.name, 'Close', own.about[0],
+        ...planted, PLANTED, 'Changed after a first look:', own.changed[0], 'Watch the race', 'More about this world']), first);
+    const at = await page.evaluate(() => {
+      const box = (q) => document.querySelector(q).getBoundingClientRect();
+      const seen = (q) => { const b = box(q), e = document.querySelector(q); return b.top >= 0 && b.bottom <= innerHeight && e.contains(document.elementFromPoint(b.left + 3, b.bottom - 3)); };
+      const small = [...document.querySelectorAll('#card p, #card li')].filter((e) => e.checkVisibility() && (parseFloat(getComputedStyle(e).fontSize) < 15 || !getComputedStyle(e).fontFamily.includes('Plex Sans')));
+      return { y: scrollY, card: box('#card').top, note: box('#card-note').bottom, all: ['#card-name', '#card-about', '#card-planted', '#card-note', '#card-changed', '#more-about', '#card-watch'].map(seen), small: small.length };
+    });
+    check(`${set.name}: ${phone ? 'it starts, and its note is, within a screen and a half' : 'all of that is in view without scrolling'}`,
+      at.y === 0 && at.small === 0 && (phone ? at.card < 1.5 * size.height && at.note < 1.5 * size.height : at.all.every(Boolean)), at);
+    const more = page.locator('#more-about');
+    await more.focus();
+    await page.keyboard.press('Enter');
+    const rest = await lines(page.locator('#card-rest'));
+    check(`${set.name}: "More about this world" opens the rest, the recorded note word for word`, (await more.getAttribute('aria-expanded')) === 'true'
+      && JSON.stringify(rest) === JSON.stringify([...own.about.slice(1), ...(own.changed.length > 1 ? ['Changed after a first look:', ...own.changed.slice(1)] : []),
+        ...(note ? ['As recorded in the settings:', note] : [])]), rest);
+    const [wide, inner] = await noSideScroll(page);
+    check(`${set.name}: no sideways scroll`, wide <= inner, [wide, inner]);
+    await more.click();
+    check(`${set.name}: and closes it`, (await more.getAttribute('aria-expanded')) === 'false' && !(await page.locator('#card-rest').isVisible()));
+  }
+
+  await page.click('#card-close');
+  check('the card can be closed, back to its button', !(await card.isVisible()) && (await about.getAttribute('aria-expanded')) === 'false' && await focused('#about-world'));
+  check('which is a button of at least 44 px', (await about.evaluate((e) => e.tagName)) === 'BUTTON' && (await about.boundingBox()).height >= 44 && (await about.innerText()) === 'About this world');
+  await page.click('#play');
+  await about.click();
+  check('it opens the card again, and the race waits', await card.isVisible() && !(await state(page)).playing);
+  await page.click('#card-watch');
+  check('"Watch the race" closes it and plays', !(await card.isVisible()) && (await state(page)).playing && await focused('#play'));
+  if (phone) check('with the lanes in view', await page.evaluate(() => document.querySelector('#lanes').getBoundingClientRect().top < innerHeight / 3));
+  await choose('Plain');
+  s = await state(page);
+  check('a world chosen again opens with its card closed, and plays', !(await card.isVisible()) && s.playing && await about.isVisible(), s.playing);
+  await choose('Practice run');
+  check('the practice run has no card', !(await card.isVisible()) && !(await about.isVisible()) && (await state(page)).budget === '0.50');
+
+  // Every set: its choices, its lanes, and its races to their end.
+  for (const set of sets) {
+    await page.evaluate((id) => Race.app.set(id), set.id);
+    const index = await page.evaluate(() => { const { kinds, budgets, levels, setups } = theIndex(); return { kinds, budgets, levels, setups: setups.map((x) => x.id) }; });
+    const controls = await page.evaluate(() => ['kinds', 'budgets', 'levels'].map((id) => {
+      const group = document.getElementById(id);
+      return { text: group.innerText.trim(), buttons: group.querySelectorAll('button').length, label: group.parentElement.innerText.replace(/\s+/g, ' ').trim() };
+    }));
+    check(`${set.name}: a single kind or budget is text with its label, not a button`, [index.kinds, index.budgets, index.levels].every((values, i) => (values.length > 1
+      ? controls[i].buttons === values.length : controls[i].buttons === 0)) && (index.kinds.length > 1 || controls[0].label === 'Kind of task Loose')
+      && (index.budgets.length > 1 || controls[1].label === `Money for each team $${index.budgets[0]}`), controls);
+    s = await state(page);
+    check(`${set.name}: the three lanes first`, JSON.stringify(s.lanes.map((l) => l.setup)) === '["single","manager","best_of_3"]', s.lanes.map((l) => l.setup));
+    const offered = await page.locator('.lane select').evaluateAll((all) => all.map((e) => [...e.options].map((o) => o.text)));
+    check(`${set.name}: every setup can be chosen in every lane`, offered.length === 3 && offered.every((o) => JSON.stringify(o) === JSON.stringify(index.setups.map((x) => SETUPS[x]))), offered);
+    const wrong = await page.evaluate(async () => {
+      const ix = theIndex(), off = [];
+      for (const key of Object.keys(ix.races)) {
+        const [k, b, n] = key.split('|');
+        await Race.app.open(k, b, +n);
+        for (const u of [0.3, 0.7, 1]) Race.app.seek(u);
+        const end = Race.app.state();
+        for (const l of end.lanes) {
+          const run = ix.runs.find((r) => ix.setups[r[0]].id === l.setup && ix.kinds[r[1]] === k && ix.budgets[r[2]] === b && ix.levels[r[3]] === +n && r[4] === end.task);
+          if (l.missing ? run : l.right !== run[6]) off.push([key, l.setup, l.right, run]);
+        }
+      }
+      return off;
+    });
+    check(`${set.name}: at the end of a race of every level the right steps equal the index`, wrong.length === 0, wrong);
+    await page.evaluate(() => { Race.app.speed(4); Race.app.seek(0.8); Race.app.play(); });
+    await page.waitForFunction(() => !Race.app.state().playing && Race.app.state().u === 1, null, { timeout: 8000 });
+    s = await state(page);
+    check(`${set.name}: it plays to the end`, s.lanes.every((l) => ENDINGS.test(l.words)) && errors.length === 0, [s.lanes.map((l) => l.words), errors]);
+    await page.click('#badge');
+    check(`${set.name}: the badge and its note`, (await page.locator('#badge').innerText()) === 'Simulated agents' && (await page.locator('#badge-note p').innerText()) === NOTE);
+    await page.keyboard.press('Escape');
+    await page.click('#see-all');
+    await page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
+    const field = await page.evaluate(() => {
+      const { field: f, kind, budget, steps, task } = Race.app.state(), ix = theIndex();
+      return { lights: f.lights, runs: ix.runs.length / ix.kinds.length / ix.budgets.length, names: document.querySelectorAll('.row-name').length, dead: document.querySelectorAll('.pick button:only-child').length,
+        own: f.watched.length === 3 && f.watched.every((r) => { const x = ix.runs[r]; return ix.kinds[x[1]] === kind && ix.budgets[x[2]] === budget && ix.levels[x[3]] === steps && x[4] === task; }) };
+    });
+    check(`${set.name}: all runs shows its runs, a row for each setup, and marks the race just watched`, (set.world ? field.lights === field.runs : field.lights > 0)
+      && field.names === index.setups.length && field.own && field.dead === 0, field);
+    await page.click('#back');
+  }
+  await page.click('#see-all');
+  await choose('Hard to choose');
+  check('a world chosen in all runs opens its race', (await state(page)).view === 'race' && await page.locator('#race').isVisible() && !(await page.locator('#flight').count()));
+
+  // The setup that only one world has: a lane, a colour and a label of its own.
+  await choose('Long conversations tire');
+  await page.locator('.lane select').nth(1).selectOption('single_clears_memory');
+  await page.evaluate(() => Race.app.seek(0.5));
+  const own = await page.evaluate(() => [...document.querySelectorAll('.lane')].map((e) => {
+    const who = e.querySelector('.who'), count = e.querySelector('.count'), a = who.getBoundingClientRect(), b = count.getBoundingClientRect(), css = getComputedStyle(who);
+    const pen = document.createElement('canvas').getContext('2d');
+    pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+    return { setup: e.dataset.setup, label: who.selectedOptions[0].text, colour: css.color, apart: b.left >= a.right && b.right <= innerWidth && b.height <= 44,
+      whole: pen.measureText(who.selectedOptions[0].text).width <= who.clientWidth - parseFloat(css.paddingRight) + 1 };
+  }));
+  check('"Single agent, clears its memory" is a setup of its own', own[1].setup === 'single_clears_memory' && own[1].label === SETUPS.single_clears_memory
+    && new Set(own.map((l) => l.colour)).size === 3 && own.every((l) => l.apart && l.whole), own);
+  check('and is drawn', (await lit(page)).every((n) => n > 200) && (await state(page)).lanes[1].drawn.agents.every((a) => a.i >= 0));
+  if (phone) {
+    await page.locator('.lane .open').nth(1).click();
+    await page.evaluate(() => Race.app.set('world-plain'));
+    check('a change of world leaves the full screen lane, and keeps the caption', (await page.locator('.lane.focus').count()) === 0
+      && await page.evaluate(() => document.querySelector('#caption').parentElement.id === 'side' && !document.querySelector('#top').inert && !document.querySelector('#choose').inert));
+  }
+
+  // Two worlds chosen in a row: the later one stays. One whose file does not come: the page says so, and Play tries again.
+  await page.evaluate(() => Promise.all([Race.app.set('world-hard-to-choose'), Race.app.set('world-shared-blind-spots')]));
+  s = await state(page);
+  check('of two worlds chosen at once the last is shown', s.set === 'world-shared-blind-spots' && s.lanes.length === 3 && (await world.innerText()).includes('Shared blind spots'), s.set);
+  await page.evaluate(() => {
+    const load = Race.load;
+    Race.load = () => Promise.reject(new Error('gone'));
+    return Race.app.set('world-plain').finally(() => { Race.load = load; });
+  });
+  check('a world that does not load is told, with nothing of the one before', (await page.locator('#problem').innerText()) === 'These runs could not be loaded.'
+    && (await page.locator('.lane').count()) === 0 && (await world.innerText()).includes('Plain') && !(await state(page)).playing);
+  await page.click('#play');
+  await shown('world-plain');
+  check('Play loads it again', !(await page.locator('#problem').isVisible()) && (await page.locator('.lane').count()) === 3);
+  check('no errors in the worlds', errors.length === 0, errors);
+  await context.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
@@ -1044,6 +1263,7 @@ async function allRuns(browser, size) {
       await access(browser, size);
       await captions(browser, size);
       await allRuns(browser, size);
+      await worlds(browser, size);
     }
     console.log('all checks passed');
   } catch (e) {

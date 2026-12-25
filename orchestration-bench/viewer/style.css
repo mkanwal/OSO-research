@@ -21,8 +21,8 @@ select { appearance: none; field-sizing: content; }
 option { background: var(--bg); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-#top { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 4px var(--edge); }
-h1 { font-size: 20px; font-weight: 600; }
+#top { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 3px var(--edge) 0; }
+h1 { font-size: 20px; line-height: 23px; font-weight: 600; }
 .badge { color: var(--ink); border: 1px dashed var(--dim); border-radius: 22px; padding: 0 14px; min-height: 44px; font-size: 14px; }
 p.badge { display: grid; place-items: center; border-style: solid; }       /* recorded runs of real agents: nothing to open */
 #badge-note {
@@ -41,7 +41,42 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 #marks-note canvas { flex: none; width: 66px; height: 66px; margin: -18px -11px; pointer-events: none; }      /* larger than its place, for the glow */
 .lane header:has(#badge-note) { z-index: 2; }
 
-#about { color: var(--dim); }
+#about { color: var(--dim); line-height: 20px; }
+#badge:empty { display: none; }
+#where { position: relative; }
+#world { display: block; margin-left: -1px; padding: 0 20px 0 1px; font-size: 17px; font-weight: 600; text-align: left;
+  background: linear-gradient(45deg, transparent 50%, var(--ink) 50%) right 7px center / 5px 5px no-repeat,
+              linear-gradient(-45deg, transparent 50%, var(--ink) 50%) right 2px center / 5px 5px no-repeat; }
+#world span { margin-right: 6px; color: var(--dim); font-weight: 500; }
+#world b { font-weight: 600; }
+#worlds {
+  position: absolute; top: 100%; left: -6px; z-index: 1; min-width: 270px; padding: 6px 0; list-style: none;
+  background: var(--bg); border: 1px solid var(--dim); border-radius: 4px;
+}
+#worlds button { display: block; width: 100%; padding: 0 16px 0 34px; text-align: left; font-size: 16px; border-radius: 0; position: relative; }
+#worlds button:focus-visible { outline-offset: -3px; }
+#worlds [aria-current="true"]::before {      /* a lamp, lit at the world shown */
+  content: ''; position: absolute; left: 14px; top: calc(50% - 5px); width: 10px; height: 10px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 10px var(--ink);
+}
+#about-world { border: 1px solid var(--line); }
+
+/* The card of a world. What we set up stands in the dashed frame of the badge: dashes mean made by us. */
+#card { background: var(--bg); border-top: 1px solid var(--line); padding: 10px var(--edge) 18px; font: 400 16px/1.42 var(--text); }
+#card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#card h2 { font: 600 25px/1.1 var(--label); text-shadow: 0 0 18px rgb(232 238 252 / 45%); }
+#card h3 { font: 500 15px/1.35 var(--label); color: var(--dim); margin-bottom: 2px; }
+#card button { flex: none; border: 1px solid var(--line); font: 500 15px/1.35 var(--label); }
+#card-about { margin: 8px 0 14px; }
+#card-setup { border: 1px dashed var(--dim); border-radius: 4px; padding: 12px 14px; }
+#card-planted { list-style: none; padding: 0; }
+#card-planted li + li { margin-top: 8px; }
+#card-note { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-weight: 500; }
+#card-changed { margin-top: 14px; }
+#card-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+#card #card-watch { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
+#card-rest { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+#card-rest p + p { margin-top: 8px; }
+#card-rest p + h3 { margin-top: 16px; }
 #clock { white-space: nowrap; color: var(--dim); }
 #now { color: var(--ink); font-size: 26px; font-weight: 600; line-height: 1; }
 
@@ -60,7 +95,7 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 .open:focus-visible { outline-offset: -2px; }
 .open canvas { display: block; position: absolute; left: 0; width: 100%; pointer-events: none; }
 .lane[data-setup^="best_of"]:not(.no-run) .stage { height: 150px; }
-.lane footer { min-height: 26px; padding-bottom: 5px; align-items: baseline; }
+.lane footer { min-height: 25px; padding-bottom: 4px; align-items: baseline; }
 .words { min-width: 0; font: 400 15px/1.35 var(--text); }
 .left { white-space: nowrap; margin-left: auto; color: var(--dim); }
 .bad .words::before, .result.bad::before { content: '✕'; font-weight: 700; margin-right: 6px; }
@@ -70,7 +105,7 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 .close, .sim { display: none; }
 .nearest, #more button { border: 1px solid var(--line); background: var(--bg); }
 
-#side { border-top: 1px solid var(--line); padding: 8px var(--edge) 0; }
+#side { border-top: 1px solid var(--line); padding: 5px var(--edge) 0; }
 #caption { position: relative; font: 400 16px/1.35 var(--text); min-height: 87px; }   /* four lines, the longest ending, so that nothing below moves */
 #caption .when { margin-right: 8px; color: var(--dim); font-size: 15px; }           /* when it happened */
 .spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -97,6 +132,7 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 #pick-levels { flex-basis: 100%; }
 #pick-levels #which { float: right; }
 .seg { display: flex; }
+.only { min-height: 44px; display: grid; place-items: center; font-size: 17px; font-weight: 600; }     /* no choice, so no line under it */
 .seg button { padding: 0; border-bottom: 2px solid var(--line); border-radius: 0; color: var(--dim); flex: 1; font-size: 17px; }
 #kinds button, #budgets button { min-width: 76px; }
 .seg button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--ink); font-weight: 600; }
@@ -109,7 +145,8 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 #problem { position: fixed; inset: auto 16px 76px; z-index: 5; background: var(--bg); border: 1px solid var(--bad); padding: 14px; font: 400 16px/1.4 var(--text); }
 
 @media (hover: hover) {
-  .seg button:hover, #more button:not(:disabled):hover, #marks:hover, #marks-close:hover { color: var(--ink); border-color: var(--dim); }
+  #worlds button:hover { background: var(--line); }
+  .seg button:hover, #about-world:hover, #card button:hover, #more button:not(:disabled):hover, #marks:hover, #marks-close:hover { color: var(--ink); border-color: var(--dim); }
 }
 
 /* All runs: a row of lights for each setup over one axis of levels, the scores under them on the same axis. */
@@ -169,6 +206,7 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 /* Phone: one lane on the full screen, with the same play controls below it. */
 @media (max-width: 899.98px) {
   body.focusing { overflow: hidden; }
+  #top:has(#about-world:not([hidden])) #where { flex-basis: 100%; }      /* in a world the clock stands beside the button for its card */
   #marks-note { position: fixed; inset: auto 0 49px; z-index: 5; max-height: calc(100dvh - 49px); border-top: 1px solid var(--dim); }     /* on the play bar, over the lanes while it is open */
   .lane.focus { position: fixed; inset: 0; z-index: 3; background: var(--bg); border: 0; padding-bottom: 60px; }
   .over .left { display: none; }
@@ -197,8 +235,17 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
   :root { --edge: 28px; }
   body { display: flex; flex-direction: column; height: 100dvh; min-height: 690px; }
   #top { justify-content: flex-start; gap: 0 20px; padding-block: 8px; }
-  h1 { font-size: 26px; }
-  #clock { margin-left: auto; }
+  h1 { font-size: 26px; line-height: 1.35; }
+  #what { display: contents; }
+  #about { order: 1; }
+  #about-world { order: 2; }
+  #clock { order: 3; margin-left: auto; }
+  @media (max-width: 1119.98px) {           /* the line under the title and a smaller clock, to keep the header in one row */
+    #what { display: block; }
+    #top { gap: 0 14px; }
+    #top #now { font-size: 26px; }
+    #top #about { font-size: 15px; }
+  }
   #race {
     flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 296px; grid-template-rows: minmax(0, 1fr) auto auto;
     grid-template-areas: 'lanes side' 'transport reading' 'choose choose';
@@ -218,6 +265,8 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
   #board .money { grid-row: 2; grid-column: 2; color: var(--dim); }
   #transport { grid-area: transport; position: static; padding-block: 4px; }
   #reading { display: contents; }
+  #race:has(> #card:not([hidden])) { grid-template-columns: minmax(0, 1fr) 420px; }      /* the lanes give way, so that the card fits beside them */
+  #card { grid-area: side; z-index: 2; border: 0; border-left: 1px solid var(--dim); padding: 14px var(--edge) 14px 22px; overflow: auto; font-size: 15px; }
   #map-note { grid-area: side; align-self: end; padding: 0 var(--edge) 12px 23px; }
   #marks-note li + li { margin-top: 5px; }
   #marks { grid-area: reading; margin: 6px var(--edge) 6px 23px; }

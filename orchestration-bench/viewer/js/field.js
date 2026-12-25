@@ -276,16 +276,16 @@
   // Seconds from the press to each part of the move. Without lanes to shrink it starts at FILL.
   const SHRUNK = 0.85, LANDED = 1.3, FILL = [1.15, 1.9], DRAW = [1.8, 2.4], SCORE = [2.35, 2.8], END = 2.8;
 
-  // options: index, names (setup id -> label), teams (setup id -> colour), outcomes (words by code),
-  // calm and phone (media queries), watch(run), back()
-  Race.fieldView = ({ index, names, teams, outcomes, calm, phone, watch, back }) => {
+  // options: names (setup id -> label), teams (setup id -> colour), outcomes (words by code),
+  // calm and phone (media queries), watch(run), back(). `use(index)` gives it the set of runs to show, before `show`.
+  Race.fieldView = ({ names, teams, outcomes, calm, phone, watch, back }) => {
     const $ = (id) => document.getElementById(id);
     const make = (tag, props = {}, ...children) => {
       const e = Object.assign(document.createElement(tag), props);
       e.append(...children);
       return e;
     };
-    const setups = index.setups.map((s) => s.id);
+    let index = null, setups = [];
     const plot = $('plot'), sheet = $('sheet'), canvas = $('lights');
     let kind = '', budget = '', f = null, size = { w: 0, h: 0 }, bars = { top: 0, step: 0, mark: 0 }, axis = 0;
     let from = [], landed = new Set();        // the runs of the race that was open
@@ -546,11 +546,7 @@
       $('as-table').setAttribute('aria-expanded', String(show));
       if (show) $('field-table').scrollIntoView({ block: 'nearest', behavior: calm.matches ? 'auto' : 'smooth' });
     });
-    for (const [group, values, label, set] of [
-      ['field-kinds', index.kinds, (k) => k[0].toUpperCase() + k.slice(1), (v) => { kind = v; }],
-      ['field-budgets', index.budgets, (b) => `$${b}`, (v) => { budget = v; }],
-    ]) {
-      $(group).append(...values.map((v) => make('button', { type: 'button', value: v, textContent: label(v) })));
+    for (const [group, set] of [['field-kinds', (v) => { kind = v; }], ['field-budgets', (v) => { budget = v; }]]) {
       $(group).addEventListener('click', (e) => {
         const b = e.target.closest('button');
         if (!b || b.getAttribute('aria-pressed') === 'true') return;
@@ -570,13 +566,19 @@
       verdicts();
       say();
       $('key-watched').hidden = !f.lights.some((l) => landed.has(l.run));
-      for (const [group, value] of [['field-kinds', kind], ['field-budgets', budget]]) {
-        for (const b of $(group).children) b.setAttribute('aria-pressed', String(b.value === value));
-      }
+      Race.press($('field-kinds'), kind);
+      Race.press($('field-budgets'), budget);
       $('about').textContent = `${f.lights.length} runs, ${kind}, $${budget} each`;
     }
 
     return {
+      use(value) {
+        index = value;
+        setups = index.setups.map((s) => s.id);
+        f = null;                           // laid out anew by `show`
+        Race.choices($('field-kinds'), index.kinds, 'kind', (k) => k[0].toUpperCase() + k.slice(1));
+        Race.choices($('field-budgets'), index.budgets, 'budget', (b) => `$${b}`);
+      },
       // `lanes`: the lanes of the race that was open, as [{setup, canvas, box}], each with a run of `task`.
       show(k, b, steps, task, lanes) {
         [kind, budget, open] = [k, b, true];

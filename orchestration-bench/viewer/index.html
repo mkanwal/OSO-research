@@ -13,17 +13,36 @@
 </head>
 <body>
 <header id="top">
-  <h1 id="title">The race</h1>
+  <div id="what"><h1 id="title">The race</h1><p id="about"></p></div>
   <span id="badge"></span>
   <div id="badge-note" hidden>
     <p>Every agent here is simulated, with an ability we chose. Nothing on this page says which setup is better with real models.</p>
     <button id="badge-close" type="button" aria-label="Close this note">Close</button>
   </div>
-  <p id="about"></p>
+  <div id="where">
+    <button id="world" type="button" aria-expanded="false" aria-controls="worlds"><span>World</span> <b></b></button>
+    <ul id="worlds" aria-label="World" hidden></ul>
+  </div>
+  <button id="about-world" type="button" aria-expanded="false" aria-controls="card" hidden>About this world</button>
   <p id="clock"><span id="now">0:00</span> <span id="whole"></span></p>
 </header>
 
 <main id="race">
+  <section id="card" aria-labelledby="card-name" hidden>
+    <header><h2 id="card-name"></h2><button id="card-close" type="button" aria-label="Close the card of this world">Close</button></header>
+    <p id="card-about"></p>
+    <div id="card-setup">
+      <ul id="card-planted"></ul>
+      <p id="card-note">We set this world up to produce this pattern. It shows what the benchmark can see, not how real agents behave.</p>
+    </div>
+    <div id="card-changed"><h3>Changed after a first look:</h3><p></p></div>
+    <div id="card-buttons">
+      <button id="card-watch" type="button">Watch the race</button>
+      <button id="more-about" type="button" aria-expanded="false" aria-controls="card-rest">More about this world</button>
+    </div>
+    <div id="card-rest" hidden></div>
+  </section>
+
   <div id="lanes"></div>
 
   <aside id="side">

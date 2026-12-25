@@ -1,12 +1,12 @@
-// The race view: controls, the playback clock, and keeping the page in step with Race.stateAt; and the way between
-// the race and all runs (field.js).
+// The race view: controls, the playback clock, and keeping the page in step with Race.stateAt; the way between the
+// race and all runs (field.js); and the choice of the set of runs shown, the practice run or a world, with its card.
 (() => {
   const NAMES = {
     single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries',
-    manager_cheap_workers: 'Manager + cheap workers',
+    manager_cheap_workers: 'Manager + cheap workers', single_clears_memory: 'Single agent, clears its memory',
   };
   const RESULT = ['Finished', 'Handed in a wrong answer', 'Out of money'];
-  const OPENING = { kind: 'loose', budget: '0.50', steps: 13 };
+  const OPENING = { kind: 'loose', budget: '0.50', steps: 13 };     // of a set; where it lacks one of these, its first
   const TEAMS = ['--t1', '--t2', '--t3', '--t4'];
   const AFTERGLOW = 1.6;                    // seconds that playback runs on, so that the last finish can be seen
   const NUDGE = 0.02;                       // share of the race that an arrow key moves
@@ -22,12 +22,14 @@
     e.append(...children);
     return e;
   };
-  const key = () => `${now.kind}|${now.budget}|${now.steps}`;
+  const key = () => `${now.kind}|${now.budget}|${now.steps}`;      // of the race within its set
+  const capital = (word) => word[0].toUpperCase() + word.slice(1);
 
-  const now = { kind: '', budget: '', steps: 0, task: null, u: 0, playing: false, speed: 1 };
+  const now = { set: '', kind: '', budget: '', steps: 0, task: null, u: 0, playing: false, speed: 1 };
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   const phone = matchMedia('(max-width: 899.98px)');
-  let index = null, race = null;            // race: the open task's nodes and runs; null while it loads
+  let sets = [];                            // every set of runs there is, in the order to offer them
+  let index = null, race = null;            // of the set shown, and the open task's nodes and runs; null while they load
   let failed = false;                       // the open task could not be shown
   let wall = 1, seconds = 30, after = AFTERGLOW;
   let lanes = [], asked = 0, frame = 0, before = 0;
@@ -36,17 +38,21 @@
   let captions = [];                        // of the lanes and the task now shown
   let told = -Infinity;                     // when the lanes were last put in words
   let opener = null, note = null;           // the note that is open, and the badge or button it was opened from
-  const colours = new Map();                // setup id -> its team colour, the same in every lane
+  const colours = new Map();                // setup id -> its team colour, for the setups of the set shown
+  const met = new Set();                    // the worlds whose card has been shown
 
   // ---- lanes
 
+  // The three main setups come first, each with its own colour in every set; the other setups of a set take the next.
   function buildLanes() {
+    dropLanes();
     const main = ['single', 'manager', 'best_of'].map((kind) => index.setups.find((s) => s.kind === kind));
-    const others = index.setups.filter((s) => !main.includes(s));
+    const inOrder = [...main, ...index.setups.filter((s) => !main.includes(s))], setups = inOrder.filter(Boolean);
     const root = getComputedStyle(document.documentElement);
-    [...main, ...others].forEach((s, i) => colours.set(s.id, root.getPropertyValue(TEAMS[i % TEAMS.length]).trim()));
-    lanes = main.map((setup, i) => {
-      const choice = make('select', { className: 'who' }, ...[...main, ...others].map((s) => make('option', { value: s.id }, NAMES[s.id] ?? s.id)));
+    colours.clear();
+    inOrder.forEach((s, i) => { if (s) colours.set(s.id, root.getPropertyValue(TEAMS[i % TEAMS.length]).trim()); });
+    lanes = setups.slice(0, 3).map((setup, i) => {
+      const choice = make('select', { className: 'who' }, ...setups.map((s) => make('option', { value: s.id }, NAMES[s.id] ?? s.id)));
       choice.setAttribute('aria-label', `Setup in lane ${i + 1}`);
       const close = make('button', { type: 'button', className: 'close', textContent: 'Close' });
       const canvas = make('canvas');
@@ -73,11 +79,20 @@
       open.addEventListener('click', () => focusLane(lane));
       close.addEventListener('click', () => focusLane(null));
       show.addEventListener('click', () => { focusLane(null); app.open(now.kind, now.budget, now.steps, nearest()); });
-      new ResizeObserver(() => { measure(lane); draw(); }).observe(lane.stage);
+      lane.watcher = new ResizeObserver(() => { measure(lane); draw(); });
+      lane.watcher.observe(lane.stage);
       $('lanes').append(lane.el);
       return lane;
     });
     lanes.forEach(name);
+  }
+
+  function dropLanes() {
+    $('badge').after($('badge-note'));      // it may lie in a lane, after that lane's badge
+    lanes.forEach((l) => l.watcher.disconnect());
+    lanes = [];
+    $('lanes').replaceChildren();
+    $('board').replaceChildren();
   }
 
   function name(lane) {
@@ -165,9 +180,7 @@
   }
 
   function press() {                        // which choices are the current ones
-    for (const [group, value] of [['levels', now.steps], ['kinds', now.kind], ['budgets', now.budget]]) {
-      for (const b of $(group).children) b.setAttribute('aria-pressed', String(b.value === String(value)));
-    }
+    for (const [group, value] of [['levels', now.steps], ['kinds', now.kind], ['budgets', now.budget]]) Race.press($(group), value);
     const at = shared().indexOf(now.task);
     $('about').textContent = `${now.steps} steps, ${now.kind}, $${now.budget} each`;
     $('which').textContent = at < 0 ? 'An extra task' : `Task ${at + 1} of ${shared().length}`;
@@ -287,6 +300,7 @@
     $('race').hidden = field;
     $('field').hidden = !field;
     $('clock').hidden = field;
+    $('about-world').hidden = field || !world();
     $('title').textContent = field ? 'All runs' : 'The race';
     $('problem').hidden = field || !failed;
     document.body.classList.toggle('field', field);
@@ -303,41 +317,139 @@
     $('play').focus({ preventScroll: true });
   }
 
+  // ---- the set of runs shown, and the card of a world
+
+  const world = () => sets.find((s) => s.id === now.set)?.world ?? null;
+
+  // All that the page takes from a set's index: lanes, choices, badges and all runs.
+  function useIndex(value) {
+    index = value;
+    buildLanes();
+    $('badge').replaceWith(badge({ id: 'badge', className: 'badge' }));
+    Race.choices($('levels'), index.levels, 'steps', String);
+    Race.choices($('kinds'), index.kinds, 'kind', capital);
+    Race.choices($('budgets'), index.budgets, 'budget', (b) => `$${b}`);
+    $('field-note').textContent = `Each light is one recorded run of ${index.simulated ? 'a simulated' : 'an'} agent team. Levels have different numbers of runs.`;
+    $('map-note').textContent = index.reveal === 'hidden' ? 'Agents are not shown these steps.' : '';
+    all.use(index);
+    $('see-all').disabled = false;
+    $('lanes').inert = $('choose').inert = false;
+  }
+
+  // Takes the set shown so far off the screen, before the next one has come.
+  function leaveSet() {
+    if (view === 'field') show('race');
+    focusLane(null);
+    closeNote();
+    index = race = null;
+    failed = false;
+    Object.assign(now, { u: 0, task: null });
+    after = 0;
+    told = -Infinity;
+    $('problem').hidden = true;
+    $('lanes').inert = $('choose').inert = true;           // the lanes stay, empty, so that nothing jumps
+    $('about').textContent = $('which').textContent = '';
+    caption();
+    app.pause();
+  }
+
+  function fillCard({ name: title, world: of }) {
+    const sentences = (list) => list.map((textContent) => make('p', { textContent }));
+    const changed = of.changed ?? [], under = (heading, list) => (list.length ? [make('h3', { textContent: heading }), ...sentences(list)] : []);
+    $('card-name').textContent = title;
+    $('card-about').textContent = of.about[0];
+    $('card-planted').replaceChildren(...of.planted.map((textContent) => make('li', { textContent })));
+    $('card-changed').hidden = !changed.length;
+    $('card-changed').lastElementChild.textContent = changed[0] ?? '';
+    $('card-rest').replaceChildren(...sentences(of.about.slice(1)), ...under($('card-changed').firstElementChild.textContent, changed.slice(1)),
+      ...under('As recorded in the settings:', of.note === null ? [] : [of.note]));
+    $('more-about').hidden = !$('card-rest').children.length;
+    showRest(false);
+    $('card').scrollTop = 0;
+  }
+
+  function showRest(on) {
+    $('card-rest').hidden = !on;
+    $('more-about').setAttribute('aria-expanded', String(on));
+  }
+
+  // The card is read before a race, not over it: opening it pauses the race, and playing closes it.
+  function showCard(on) {
+    if (on) { closeNote(); app.pause(); }
+    $('card').hidden = !on;
+    $('about-world').setAttribute('aria-expanded', String(on));
+  }
+
+  async function start(kind, budget, steps, task, plays) {
+    if (!index) return;                     // its set is still on its way
+    const turn = ++asked;
+    if (view === 'field') { show('race'); scrollTo(0, 0); }
+    const first = index.races[`${kind}|${budget}|${steps}`]?.[0] ?? 0;
+    Object.assign(now, { kind, budget, steps: Number(steps), task: task ?? first, u: 0 });
+    race = null;
+    told = -Infinity;
+    caption();
+    failed = false;
+    after = 0;
+    press();
+    app[plays && !calm.matches ? 'play' : 'pause']();
+    let shard;
+    try {
+      shard = await Race.load(`${now.set}|${key()}`);
+    } catch {
+      if (turn === asked) fail('These runs could not be loaded.');
+      return;
+    }
+    if (turn !== asked) return;           // something else was opened meanwhile
+    const found = shard.tasks[now.task];
+    if (!found) { fail('No setup ran this task. Choose another task.'); return; }
+    $('problem').hidden = true;
+    race = found;
+    lanes.forEach((l) => { l.layout = null; });
+    told = -Infinity;
+    pace();
+    draw();
+  }
+
   // ---- what other scripts and the tests use
 
   const app = Race.app = {
-    // Opens a task at its start. It plays from there, unless the device asks for reduced motion.
-    async open(kind, budget, steps, task) {
+    // Shows a set of runs, the practice run or a world, with its first race. The first time a world is chosen its card
+    // opens, and the race waits at its start. Settles when the race is there, or the page has said that it is not.
+    async set(id) {
+      const chosen = sets.find((s) => s.id === id);
+      if (!chosen) throw new Error(`no set ${id}`);
       const turn = ++asked;
-      if (view === 'field') { show('race'); scrollTo(0, 0); }
-      const first = index.races[`${kind}|${budget}|${steps}`]?.[0] ?? 0;
-      Object.assign(now, { kind, budget, steps: Number(steps), task: task ?? first, u: 0 });
-      race = null;
-      told = -Infinity;
-      caption();
-      failed = false;
-      after = 0;
-      press();
-      app[calm.matches ? 'pause' : 'play']();
-      let shard;
+      leaveSet();
+      now.set = id;
+      $('world').lastElementChild.textContent = chosen.name;
+      for (const b of $('worlds').querySelectorAll('button')) b.setAttribute('aria-current', String(b.value === id));
+      $('about-world').hidden = !chosen.world;
+      if (chosen.world) fillCard(chosen);
+      showCard(!!chosen.world && !met.has(id));
+      met.add(id);
+      scrollTo(0, 0);
+      let value;
       try {
-        shard = await Race.load(key());
+        value = await Race.load(`${id}|index`);
       } catch {
-        if (turn === asked) fail('These runs could not be loaded.');
+        if (turn !== asked) return;
+        dropLanes();
+        for (const group of ['levels', 'kinds', 'budgets']) $(group).replaceChildren();
+        fail('These runs could not be loaded.');
         return;
       }
-      if (turn !== asked) return;           // something else was opened meanwhile
-      const found = shard.tasks[now.task];
-      if (!found) { fail('No setup ran this task. Choose another task.'); return; }
-      $('problem').hidden = true;
-      race = found;
-      lanes.forEach((l) => { l.layout = null; });
-      told = -Infinity;
-      pace();
-      draw();
+      if (turn !== asked) return;           // another set was chosen meanwhile
+      useIndex(value);
+      const pick = (values, wanted) => (values.includes(wanted) ? wanted : values[0]);
+      await start(pick(index.kinds, OPENING.kind), pick(index.budgets, OPENING.budget), pick(index.levels, OPENING.steps), undefined, $('card').hidden);
     },
+    // Opens a task of the set at its start. It plays from there, unless the device asks for reduced motion.
+    open: (kind, budget, steps, task) => start(kind, budget, steps, task, true),
     play() {
-      if (failed && index) app.open(now.kind, now.budget, now.steps, now.task);    // try once more, and play it
+      if (failed && !index) { app.set(now.set); return; }                          // try once more, and play it
+      if (failed) app.open(now.kind, now.budget, now.steps, now.task);
+      if (!$('card').hidden) showCard(false);
       if (now.u >= 1) { now.u = 0; after = 0; }
       now.playing = true;
       before = performance.now();
@@ -378,9 +490,9 @@
     // `field` is null in the race; while it shows, the rest still tells of the race it was opened from.
     // `lanes` is empty while a race loads. `drawn` is what Race.drawLane last put on the lane's canvas.
     state() {
-      const { kind, budget, steps, task, u, playing } = now;
+      const { set: id, kind, budget, steps, task, u, playing } = now;
       return {
-        view, kind, budget, steps, task, u, playing, field: view === 'field' ? all.state() : null,
+        view, set: id, kind, budget, steps, task, u, playing, field: view === 'field' ? all.state() : null,
         captions: captions.map((c) => ({ ...c, u: c.t / wall })),
         lanes: race ? lanes.map((l) => {
           const s = stateOf(l);
@@ -435,15 +547,33 @@
 
   // ---- controls
 
-  function wire() {
-    const buttons = (group, attribute, values, label) => values.forEach((v) => {
-      const b = make('button', { type: 'button', value: String(v), textContent: label(v) });
-      b.dataset[attribute] = v;
-      $(group).append(b);
+  function wireWorlds(release) {
+    $('worlds').append(...sets.map((s) => make('li', {}, make('button', { type: 'button', value: s.id, textContent: s.name }))));
+    $('world').addEventListener('click', (e) => (opener === e.currentTarget ? closeNote(true) : openNote(e.currentTarget, $('worlds'))));
+    $('worlds').addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      closeNote(true);
+      release(e, $('world'));
+      if (b.value !== now.set || failed) app.set(b.value);
     });
-    buttons('levels', 'steps', index.levels, String);
-    buttons('kinds', 'kind', index.kinds, (k) => k[0].toUpperCase() + k.slice(1));
-    buttons('budgets', 'budget', index.budgets, (b) => `$${b}`);
+    $('worlds').addEventListener('keydown', (e) => {
+      const way = { ArrowDown: 1, ArrowUp: -1 }[e.key], choices = [...$('worlds').querySelectorAll('button')];
+      if (!way) return;
+      e.preventDefault();
+      choices[Race.clamp(choices.indexOf(document.activeElement) + way, 0, choices.length - 1)].focus();
+    });
+    $('about-world').addEventListener('click', () => showCard($('card').hidden));
+    $('card-close').addEventListener('click', () => { showCard(false); $('about-world').focus({ preventScroll: true }); });
+    $('more-about').addEventListener('click', () => showRest($('card-rest').hidden));
+    $('card-watch').addEventListener('click', () => {
+      app.play();                           // which closes the card
+      if (phone.matches) scrollTo(0, 0);    // where the lanes now are
+      $('play').focus({ preventScroll: true });
+    });
+  }
+
+  function wire() {
     // After a tap or a click the button lets go of the keyboard, so that Space plays and pauses the race.
     const release = (e, button) => { if (e.detail > 0) button.blur(); };
     const choose = (group, pick) => $(group).addEventListener('click', (e) => {
@@ -465,7 +595,7 @@
       try { localStorage.setItem(REMEMBERED, on ? 'on' : 'off'); } catch { /* not kept */ }
     });
     try { showCaptions(localStorage.getItem(REMEMBERED) !== 'off'); } catch { /* shown */ }
-    $('badge').replaceWith(badge({ id: 'badge', className: 'badge' }));
+    wireWorlds(release);
     $('marks').addEventListener('click', (e) => (opener === e.currentTarget ? closeNote(true) : openNote(e.currentTarget, $('marks-note'))));
     for (const id of ['badge-close', 'marks-close']) $(id).addEventListener('click', () => closeNote(true));
     // before anything else on the page hears of the key, which would act on it too
@@ -474,9 +604,6 @@
       e.stopPropagation();
       closeNote(true);
     }, true);
-    $('field-note').textContent = `Each light is one recorded run of ${index.simulated ? 'a simulated' : 'an'} agent team. Levels have different numbers of runs.`;
-    $('map-note').textContent = index.reveal === 'hidden' ? 'Agents are not shown these steps.' : '';
-
     document.addEventListener('keydown', (e) => {
       if (view === 'field' || e.altKey || e.ctrlKey || e.metaKey) return;
       const on = e.target.closest?.('button, select');
@@ -497,17 +624,13 @@
     document.fonts?.ready.then(draw);
   }
 
-  Race.load('index').then((value) => {
-    index = value;
+  Race.load('sets').then((value) => {
+    sets = value;
+    all = Race.fieldView({ names: (id) => NAMES[id] ?? id, teams: colours, outcomes: RESULT, calm, phone, watch, back: () => app.back() });
     wire();
-    buildLanes();
-    all = Race.fieldView({
-      index, names: (id) => NAMES[id] ?? id, teams: colours, outcomes: RESULT, calm, phone, watch, back: () => app.back(),
-    });
-    $('see-all').disabled = false;
-    return app.open(OPENING.kind, OPENING.budget, OPENING.steps);
+    return app.set(sets[0].id);
   }).catch((e) => {
-    if (!index) $('badge').hidden = $('race').hidden = true;      // neither has anything to show, and no button would work
+    if (!sets.length) $('badge').hidden = $('where').hidden = $('race').hidden = true;      // none has anything to show, and no button would work
     fail('The recorded runs could not be loaded. Reload the page.');
     throw e;
   });

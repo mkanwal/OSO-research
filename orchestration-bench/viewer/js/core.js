@@ -8,8 +8,13 @@ var Race = globalThis.Race || (globalThis.Race = {});
   Race.put = (key, value) => data.set(key, value);
   Race.get = (key) => data.get(key);
 
-  // "index" -> data/index.js; "loose|0.50|13" -> data/race-loose-0.50-13.js
-  const file = (key) => (key === 'index' ? 'data/index.js' : `data/race-${key.split('|').join('-')}.js`);
+  // "sets" -> data/sets.js; "practice|index" -> data/practice/index.js;
+  // "practice|loose|0.50|13" -> data/practice/race-loose-0.50-13.js
+  const file = (key) => {
+    const [set, ...rest] = key.split('|');
+    if (!rest.length) return `data/${set}.js`;
+    return `data/${set}/${rest.length > 1 ? `race-${rest.join('-')}` : rest[0]}.js`;
+  };
 
   // A script tag, not fetch, so that the page also works from a local file.
   Race.load = (key) => {
@@ -29,6 +34,20 @@ var Race = globalThis.Race || (globalThis.Race = {});
       }));
     }
     return loading.get(key);
+  };
+
+  // Fills a group of choices with a button for each value; a single value is no choice, and stands there as text.
+  Race.choices = (group, values, attribute, label) => group.replaceChildren(...values.map((v) => {
+    const e = document.createElement(values.length > 1 ? 'button' : 'span');
+    e.textContent = label(v);
+    if (values.length > 1) Object.assign(e, { type: 'button', value: String(v) }).dataset[attribute] = v;
+    else e.className = 'only';
+    return e;
+  }));
+
+  // Marks the choice in force.
+  Race.press = (group, value) => {
+    for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.value === String(value)));
   };
 
   Race.clamp = (x, low, high) => Math.min(high, Math.max(low, x));
