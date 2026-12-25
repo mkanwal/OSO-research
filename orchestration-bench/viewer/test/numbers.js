@@ -144,7 +144,7 @@ async function open(browser, width, height) {
   const page = await context.newPage();
   await page.goto(pathToFileURL(path.resolve(built, 'index.html')).href);
   await loaded(page);
-  const names = await choose(page, set), order = ['Practice run', ...Object.keys(json('configs/practice-worlds.json').worlds).map((w) => w[0].toUpperCase() + w.slice(1))];
+  const names = await choose(page, set), order = ['Practice run', 'Coding tasks', 'Coding tasks, steps given', 'Lean proofs', 'Lean proofs, steps given', ...Object.keys(json('configs/practice-worlds.json').worlds).map((w) => w[0].toUpperCase() + w.slice(1))];
   same('the names of the sets, in order', `${width} px`, names.join(), order.filter((n) => names.includes(n)).join());
   same('the set chosen is named', `${width} px`, (await page.locator('#world b').innerText()).trim(), set.name);
   await worldCard(page, `${width} px, the race`, true);

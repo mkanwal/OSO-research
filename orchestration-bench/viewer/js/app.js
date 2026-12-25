@@ -1,5 +1,5 @@
 // The race view: controls, the playback clock, and keeping the page in step with Race.stateAt; the way between the
-// race and all runs (field.js); and the choice of the set of runs shown, the practice run or a world, with its card.
+// race and all runs (field.js); and the choice of the set of runs shown, with the card of a world or of runs on real tasks.
 (() => {
   const NAMES = {
     single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries',
@@ -13,6 +13,7 @@
   const SPILL = 48;                         // a lane's canvas reaches this far above and below its box, for the glow
   const RETELL = 1000;                      // ms between the texts a screen reader finds in a lane, while playing
   const CUE = 42;                           // px at the lower edge of a panel that its cue takes, as in style.css
+  const LEAD = 4;                           // sentences about a set of runs that its card shows before the rest: what, and that real and simulated are told apart
   const REMEMBERED = 'race-captions';       // where this browser keeps whether captions are off
   // shown until the first caption of a race
   const INTRO = "Each moving light is an agent at work. A hollow light is an answer being checked. The burning line is the team's money.";
@@ -39,7 +40,7 @@
   let told = -Infinity;                     // when the lanes were last put in words
   let opener = null, note = null;           // the note that is open, and the badge or button it was opened from
   const colours = new Map();                // setup id -> its team colour, for the setups of the set shown
-  const met = new Set();                    // the worlds whose card has been shown
+  const met = new Set();                    // the sets whose card has been shown
 
   // ---- lanes
 
@@ -301,9 +302,9 @@
     $('race').hidden = field;
     $('field').hidden = !field;
     $('clock').hidden = field;
-    $('about-world').hidden = !world();
-    $(which).prepend($('card'));            // the card of a world is read in both
-    $('title').textContent = !field ? 'The race' : world() ? `All runs: ${sets.find((s) => s.id === now.set).name}` : 'All runs';
+    $('about-world').hidden = !hasCard(shown());
+    $(which).prepend($('card'));            // a card is read in both
+    $('title').textContent = !field ? 'The race' : hasCard(shown()) ? `All runs: ${shown().name}` : 'All runs';
     $('problem').hidden = field || !failed;
     document.body.classList.toggle('field', field);
     if (field) return;
@@ -319,9 +320,10 @@
     $('play').focus({ preventScroll: true });
   }
 
-  // ---- the set of runs shown, and the card of a world
+  // ---- the set of runs shown, and the card of a world or of runs on real tasks
 
-  const world = () => sets.find((s) => s.id === now.set)?.world ?? null;
+  const shown = () => sets.find((s) => s.id === now.set);
+  const hasCard = (of) => !!(of.world || of.info);
 
   // All that the page takes from a set's index: lanes, choices, badges and all runs.
   function useIndex(value) {
@@ -331,9 +333,9 @@
     Race.choices($('levels'), index.levels, 'steps', String);
     Race.choices($('kinds'), index.kinds, 'kind', Race.capital);
     Race.choices($('budgets'), index.budgets, 'budget', (b) => `$${b}`);
-    $('field-note').textContent = `Each light is one recorded run of ${index.simulated ? 'a simulated' : 'an'} agent team. Levels have different numbers of runs.`;
+    $('field-note').textContent = `Each light is one recorded run of ${index.simulated ? 'a simulated' : 'an'} agent team. ${Race.spread(index)}`;
     $('map-note').textContent = index.reveal === 'hidden' ? 'Agents are not shown these steps.' : '';
-    all.use(index, world());
+    all.use(index, shown().world);
     $('see-all').disabled = false;
     $('lanes').inert = $('choose').inert = false;
     document.body.classList.remove('no-set');
@@ -361,11 +363,29 @@
     app.pause();
   }
 
-  function fillCard({ name: title, world: of }) {
-    const sentences = (list) => list.map((textContent) => make('p', { textContent }));
-    const changed = of.changed ?? [], under = (heading, list) => (list.length ? [make('h3', { textContent: heading }), ...sentences(list)] : []);
+  const sentences = (list) => list.map((textContent) => make('p', { textContent }));
+
+  // A world and a set of runs on real tasks have the same card, with other parts filled. All its texts are the data's.
+  function fillCard({ name: title, world: of, info }) {
     $('card-name').textContent = title;
-    $('card-about').textContent = of.about[0];
+    $('about-world').textContent = `About ${info ? 'these runs' : 'this world'}`;
+    $('more-about').textContent = `More about ${info ? 'these runs' : 'this world'}`;
+    $('card-made').hidden = !info;
+    $('card-made').textContent = info?.made ?? '';
+    $('card-setup').hidden = !of;
+    if (info) {
+      $('card-about').replaceChildren(...sentences(info.about.slice(0, LEAD)));
+      $('card-changed').hidden = true;
+      $('card-rest').replaceChildren(...sentences(info.about.slice(LEAD)));
+    } else fillWorld(of);
+    $('more-about').hidden = !$('card-rest').children.length;
+    showRest(false);
+    $('card').scrollTop = 0;
+  }
+
+  function fillWorld(of) {
+    const changed = of.changed ?? [], under = (heading, list) => (list.length ? [make('h3', { textContent: heading }), ...sentences(list)] : []);
+    $('card-about').replaceChildren(...sentences(of.about.slice(0, 1)));
     $('card-planted').replaceChildren(...of.planted.map((textContent) => make('li', { textContent })));
     $('card-beside').hidden = !of.beside;
     $('card-beside').lastElementChild.replaceChildren(...sentences(of.beside ?? []));
@@ -373,9 +393,6 @@
     $('card-changed').lastElementChild.textContent = changed[0] ?? '';
     $('card-rest').replaceChildren(...sentences(of.about.slice(1)), ...under($('card-changed').firstElementChild.textContent, changed.slice(1)),
       ...under('As recorded in the settings:', of.note === null ? [] : [of.note]));
-    $('more-about').hidden = !$('card-rest').children.length;
-    showRest(false);
-    $('card').scrollTop = 0;
   }
 
   function showRest(on) {
@@ -425,7 +442,7 @@
   // ---- what other scripts and the tests use
 
   const app = Race.app = {
-    // Shows a set of runs, the practice run or a world, with its first race. The first time a world is chosen its card
+    // Shows a set of runs with its first race. The first time a set that has a card is chosen the card
     // opens, with the keyboard on its name, and the race waits at its start. Settles when the race is there, or the page has said that it is not.
     async set(id) {
       const chosen = sets.find((s) => s.id === id);
@@ -435,9 +452,9 @@
       now.set = id;
       $('world').lastElementChild.textContent = chosen.name;
       for (const b of $('worlds').querySelectorAll('button')) b.setAttribute('aria-current', String(b.value === id));
-      $('about-world').hidden = !chosen.world;
-      if (chosen.world) fillCard(chosen);
-      showCard(!!chosen.world && !met.has(id));
+      $('about-world').hidden = !hasCard(chosen);
+      if (hasCard(chosen)) fillCard(chosen);
+      showCard(hasCard(chosen) && !met.has(id));
       met.add(id);
       if (!$('card').hidden) $('card-name').focus({ preventScroll: true });
       scrollTo(0, 0);
@@ -542,6 +559,12 @@
     from.after(note);                       // next in line for the keyboard
     from.setAttribute('aria-expanded', 'true');
     note.hidden = false;
+    if (note === $('worlds')) {             // where it scrolls, with the set shown in view
+      const shows = note.querySelector('[aria-current="true"]');       // not scrollIntoView, from which Tab would then go on
+      note.scrollTop = 0;
+      if (shows) note.scrollTop = Math.max(0, shows.getBoundingClientRect().bottom - note.getBoundingClientRect().bottom + CUE);
+      cue(note);
+    }
     if (note !== $('marks-note')) return;
     drawKey();
     // On the phone the key stands on the play bar, which may have gone up with the page: back, as far as there is page.
@@ -559,7 +582,7 @@
     opener = note = null;
   }
 
-  // What has the keyboard is never under an open panel: one that lies over it closes, and the choice of worlds, as a list
+  // What has the keyboard is never under an open panel: one that lies over it closes, and the choice of runs, as a list
   // of choices does, as soon as the keyboard leaves it.
   function uncover() {
     const on = document.activeElement;
@@ -592,7 +615,12 @@
   // ---- controls
 
   function wireWorlds(release) {
-    $('worlds').append(...sets.map((s) => make('li', {}, make('button', { type: 'button', value: s.id, textContent: s.name }))));
+    $('worlds').append(...Race.grouped(sets).map((g, i) => {
+      const group = make('section', { role: 'group' }, make('h2', { id: `group-${i}`, textContent: g.title }),
+        make('ul', {}, ...g.sets.map((s) => make('li', {}, make('button', { type: 'button', value: s.id, textContent: s.name })))));
+      group.setAttribute('aria-labelledby', `group-${i}`);
+      return group;
+    }), make('span', { className: 'cue', ariaHidden: 'true', textContent: 'More below' }));
     $('world').addEventListener('click', (e) => (opener === e.currentTarget ? closeNote(true) : openNote(e.currentTarget, $('worlds'))));
     $('worlds').addEventListener('click', (e) => {
       const b = e.target.closest('button');
@@ -645,7 +673,7 @@
     try { showCaptions(localStorage.getItem(REMEMBERED) !== 'off'); } catch { /* shown */ }
     wireWorlds(release);
     placeKey();
-    for (const id of ['card', 'marks-note']) {
+    for (const id of ['card', 'marks-note', 'worlds']) {
       $(id).addEventListener('scroll', () => cue($(id)), { passive: true });
       new ResizeObserver(() => cue($(id))).observe($(id));
     }

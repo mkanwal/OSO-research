@@ -121,7 +121,7 @@
         : `${looks === 1 ? 'is' : 'are'} wrong, but no check has marked ${looks === 1 ? 'it' : 'them'}`;
       return [looks && `${number(looks, 'step')} ${ringed}`,
         broke && `${number(broke, 'step')} broke at the final check`,
-        rests && `${number(rests, 'step')} ${rests === 1 ? 'is right by itself, but a step it builds on' : 'are right by themselves, but a step they build on'} is wrong or missing`].filter(Boolean);
+        rests && `${number(rests, 'step')} ${rests === 1 ? 'is right by itself, but a step it builds on is' : 'are right by themselves, but each builds on a step that is'} wrong or missing`].filter(Boolean);
     };
     const say = [label], count = `${state.right} of ${nodeCount} steps`;
     if (!state.words.includes(count)) say.push(`${several && !state.over ? 'Best try: ' : ''}${count} right`);

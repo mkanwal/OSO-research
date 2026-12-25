@@ -50,6 +50,10 @@ var Race = globalThis.Race || (globalThis.Race = {});
     for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.value === String(value)));
   };
 
+  // The sets of runs under the headings of their groups, in the order of the data; a group without sets has no heading.
+  Race.grouped = (sets) => [['runs', 'Recorded runs'], ['worlds', 'Practice worlds']]
+    .map(([group, title]) => ({ title, sets: sets.filter((s) => s.group === group) })).filter((g) => g.sets.length);
+
   Race.capital = (word) => word.slice(0, 1).toUpperCase() + word.slice(1);
 
   Race.clamp = (x, low, high) => Math.min(high, Math.max(low, x));

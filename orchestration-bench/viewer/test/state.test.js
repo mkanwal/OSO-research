@@ -278,7 +278,7 @@ test('a lane in words says of a step that is right by itself that one it builds 
   const one = { fuses: [0.5], handed: [], checker: null, agents: timeline().agents.map((a) => ({ ...a, try: null })) };
   assert.strictEqual(said([[0, 5], [1, 3]], one), 'Single agent. Handed in a wrong answer: 0 of 3 steps right. 1 step broke at the final check. '
     + '1 step is right by itself, but a step it builds on is wrong or missing.');
-  assert.ok(said([[0, 5], [1, 5]], one).endsWith('. 2 steps are right by themselves, but a step they build on is wrong or missing.'));
+  assert.ok(said([[0, 5], [1, 5]], one).endsWith('. 2 steps are right by themselves, but each builds on a step that is wrong or missing.'));
   assert.ok(said([[0, 5], [1, 3]]).includes('Try 1: 0 steps right, 1 step broke at the final check, 1 step is right by itself, but a step it builds on is wrong or missing. Try 2'));
 });
 

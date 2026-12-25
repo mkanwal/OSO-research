@@ -61,9 +61,15 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 #world span { margin-right: 6px; color: var(--dim); font-weight: 500; }
 #world b { font-weight: 600; }
 #worlds {
-  position: absolute; top: 100%; left: -6px; z-index: 1; min-width: 270px; padding: 6px 0; list-style: none;
+  position: absolute; top: 100%; left: -6px; z-index: 1; min-width: 270px; padding: 4px 0 6px;
   background: var(--bg); border: 1px solid var(--dim); border-radius: 4px;
+  max-height: calc(100dvh - 130px); overflow-y: auto; scroll-padding-block: 30px 42px;      /* on a low screen it scrolls, clear of its cue */
 }
+.no-set #worlds { max-height: calc(100dvh - 250px); }       /* clear of the message over Play */
+#worlds ul { list-style: none; padding: 0; }
+#worlds h2 { padding: 6px 16px 2px; color: var(--dim); font: 500 15px/1.35 var(--label); }
+#worlds .cue { bottom: -6px; }
+#worlds section + section { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--line); }
 #worlds button { display: block; width: 100%; padding: 0 16px 0 34px; text-align: left; font-size: 16px; border-radius: 0; position: relative; }
 #worlds button:focus-visible { outline-offset: -3px; }
 #worlds [aria-current="true"]::before {      /* a lamp, lit at the world shown */
@@ -71,14 +77,16 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 }
 #about-world { border: 1px solid var(--line); }
 
-/* The card of a world. What we set up stands in the dashed frame of the badge: dashes mean made by us. */
+/* The card of a world, or of runs on real tasks. What we set up, and who made the texts, stands in the dashed frame of the badge: dashes mean made by us. */
 #card { background: var(--bg); border-top: 1px solid var(--line); padding: 10px var(--edge) 18px; font: 400 16px/1.42 var(--text); }
 #card header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 #card h2 { font: 600 25px/1.1 var(--label); text-shadow: 0 0 18px rgb(232 238 252 / 45%); }
 #card h3 { font: 500 15px/1.35 var(--label); color: var(--dim); margin-bottom: 2px; }
 #card button { flex: none; border: 1px solid var(--line); background: var(--bg); font: 500 15px/1.35 var(--label); }
 #card-about { margin: 8px 0 14px; }
-#card-setup { border: 1px dashed var(--dim); border-radius: 4px; padding: 12px 14px; }
+#card-about p + p, #card-rest p + p { margin-top: 8px; }
+#card-setup, #card-made { border: 1px dashed var(--dim); border-radius: 4px; padding: 12px 14px; }
+#card-made { font-weight: 500; }
 #card-planted { list-style: none; padding: 0; }
 #card-planted li + li { margin-top: 8px; }
 #card-note { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); font-weight: 500; }
@@ -88,7 +96,6 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 #card-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 #card #card-watch { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 600; }
 #card-rest { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
-#card-rest p + p { margin-top: 8px; }
 #card-rest p + h3 { margin-top: 16px; }
 #clock { white-space: nowrap; color: var(--dim); }
 #now { color: var(--ink); font-size: 26px; font-weight: 600; line-height: 1; }
@@ -304,6 +311,10 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #problem { inset: 118px auto auto var(--edge); }           /* clear of the play button and the lane labels */
   .no-set #problem { inset: auto auto 76px var(--edge); }    /* no lanes: over Play, which tries again, and clear of the open list of worlds */
   :root { --edge: 28px; }
+  #worlds { display: flex; padding: 4px 0 8px; }             /* its two groups beside one another */
+  #worlds section { width: 268px; }
+  #worlds section + section { margin-top: 0; padding-top: 0; border-top: 0; border-left: 1px solid var(--line); }
+  #worlds .cue { display: none; }
   body { display: flex; flex-direction: column; height: 100dvh; min-height: 690px; }
   #top { justify-content: flex-start; gap: 0 20px; padding-block: 8px; }
   h1 { font-size: 26px; line-height: 1.35; }
@@ -326,6 +337,8 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
     #top { gap: 0 10px; }
     #top .badge { padding: 0 10px; }
     #top #now { font-size: 22px; }
+    #top:has(#about-world:not([hidden])) #world { font-size: 16px; }       /* so that the longest names leave the clock its place */
+    #top #about-world { padding: 0 8px; }
   }
   #race {
     flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 296px; grid-template-rows: minmax(0, 1fr) auto auto;
@@ -356,7 +369,8 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
     #card .cue { bottom: -6px; }
     #card h2 { font-size: 21px; }
     #race > #card #card-about { margin: 2px 0 8px; }
-    #race > #card #card-setup { padding: 4px 14px; }
+    #race > #card :is(#card-setup, #card-made) { padding: 4px 14px; }
+    #race > #card #card-about p + p { margin-top: 4px; }
     #race > #card #card-planted li + li { margin-top: 4px; }
     #race > #card #card-note { margin-top: 5px; padding-top: 5px; }
     #race > #card #card-beside { margin-top: 6px; }

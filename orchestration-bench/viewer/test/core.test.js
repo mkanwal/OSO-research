@@ -51,3 +51,10 @@ test('playback takes 30 to 40 seconds, longer for longer runs', () => {
 test('a word with a capital letter', () => {
   assert.deepEqual(['loose', 'a b', ''].map(Race.capital), ['Loose', 'A b', '']);
 });
+
+test('the sets under their headings, in the order of the data; a heading without sets is left out', () => {
+  const sets = [{ id: 'a', group: 'runs' }, { id: 'w', group: 'worlds' }, { id: 'b', group: 'runs' }];
+  assert.deepEqual(Race.grouped(sets), [
+    { title: 'Recorded runs', sets: [sets[0], sets[2]] }, { title: 'Practice worlds', sets: [sets[1]] }]);
+  assert.deepEqual(Race.grouped([sets[0]]).map((g) => g.title), ['Recorded runs']);
+});

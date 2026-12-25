@@ -290,3 +290,12 @@ test('a sentence about short tasks has the counts of its data, not the scores, w
   const [pick] = Race.setUp({ planted: ['z'], pairs: [{ a: side('c', true), b: side('c'), relation: '>', compared: false }] }, f);
   assert.equal(pick.scores[0].text, 'no score');
 });
+
+test('the number of runs of a level is told as the runs have it', () => {
+  const of = (runs) => ({ setups: ['a', 'b'], kinds: ['loose'], budgets: ['1'], levels: [3, 4], runs });
+  const even = [[0, 0, 0, 0], [0, 0, 0, 1], [1, 0, 0, 0], [1, 0, 0, 1]];
+  assert.equal(Race.spread(of(even)), 'Every level has 1 run of each setup.');
+  assert.equal(Race.spread(of([...even, ...even])), 'Every level has 2 runs of each setup.');
+  assert.equal(Race.spread(of([...even, even[0]])), 'Levels have different numbers of runs.');
+  assert.equal(Race.spread(of(even.slice(1))), 'Levels have different numbers of runs.');
+});

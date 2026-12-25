@@ -1,6 +1,7 @@
 // All runs of one kind and budget: every run a light, the share finished as a line, the scores under them.
 //   Race.fieldLayout(index, kind, budget, setups, width, height, room)   where everything goes, and what it says
 //   Race.setUp(world, layout)               what we set a world up to show, with the scores where no verdict speaks of it
+//   Race.spread(index)                      whether every level has as many runs, as a sentence
 //   Race.nearestLight, Race.stepLight       which light a tap or an arrow key means
 //   Race.runWords                           one run as a sentence
 //   Race.fieldView(options)                 the view on the page: moves, picking, the table
@@ -130,6 +131,14 @@
         short: short && { steps: `${short.steps.slice(0, -1).join(', ')} and ${short.steps.at(-1)}`, counts: [{ setup: a.setup, ...short.a }, { setup: b.setup, ...short.b }] },
       };
     });
+  };
+
+  // How the runs are spread over the levels, in a sentence.
+  Race.spread = ({ runs, setups, kinds, budgets, levels }) => {
+    const cells = new Map();
+    for (const r of runs) { const cell = r.slice(0, 4).join(); cells.set(cell, (cells.get(cell) ?? 0) + 1); }
+    const [n] = cells.values(), full = cells.size === setups.length * kinds.length * budgets.length * levels.length;
+    return full && [...cells.values()].every((x) => x === n) ? `Every level has ${n} run${n === 1 ? '' : 's'} of each setup.` : 'Levels have different numbers of runs.';
   };
 
   Race.nearestLight = (lights, x, y) => {
