@@ -20,6 +20,9 @@ from orchbench.types import Money, RunResult, Usage
 
 FLOOR = 5                      # the client's minimum: with fewer runs on a rung, only raw counts are shown
 DRAWS = 20_000
+CURVES = 400_000
+ROOT = 1.0969815577985598      # root**8 = root + 1: its powers spread points evenly
+AT_LEAST = 200                 # curves that must share the weight: if fewer do, none is quite the true one
 COLUMNS = ("dollars", "wall_s", "fresh_in", "cache_write", "cache_read", "output")
 
 # ---- hardest task ----------------------------------------------------------------------------
@@ -42,35 +45,56 @@ class Contrast:
     winner: Literal["a", "b"] | None                       # None = not resolved
 
 
+def _normal(z):
+    """The normal curve in Page's short form, off by at most 0.0002."""
+    return 1 / (1 + np.exp(-np.clip(z * (1.6 + 0.07 * z**2), -50, 50)))
+
+
 @lru_cache(maxsize=16)
-def _grid(steps: tuple[int, ...]):
-    """The rungs' positions x (one unit apart on average) and every curve considered, with its prior weight."""
+def _curves(steps: tuple[int, ...]):
+    """The rungs' positions x (one unit apart on average) and every curve considered, all as likely before any run.
+
+    A curve is an early loss that levels off (mistakes nobody notices) times a cliff (the money runs out):
+    [1 - lost (1 - exp(-(rate steps)^bend))] cliff(s (d - x)). With lost = 1 and bend = 1 the first part is p^steps."""
     if not steps or steps[0] < 1 or any(a >= b for a, b in zip(steps, steps[1:])):
         raise ValueError(f"steps must rise: {steps}")
     log = np.log2(steps)
     unit = (log[-1] - log[0]) / (len(steps) - 1) if len(steps) > 1 else 1.0
     x = (log - log[0]) / unit
-    d = np.arange(-3, x[-1] + 3.0125, 0.025)
-    s = np.geomspace(0.3, 40, 49)                          # a fixed budget can end a curve as steeply as this
-    lam = np.array([0, .02, .05, .1, .15, .25, .35, .5])   # random failure, unrelated to difficulty
-    even, d, s, lam = (a.ravel() for a in np.meshgrid([True, False], d, s, lam, indexing="ij"))
-    prior = -0.5 * (np.log(s / 1.5) / 0.8) ** 2 - lam / 0.05
-    gap = x[:, None] - d
-    p = (1 - lam) * np.where(even, 1 / (1 + np.exp(s * gap)),
-                             np.exp(-np.log(2) * np.exp(np.minimum(0.72 * s * gap, 50))))
-    p = np.clip(p, 1e-12, 1 - 1e-12)
-    fast = (a.astype(np.float32) for a in (prior, p, np.log(p), np.log1p(-p)))       # studies fit many thousands
-    return log[0], unit, len(steps) - 1, even, d, s, lam, *fast
+    u = (0.5 + np.outer(ROOT ** -np.arange(1, 8), np.arange(1, CURVES + 1))) % 1            # fills the 7 dimensions evenly
+    z = np.linspace(-5, 5, 4001)
+    d = -3 + (x[-1] + 4.5) * u[0]
+    s = 1.5 * np.exp(0.8 * np.interp(u[1], _normal(z), z))           # a fixed budget can end a curve steeply
+    lost = np.select([u[2] < 0.15, u[2] < 0.3], [0, 1], u[3])
+    rate = 0.02 * 150 ** u[4]
+    bend = np.where(u[5] < 0.5, 1, 0.5 * 16 ** (2 * u[5] - 1))       # 0.5 to 8
+
+    def left(x):
+        """Share not lost early, for every curve, at one x or one for each."""
+        return 1 - lost * -np.expm1(-(rate * 2 ** (log[0] + unit * x)) ** bend)
+
+    def finish(x):
+        z = s * (d - x)
+        cliff = np.select([u[6] < 0.4, u[6] < 0.6], [_normal(z), 1 / (1 + np.exp(np.clip(-1.7 * z, -50, 50)))],
+                          np.exp(-np.log(2) * np.exp(np.minimum(-1.18 * z, 6))))            # falls faster at its foot
+        return left(x) * cliff
+    p = np.clip([finish(at) for at in x], 1e-12, 1 - 1e-12)
+    at_once = (1 - left(0) >= 0.15) & (1 - left(0) >= lost / 2)
+    fast = (a.astype(np.float32) for a in (p, np.log(p), np.log1p(-p)))      # studies fit many thousands
+    return log[0], unit, len(steps) - 1, finish, at_once, *fast
 
 
 @lru_cache(maxsize=32)
 def _crossings(steps: tuple[int, ...], q: float):
-    """Where each curve crosses q, in units of x, and the order that sorts them."""
-    _, _, _, even, d, s, lam, *_ = _grid(steps)
-    r = q / (1 - lam)
-    with np.errstate(divide="ignore", invalid="ignore"):
-        at = np.where(even, d - np.log(r / (1 - r)) / s, d + np.log(-np.log(r) / np.log(2)) / (0.72 * s))
-    at[r >= 1] = -np.inf       # random failure alone keeps it under q
+    """Where each curve crosses q, in units of x, by halving; and the order that sorts them."""
+    _, _, top, finish, *_ = _curves(steps)
+    lo, hi = np.full(CURVES, -3.0), np.full(CURVES, top + 5.0)
+    at_all = finish(lo) > q
+    for _ in range(16):
+        mid = (lo + hi) / 2
+        over = finish(mid) > q
+        lo, hi = np.where(over, mid, lo), np.where(over, hi, mid)
+    at = np.where(at_all, hi, -np.inf)                     # -inf: never finishes that often
     return at, np.argsort(at)
 
 
@@ -80,25 +104,27 @@ def _quantile(values, order, weight, q):
 
 
 class Fit:
-    """Chance of finishing against steps: an even and a compounding curve shape, weighed by the results."""
+    """Chance of finishing against steps: an early loss, then a cliff, weighed by the results."""
 
     def __init__(self, steps: Sequence[int], wins: Sequence[int], runs: Sequence[int]):
         self.steps = tuple(int(n) for n in steps)
         wins, runs = np.asarray(wins, np.float32), np.asarray(runs, np.float32)
         if not len(self.steps) == len(wins) == len(runs) or (wins < 0).any() or (wins > runs).any():
             raise ValueError("one count of wins, within its runs, is needed per rung")
-        *_, prior, self._p, log_p, log_not_p = _grid(self.steps)
-        w = prior + wins @ log_p + (runs - wins) @ log_not_p
-        w = np.exp(w - w.max())
-        self._weight = w / w.sum()
+        *_, self._p, log_p, log_not_p = _curves(self.steps)
+        w = wins @ log_p + (runs - wins) @ log_not_p
+        w -= w.max()
+        while (v := np.exp(w)).sum() ** 2 < AT_LEAST * (v @ v):
+            w *= 0.8                                       # trust the runs less, until enough curves share the weight
+        self._weight = v / v.sum()
 
     def _to_steps(self, x):
-        low, unit, *_ = _grid(self.steps)
+        low, unit, *_ = _curves(self.steps)
         return 2.0 ** (low + unit * x)
 
     def crossing(self, q: float) -> Crossing:
         lo, mid, hi = _quantile(*_crossings(self.steps, q), self._weight, [0.025, 0.5, 0.975])
-        top = _grid(self.steps)[2]
+        top = _curves(self.steps)[2]
         state = "below" if mid < -1e-9 else "above" if mid > top + 1e-9 else "on"
         return Crossing(q, *(float(self._to_steps(x)) for x in (mid, lo, hi)), state)
 
@@ -108,14 +134,15 @@ class Fit:
 
     def slope(self) -> float:
         """Fall in log-odds per rung at the 50% crossing, posterior median."""
-        _, _, _, even, _, s, lam, *_ = _grid(self.steps)
-        r = 0.5 / (1 - lam)
-        fall = np.where(even, 2 * s * (1 - r), -1.44 * s * np.log(r))
+        finish, at = _curves(self.steps)[3], np.maximum(_crossings(self.steps, 0.5)[0], -3)
+        p = np.clip([finish(at - 0.05), finish(at + 0.05)], 1e-12, 1 - 1e-12)
+        fall = -np.diff(np.log(p / (1 - p)), axis=0)[0] / 0.1
         return float(_quantile(fall, np.argsort(fall), self._weight, 0.5))
 
     def random_failure(self) -> float:
-        """Chance that 15% of runs or more fail whatever the steps. The intervals are then too narrow."""
-        return float(self._weight[_grid(self.steps)[6] >= 0.15].sum())
+        """Chance that 15% of runs or more are lost by the first rung, and at most as many again later, before the
+        cliff. The curve is then flat, and the middle of an interval can be well off."""
+        return float(self._weight[_curves(self.steps)[4]].sum())
 
     def sample(self, q: float, n: int, rng) -> np.ndarray:
         """Draws of the crossing, in steps."""
@@ -262,8 +289,8 @@ def _score_setup(args: dict, steps: list[int], runs: list[RunResult], planned: i
     settings = list(_settings(args))
     if len({v for k, v in settings if k.endswith("model")}) > 1:
         out["notes"].append("organisation and model choice together")
-    if fit and fit.random_failure() > 0.1:
-        out["notes"].append("may often fail whatever the steps: crossings less sure than shown")
+    if fit and fit.random_failure() > 0.3:
+        out["notes"].append("may often fail whatever the steps: go by the intervals, their middle may be well off")
     done = len({re.sub(r"\.r\d+$", "", r.run_id) for r in runs})
     if done < planned:
         out["notes"].append(f"unfinished: {done} of {planned} runs done")
