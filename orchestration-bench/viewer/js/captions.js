@@ -1,7 +1,7 @@
 // The captions of a race: one line at key moments, each a dated record of events of the lanes' timelines.
 (() => {
   const APART = 0.08;                       // of the race's time: no two captions are closer than this
-  const ORDER = ['money', 'wrong', 'done', 'looks', 'caught', 'parallel', 'plan'];    // who keeps a moment
+  const ORDER = ['money', 'wrong', 'done', 'plan', 'parallel', 'looks', 'caught'];    // who keeps a moment
   const FINISHED = 0, WRONG_ANSWER = 1, OUT_OF_MONEY = 2;        // outcome codes
   const LOOKS_RIGHT = 2, WRONG = 3;                              // the state of a step
 

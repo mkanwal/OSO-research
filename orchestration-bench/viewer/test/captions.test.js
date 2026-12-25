@@ -138,11 +138,24 @@ test('a moment caption waits for room, up to 8% of the race after its event', ()
   assert.deepStrictEqual(alike(3, caught), [[0, 6, 6], [1, 6, 14]]);        // the third finds no room by 14 s
 });
 
+// One lane for each list of events, and what they say together, as [key, time shown].
+const together = (...lanes) => Race.captions(lanes.map((ev) => lane(timeline({ agents: team, ev }))), 13)
+  .map((c) => [c.key, c.t]);
+const looking = (t) => [check(t, 1, [[0, 2]])];
+const planned = (t) => [call(t - 1, t, 0)];                              // the manager's first call ends at t
+const working = (t) => [call(t, t + 1, 1, 0), call(t, t + 1, 2, 1)];     // two workers on two steps from t
+
 test('a higher caption with no room evicts a lower one', () => {
-  // the plan moves to 10 s; caught, of 5 s, may wait only until 13 s
-  const ev = [call(1, 3, 0), check(2, 1, [[0, 2]]), check(5, 2, [[1, 3]]), call(5.5, 5.8, 2, 1)];
-  assert.deepStrictEqual(said(ev), [['looks', 2, 2], ['caught', 5, 10]]);
+  // the second looks would come up at 10 s, and the plan of 3 s may wait only until 11 s
+  assert.deepStrictEqual(together(looking(2), looking(2), planned(3)), [['plan', 3]]);
+  assert.deepStrictEqual(together(caught, caught, planned(7)), [['plan', 7]]);
   assert.deepStrictEqual(said([call(90, 95, 0)], { outcome: 1 }), [['wrong', 100, 100]]);
+});
+
+test('the order of priority: the plan and the workers before the moments of checks', () => {
+  assert.deepStrictEqual(together(caught, looking(6), working(6), planned(6)), [['plan', 6], ['parallel', 14]]);
+  assert.deepStrictEqual(together(caught, looking(6), working(6)), [['parallel', 6], ['looks', 14]]);
+  assert.deepStrictEqual(together(caught, looking(6)), [['looks', 6], ['caught', 14]]);
 });
 
 test('a lower caption never evicts a higher one', () => {
