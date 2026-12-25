@@ -1,6 +1,6 @@
 # The race: a front end for watching recorded runs
 
-**Status:** design, waiting for the client's approval. Nothing is built. A builder check read it against the run folder on 2026-12-25; its five questions are answered in 5.1, 5.3 and 7 as the PM's calls.
+**Status:** approved by the client 2026-12-25 ("yes, approve the design and start stage 1"). Stage 1 is built and with the client (section 11). Stage 2, the practice worlds, is built after his "Yes" of the same day (section 12). Stage 3 (coding and Lean runs) waits until he has seen stage 2.
 **Owners once approved:** Designer (look), UI/UX Engineer (screens), Storyteller (captions), Implementation Lead (data, checks every claim on screen).
 **Sources:** chat 2026-12-25 (idea, approach), cards `race-look-1` (look, screen, captions).
 
@@ -194,3 +194,55 @@ Working choices with no effect on the product (which builder ran when, how brief
 - **Checks:** the number check counts lanes whose end no caption told (193 today) without an expected value, so a mis-worded ending would be counted there and not fail.
 - **Code:** colour constants, canvas helpers and outcome codes are repeated between `draw.js`, `field.js` and others; `timeline` in `orchbench/viewer.py` is long; a manager inside a best-of setup (none recorded) could set the checker's pick wrongly.
 - **Not tried at all:** real touch, a real screen reader, browsers other than Chromium, frame rate on a real phone.
+
+## 12. As built: stage 2, the practice worlds (2026-12-25)
+
+The same page as stage 1, now with seven sets of runs chosen with `World`: `Practice run` (stage 1's set) and the six worlds `Plain`, `Long conversations tire`, `Agents get stuck`, `Shared blind spots`, `Hard to choose`, `Slips add up`. Each world is a recorded and scored run folder of simulated agents (240 runs; 320 for Long conversations tire; 1,520 in all), made by `python3 -m orchbench worlds --jobs 4` from `configs/practice-worlds.json`. The plan with its amendments: `specs/race-front-end-stage2-plan.md`. How the page shows a world, the fixed words, and what the checks cover: `specs/design.md`. Commands: `CLAUDE.md` section 5.
+
+### What a world shows
+
+- **A card** (`About this world`): the world's name; what is different in it; what we set it up to show, each worded "We set this up so that … should …"; the fixed sentence `We set this world up to produce this pattern. It shows what the benchmark can see, not how real agents behave.`; under `Also follows from our settings:` the sentences that explain a pattern a viewer will see and that we did not plant in so many words; under `Changed after a first look:` what we changed after seeing first results. `More about this world` opens the rest, with the settings' own note word for word.
+- **All runs:** the block `What we set up` (the same sentences) beside `What the scoring says` (the scoring's verdicts, word for word). Under each planted sentence stand the two setups' scores, or `The scoring makes no comparison of these two.` where the scoring has none. The page words no verdict of its own and marks no agreement between the two blocks.
+- **What the worlds show at this number of runs** (first recording, not topped up): Plain and Long conversations tire show their planted order; Agents get stuck shows it, the short-task pattern as plain counts; Shared blind spots cannot tell; Hard to choose points the planted way without resolving; Slips add up does not show "about the same" (not resolved) and shows a gap we did not plant, which the card explains.
+
+### Decisions the PM took during the build, on the client's behalf
+
+In the order taken. Each can be reversed; the cost if it is wrong is given.
+
+1. **Built by separate builders, one task at a time, each reviewed,** as stage 1. Cost if wrong: more tokens than one builder.
+2. **The details of the stage were decided in the plan, without cards:** a `World` chooser, a card per world, `What we set up` beside `What the scoring says`. The design's section 8 fixes the scope and section 9 leaves details to the builder; the client sees the stage before the next starts. Cost if wrong: rework where he wants it another way.
+3. **Stage 1's gaps on small screens were closed in this stage.** The client reads on a phone. Cost: a little more work.
+4. **The number of runs per world was fixed before looking** (the benchmark's own design: 5 per level plus 40 placed where they tell most) **and not topped up** after seeing which planted patterns showed. Adding runs until a pattern appears would be choosing the size by the result. Cost: several worlds read "not resolved", which is the truth at this size; the practice run's study with far more runs found the planted patterns.
+5. **Where the scoring makes no comparison of a planted pair** (it compares a team with the two baselines only: 4 of the 10 planted pairs), the page says so in fixed words and invents no verdict. Cost: none.
+6. **Costs are left out of the worlds' experiments.** The page shows none. Cost: none.
+7. **What we changed after a first look is told in plain words,** with the settings' note word for word behind `More about this world`; the plain world's note (agents made more able) is carried by every world it applies to. The recorded notes use field names a reader cannot follow. Cost: more text on the card.
+8. **The checker's pick among the three tries is shown as a second line under the tries' score** (`With the checker's pick: …`) with the sentence `The checker's pick is a ceiling: the best the tries could have done had they picked perfectly.`, never as a row of lights or a competitor. This follows the client's decision of 2026-12-24 (the checker's pick is a ceiling). It is new in `Practice run` too. Cost: none.
+9. **The card shows a short part always and the rest behind a button.** The texts are too long for a phone card at once. Amended after the final review: a sentence that explains a visible pattern is always shown (decision 16). Cost if wrong: a reader misses detail one tap away.
+10. **Every world opens at 13 steps; opening the card pauses the race, playing closes it; the card has a `Watch the race` button.** The builder's defaults where the plan was silent. Cost: small page changes.
+11. **The data says which two setups each planted sentence is about,** so the page never reads a sentence's words to find out. Cost: none.
+12. **A planted pattern about short tasks shows counts on the short tasks** (the first three levels, as the practice run's own check takes them) in place of task-length scores, which do not test it. Counts, no range, no verdict. Cost if wrong: one line in Agents get stuck.
+13. **On the phone, the fixed honesty sentence stands above the lights in all runs;** the block `What we set up` follows the lights and scores. Cost: on a phone the planted sentences are a scroll away from the top.
+14. **In all runs the `Changed after a first look:` line stands in the block too,** so that in Long conversations tire "seeing that order here confirms nothing" is in the same view as the scoring's verdict. Cost: none.
+15. **On phones under 600 px the key's button is the word `Key` in the play bar** (spoken name `Key: what the marks mean`). It keeps the lanes and the honesty texts higher on a small screen. Cost if wrong: a less clear button than the full words.
+16. **A new heading, `Also follows from our settings:`,** on the card's always-shown part and in the block `What we set up`, for sentences that explain something a viewer will see and that follows from our settings (final review, findings 1 to 4): why the manager leads in Agents get stuck, why the manager runs out of money on long tasks in Hard to choose and what a red ring means there, why the three tries are far ahead in Slips add up. Cost: a longer card.
+17. **Number checks on every set:** the two scripts of stage 1 now take every run folder, find rows by their on-screen names, and also compare every text a world shows with the settings and the notes file. Cost: about ten minutes of machine time per full check.
+
+Working choices with no effect on the product (which builder ran when, how briefs were written) are in the board log.
+
+### What changed in `Practice run`, which the client has already seen
+
+- The header holds `World`.
+- In all runs the fourth setup, `Manager + cheap workers`, is now the last row (it was third).
+- The line `With the checker's pick: …` under `Three separate tries`, and its sentence, are new.
+- On small phones the key is the word `Key` in the play bar.
+- The bar with `Watch this run` stays at the bottom of the window on the big screen.
+
+### Left for later
+
+- **Not shown:** the scoring's line on whether the tasks are sound (`cannot tell: too few runs` in Hard to choose). The page shows the single agent's range there (below 3 to above 40), which tells a careful reader as much.
+- **Not tried:** the page inside claude.ai on a real phone, real touch, a screen reader, browsers other than Chromium.
+- **Layout:** at 1200×800 in a world the scores begin under the bottom bar until scrolled; at 900×690 with the device's own fonts two cards scroll a little inside their panel; an open panel may stay over the focused control after a rotation until focus moves.
+- **Words:** the plain world's recorded note is not shown word for word in the other worlds it covers (the plain words are).
+- **Code:** four small points in `orchbench/worlds.py` (a refused re-recording ends in a traceback and overwrites its experiment files first; two missing tests); helpers and colour constants written twice in the page's scripts.
+- **Stage 1's list** (section 11) still holds for the redone `.r2` runs and the call targets under steps-given (stage 3).
+
