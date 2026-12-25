@@ -84,6 +84,18 @@ test('a broken step stays broken when a later final check calls it wrong again',
   assert.equal(at(100, tl).steps[0][1], 4);
 });
 
+test('a step right by itself over a wrong or missing one is no broken step and no right one', () => {
+  const tl = timeline();
+  tl.standing = 0;
+  tl.ev.at(-1)[6] = [[0, 5], [1, 5]];                    // the second only looked right before
+  assert.deepEqual([...at(100, tl).steps[0]], [5, 5, 0]);
+  assert.equal(at(100, tl).right, 0);
+  tl.ev.splice(-1, 0, ['k', 90, 4, 0, true, false, [[0, 5], [1, 3]]]);
+  tl.ev.at(-1)[6] = [];
+  assert.equal(at(95, tl).right, 0);
+  assert.deepEqual([...at(100, tl).steps[0]], [5, 4, 0]);
+});
+
 test('a failing final check breaks nothing when it judges no answer of that try', () => {
   const byWorker = timeline();
   byWorker.ev.splice(-1, 1, ['k', 100, 0, 0, true, false, []]);
@@ -255,6 +267,24 @@ test('a lane in words once over: the outcome, what broke, what was handed in and
     + "Try 2: 0 steps right, out of money. Try 3: 0 steps right. Handed in: try 1. The checker's pick: try 2.");
   const same = { ...timeline(), handed: [0, 2], checker: 0 };
   assert.ok(tell(100, same).endsWith(' Handed in: try 1 and try 3, the same answer.'));
+});
+
+test('a lane in words says of a step that is right by itself that one it builds on is not', () => {
+  const said = (changed, setup = {}) => {
+    const tl = { ...timeline(), standing: 0, ...setup };
+    tl.ev.at(-1)[6] = changed;
+    return tell(100, tl, 'Single agent');
+  };
+  const one = { fuses: [0.5], handed: [], checker: null, agents: timeline().agents.map((a) => ({ ...a, try: null })) };
+  assert.strictEqual(said([[0, 5], [1, 3]], one), 'Single agent. Handed in a wrong answer: 0 of 3 steps right. 1 step broke at the final check. '
+    + '1 step is right by itself, but a step it builds on is wrong or missing.');
+  assert.ok(said([[0, 5], [1, 5]], one).endsWith('. 2 steps are right by themselves, but a step they build on is wrong or missing.'));
+  assert.ok(said([[0, 5], [1, 3]]).includes('Try 1: 0 steps right, 1 step broke at the final check, 1 step is right by itself, but a step it builds on is wrong or missing. Try 2'));
+});
+
+test('the key names that state in words, for the sets that have it alone', () => {
+  assert.deepEqual(Race.marks.filter((m) => m.only).map((m) => [m.only, m.words]),
+    [['rests', 'right by itself, but a step it builds on is wrong or missing']]);
 });
 
 test('a lane in words with one map', () => {

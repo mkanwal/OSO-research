@@ -6,7 +6,7 @@
 (() => {
   const INK = '#e8eefc', DIM = '#7d8aa8', LINE = '#243049', BG = '#070b16', BAD = '#ff5c5c', WHITE = '#ffffff';
   const TAU = Math.PI * 2;
-  const RIGHT = 1, LOOKS_RIGHT = 2, WRONG = 3, BROKEN = 4;
+  const RIGHT = 1, LOOKS_RIGHT = 2, WRONG = 3, BROKEN = 4, RESTS = 5;
   const FLIGHT = 0.42;                                     // share of a call spent travelling to its step
   const LIT_FOR = 0.9, WRONG_FOR = 0.75, BREAK_FOR = 1.3;  // seconds of playback that an event stays visible
   const PULSE_FOR = 1.1, WARN_FOR = 2.5, SURGE_FOR = 1.5;
@@ -254,6 +254,16 @@
     }
   }
 
+  // Half a disc in a whole ring. The empty half is on the left, where the steps it builds on are.
+  function halfDisc(ctx, { x, y }, r, colour) {
+    dot(ctx, { x, y }, r + 1.5, BG);
+    ctx.fillStyle = colour;
+    ctx.beginPath();
+    ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2);
+    ctx.fill();
+    ring(ctx, { x, y }, r, colour, 1.4);
+  }
+
   const add = (ctx, draw) => {
     ctx.globalCompositeOperation = 'lighter';
     draw();
@@ -286,6 +296,10 @@
       if (steps[i] === LOOKS_RIGHT) {
         ring(ctx, p, r + (i === last ? 6 : 3), BAD, 1.5);
         drawn.redRings.push([scope, i]);
+      }
+      if (steps[i] === RESTS) {
+        halfDisc(ctx, p, r, colour);
+        drawn.halves.push([scope, i]);
       }
       if (steps[i] === BROKEN) {
         cross(ctx, p, r + 0.5);
@@ -472,7 +486,7 @@
 
   // `layout` is from Race.laneLayout; `state` is from Race.stateAt, with `fuses` (dollars) and `fx` added.
   Race.drawLane = (ctx, box, nodes, layout, state, team) => {
-    const fx = state.fx, drawn = { redRings: [], crosses: [], outlined: null, agents: [], fuses: [], bright: [], effects: [] };
+    const fx = state.fx, drawn = { redRings: [], crosses: [], halves: [], outlined: null, agents: [], fuses: [], bright: [], effects: [] };
     ctx.save();
     ctx.translate(box.x, box.y);
     ctx.lineCap = ctx.lineJoin = 'round';
@@ -519,9 +533,10 @@
 
   // The marks of the race, each with its name in specs/design.md, its meaning, and how to draw a sample of it around
   // the middle of a small canvas. The samples come from the brushes of the lanes, so they are the marks themselves.
-  // Last, where it differs, the meaning in a set whose checks mark no single step (`marks` of its index).
+  // Then, where it differs, the meaning in a set whose checks mark no single step (`marks` of its index). Last, for a mark
+  // that only some sets have, the entry of the index that says so.
   const STILL = { lit: [], wrong: [], broke: [], pulses: [], warned: null, ended: null, tries: [], phase: 0, motion: false };
-  const NOTED = () => ({ redRings: [], crosses: [], agents: [], fuses: [], effects: [] });
+  const NOTED = () => ({ redRings: [], crosses: [], halves: [], agents: [], fuses: [], effects: [] });
   const SPOT = { points: [{ x: 0, y: 0 }], traces: [], r: 4.4, start: { x: 0, y: 0 } };
   const step = (state, last = -1) => (ctx, [team]) => drawMap(ctx, SPOT, [state], last, team, STILL, 0, NOTED());
   const agent = (to, checking, state = 0) => (ctx, [team]) => {
@@ -533,6 +548,7 @@
     ["Disc in the team's colour", "a step that is right, in its team's colour", step(RIGHT)],
     ['Disc with a thin red ring', 'passed the checks an agent sees, but wrong', step(LOOKS_RIGHT), 'wrong, but no check has marked it'],
     ['Red cross on a step', 'wrong, caught by a check or the final check', step(BROKEN)],
+    ["Half disc in the team's colour", 'right by itself, but a step it builds on is wrong or missing', step(RESTS), undefined, 'rests'],
     ['Second ring around the last step', 'the last step, which is the whole answer', step(0, 0)],
     ['Bright light, with a ring that closes', 'an agent at work; its ring closes as it works', agent(0, false)],
     ['Hollow light', 'an answer being checked', agent(0, true)],
@@ -547,7 +563,7 @@
       line(ctx, [{ x: -18, y: -4 }, { x: 18, y: -4 }], INK, 2.6);
       teams.slice(0, 3).forEach((team, i) => line(ctx, [{ x: 12 * (i - 1), y: 3 }, { x: 12 * (i - 1), y: 7 }], team, 2));
     }],
-  ].map(([name, words, draw, unmarked]) => ({ name, words, draw, unmarked }));
+  ].map(([name, words, draw, unmarked, only]) => ({ name, words, draw, unmarked, only }));
 
   // Draws a sample in a canvas of w x h; `teams` are the colours of the setups, in order.
   Race.drawMark = (canvas, mark, teams, w, h, scale) => {

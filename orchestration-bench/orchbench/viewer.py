@@ -24,11 +24,13 @@ SETS = {"code": "Coding tasks", "code-given": "Coding tasks, steps given",      
 MADE = ("No model wrote this. A simulated agent hands in the task's own answer for a step, or one of the wrong "
         "versions made with the task.")
 KEY = 12                                                  # hex digits of a text's hash that name it on the page
+COUNTS = {2: "two", 3: "three", 4: "four", 5: "five"}      # of setups, in words
 LARGE = 1_000_000                                         # bytes; a data file above it is named
 FIRST = ("single", "manager", "best_of_3")                # shown in this order, before a set's other setups
 RACERS = ("single", "manager", "best_of")                 # the kinds that race; of each, the first setup
 
-RIGHT, LOOKS_RIGHT, WRONG = 1, 2, 3                       # the state of a step
+RIGHT, LOOKS_RIGHT, WRONG = 1, 2, 3                       # the state of a step; the page itself makes a 4 of some
+RESTS = 5                                                 # right by itself, but a step it builds on is wrong or missing
 ENDINGS = {("failed", "done"): 1, ("failed", "money"): 2}     # outcome codes; 0 finished, 3 anything else
 ROLES = {"solver": "solver", "boss": "manager", "worker": "worker", "picker": "picker"}     # by an agent's own name
 
@@ -135,10 +137,16 @@ def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args:
             if not stood or stood[-1][1] != sha:
                 stood.append([t, sha])
 
-    def right(name: str, sha: str, e: dict) -> bool:
-        """Whether a piece that a check called `ok` is right. The checks an agent can see need not say in `matched`
-        what they know of it: there a piece is right if it is the task's own, as the toy checker has it."""
-        return name in e["matched"] or bool(answers) and e["level"] == "visible" and answers[name] == sha
+    def judged(name: str, sha: str, status: str, e: dict) -> int:
+        """The state a check gives a piece. The checks an agent can see need not say in `matched` what they know of
+        it: there a piece they call `ok` is right if it is the task's own, as the toy checker has it. The final check
+        matches a piece only if what it builds on is right too, so the task's own can be left unmatched."""
+        own, final = bool(answers) and answers[name] == sha, e["level"] == "final"
+        if status == "ok" and (name in e["matched"] or own and not final):
+            return RIGHT
+        if own and final:
+            return RESTS
+        return LOOKS_RIGHT if status == "ok" else WRONG
 
     for e in events:
         if e["e"] == "call":
@@ -153,8 +161,7 @@ def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args:
         elif e["e"] == "check":
             unplaced |= e["pieces"].keys() - steps.keys()
             by, final, own = e["by"], e["level"] == "final", try_of(e["by"], setup_args)
-            found = {steps[n]: WRONG if status != "ok" else RIGHT if right(n, sha, e) else LOOKS_RIGHT
-                     for n, (sha, status) in e["pieces"].items() if n in steps}
+            found = {steps[n]: judged(n, sha, status, e) for n, (sha, status) in e["pieces"].items() if n in steps}
             scopes = [own or 0]
             if by == "root" and setup_args["kind"] == "best_of":      # of the answer handed in
                 scopes = handed or [0]
@@ -309,11 +316,11 @@ def info_of(name: str, index: dict) -> dict:
     """What the page says of a set of runs on real tasks: our notes, with the facts counted from its index."""
     told = json.loads(SET_NOTES.read_text())
     each = Counter(tuple(r[:4]) for r in index["runs"]).values()         # runs of a setup, kind, budget and length
-    least, most = min(each), max(each)
+    least, most, setups = min(each), max(each), len({r[0] for r in index["runs"]})
     facts = {"steps": words([index["levels"][i] for i in sorted({r[3] for r in index["runs"]})], "or"),
              "budgets": words([f"${x}" for x in index["budgets"]], "and"),
              "runs": f"{least} to {most} runs" if least < most else f"{most} run{'s' * (most > 1)}",
-             "all": len(index["runs"])}
+             "all": len(index["runs"]), "setups": f"the {COUNTS.get(setups, setups)} setups" if setups > 1 else "one setup"}
     return {"about": [x.format(**facts) for x in told[name]], "made": MADE}
 
 
@@ -347,6 +354,7 @@ def set_of(folder: Path, shows: bool = False) -> tuple[dict, dict[tuple, dict], 
     # of a run done again after being void, the last attempt
     last = {(r["setup"], r["budget_usd"], r["task_id"]): r for r in read_log(folder / "results.jsonl")}
     marks = False                           # whether a check an agent can see ever called a single step wrong
+    rests = False                           # whether a step ever ends right by itself over a wrong or missing one
     runs, cells = [], {}                    # cells: (kind, budget, level) -> task number -> its shard entry
     texts, answers = {}, {}                 # by cell: key -> text; by task: step -> hash of the task's own text
     for r in last.values():
@@ -364,6 +372,7 @@ def set_of(folder: Path, shows: bool = False) -> tuple[dict, dict[tuple, dict], 
         tl = rounded(timeline(log, tasks[number]["nodes"], exp["setups"][r["setup"]], answers.get(r["task_id"])))
         if shows:
             tl = named(tl, folder, texts.setdefault(cell, {}))
+            rests = rests or any(state == RESTS for e in tl["ev"] if e[0] == "k" for _, state in e[6])
         tasks[number]["runs"][r["setup"]] = tl
         runs.append([setups.index(r["setup"]), kinds.index(r["kind"]), budgets.index(r["budget_usd"]),
                      levels.index(r["steps"]), number, tl["outcome"], tl["standing"], tl["spent"], tl["wall"]])
@@ -382,7 +391,7 @@ def set_of(folder: Path, shows: bool = False) -> tuple[dict, dict[tuple, dict], 
                   f"(the runs have their steps {reveal})")
     return {
         "name": exp["name"], "simulated": exp["client"]["kind"] == "sim",
-        "reveal": reveal, "marks": marks,
+        "reveal": reveal, "marks": marks, **({"rests": rests} if shows else {}),
         "setups": [{"id": s, "kind": exp["setups"][s]["kind"]} for s in setups],
         "levels": levels, "kinds": kinds, "budgets": budgets, "runs": runs,
         "races": {"|".join(map(str, cell)): [n for n, t in shard["tasks"].items() if racers <= t["runs"].keys()]

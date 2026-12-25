@@ -1,6 +1,7 @@
 // What a lane shows at a moment of a run: a timeline of the data files and a time -> steps, agents, money.
 (() => {
   const RIGHT = 1, LOOKS_RIGHT = 2, WRONG = 3, BROKEN = 4;       // the state of a step; 0 is not yet touched
+  const RESTS = 5;               // right by itself, but a step it builds on is wrong or missing; no right step
   const FINISHED = 0, WRONG_ANSWER = 1, OUT_OF_MONEY = 2;        // outcome codes; 3 is anything else
   const FLICKER = 0.02;                                          // of the run's wall time
   const HANDS_IN = /^root(\/try\d+)?$/;                          // whose final check judges an answer handed in
@@ -31,7 +32,7 @@
       if (!(breaks && steps[node] === BROKEN && state === WRONG)) steps[node] = state;
     }
     if (breaks) {
-      for (const node of looked) steps[node] = BROKEN;
+      for (const node of looked) if (steps[node] !== RESTS) steps[node] = BROKEN;
       // steps this check itself set to looks right
       steps.forEach((s, node) => { if (s === LOOKS_RIGHT) steps[node] = BROKEN; });
     }
@@ -113,13 +114,14 @@
   Race.laneText = (label, state, nodeCount, fx, marked = true) => {
     if (state.missing) return `${label}. ${state.words}.`;
     const several = state.steps.length > 1;
-    const marks = (steps) => {                                  // what a red ring and a cross say on the map
+    const marks = (steps) => {                                  // what a red ring, a cross and a half disc say on the map
       const count = (which) => steps.reduce((n, s) => n + (s === which), 0);
-      const looks = count(LOOKS_RIGHT), broke = count(BROKEN);
+      const looks = count(LOOKS_RIGHT), broke = count(BROKEN), rests = count(RESTS);
       const ringed = marked ? `${looks === 1 ? 'looks right but is' : 'look right but are'} wrong`
         : `${looks === 1 ? 'is' : 'are'} wrong, but no check has marked ${looks === 1 ? 'it' : 'them'}`;
       return [looks && `${number(looks, 'step')} ${ringed}`,
-        broke && `${number(broke, 'step')} broke at the final check`].filter(Boolean);
+        broke && `${number(broke, 'step')} broke at the final check`,
+        rests && `${number(rests, 'step')} ${rests === 1 ? 'is right by itself, but a step it builds on' : 'are right by themselves, but a step they build on'} is wrong or missing`].filter(Boolean);
     };
     const say = [label], count = `${state.right} of ${nodeCount} steps`;
     if (!state.words.includes(count)) say.push(`${several && !state.over ? 'Best try: ' : ''}${count} right`);

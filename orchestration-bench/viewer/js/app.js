@@ -569,7 +569,7 @@
   }
 
   function drawKey() {                      // each time it opens, as the screen may have changed
-    $('marks-note').querySelector('ul').replaceChildren(...Race.marks.map((mark) => {
+    $('marks-note').querySelector('ul').replaceChildren(...Race.marks.filter((mark) => !mark.only || index?.[mark.only]).map((mark) => {
       const sample = make('canvas', { role: 'img', ariaLabel: mark.name });
       Race.drawMark(sample, mark, [...colours.values()], 66, 66, Math.min(3, devicePixelRatio || 1));
       return make('li', {}, sample, make('span', { textContent: index?.marks === false ? mark.unmarked ?? mark.words : mark.words }));

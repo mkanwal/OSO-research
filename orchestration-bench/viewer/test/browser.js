@@ -451,6 +451,10 @@ async function honesty(browser, size) {
 const MARKS = fs.readFileSync(path.join(__dirname, '../../specs/design.md'), 'utf8').split('### What each mark means')[1].split('###')[0]
   .split('\n').filter((l) => l.startsWith('| ')).map((l) => l.split('|')[1].trim()).filter((n) => n !== 'Mark' && !n.startsWith('All runs:'));
 
+// Of these, the one that only some sets have, those of runs on real tasks where a race ends with such a step.
+const RESTS = "Half disc in the team's colour", RESTS_WORDS = 'right by itself, but a step it builds on is wrong or missing';
+const COMMON = MARKS.filter((n) => n !== RESTS);
+
 // The key to the marks: a button in the race's controls opens it; its Close button and Escape shut it.
 async function key(browser, size) {
   const { page, errors, context } = await open(browser, size);
@@ -487,8 +491,8 @@ async function key(browser, size) {
     for (let i = 0; i < data.length; i += 4) lit += data[i + 3] > 60 && Math.max(data[i], data[i + 1], data[i + 2]) > 60;
     return { name: c.getAttribute('aria-label'), role: c.getAttribute('role'), lit, picture: c.toDataURL(), words: li.innerText.trim(), wide: c.getBoundingClientRect().width };
   }));
-  check(`it has one entry for each of the ${MARKS.length} marks of the design record`, MARKS.length > 10
-    && JSON.stringify(entries.map((e) => e.name)) === JSON.stringify(MARKS), [entries.map((e) => e.name), MARKS]);
+  check(`it has one entry for each of the ${COMMON.length} marks of the design record that this set has`, COMMON.length > 10 && COMMON.length === MARKS.length - 1
+    && JSON.stringify(entries.map((e) => e.name)) === JSON.stringify(COMMON), [entries.map((e) => e.name), COMMON]);
   check('each with a drawn sample and a few plain words', entries.every((e) => e.role === 'img' && e.lit > 15 && e.wide >= 20
     && e.words && e.words.split(/\s+/).length <= 10), entries.map((e) => [e.name, e.lit, e.words]));
   check('and no two samples look the same', new Set(entries.map((e) => e.picture)).size === entries.length);
@@ -536,6 +540,55 @@ async function unmarked(browser, size) {
   }
   check('but tells of its red rings', rings > 0 && said > 0, [rings, said]);
   check('no errors there', errors.length === 0, errors);
+  await context.close();
+}
+
+// A piece that is the task's own answer, over a step that is wrong or missing: a mark of its own, neither right nor
+// broken, and its line in the key, only in the sets whose data has it. Needs the runs on coding tasks in the build.
+async function rests(browser, size) {
+  const { page, errors, context } = await open(browser, size);
+  const sets = await page.evaluate(() => Race.get('sets').map((s) => s.id));
+  if (!sets.includes('code')) {
+    console.log(`skip ${screen}: a step right by itself over a wrong one: this build has no set of coding tasks`);
+    await context.close();
+    return;
+  }
+  const seek = async (u) => {
+    await page.evaluate((x) => Race.app.seek(x), u);
+    return { lane: (await state(page)).lanes[0], story: await page.locator('.lane .story').first().textContent() };
+  };
+  await page.evaluate(async () => { await Race.app.set('code'); await Race.app.open('loose', '0.15', 4, 1); Race.app.pause(); });
+  const run = await page.evaluate(() => Race.get('code|loose|0.15|4').tasks['1'].runs.single);
+  check('the race of single__0.15__code-loose-004-0001 is open', run.run === 'single__0.15__code-loose-004-0001' && (await state(page)).lanes[0].setup === 'single', run.run);
+  const { lane, story } = await seek(1), at = lane.steps[0].flatMap((s, i) => (s === 5 ? [[0, i]] : []));
+  check('at its end the last step has the mark for right by itself, and no cross', at.some(([, i]) => i === 3) && JSON.stringify(lane.drawn.halves) === JSON.stringify(at)
+    && lane.drawn.crosses.every(([, i]) => lane.steps[0][i] === 4), lane);
+  check('it is not counted as right', lane.right === lane.steps[0].filter((s) => s === 1).length && lane.right === 2 && story.includes('2 of 4 steps right'), [lane.right, story]);
+  check('and the lane says it in words', story.includes(`1 step is ${RESTS_WORDS}.`), story);
+  const whole = await page.evaluate(() => Math.max(...Race.app.state().lanes.map((l) => Race.get('code|loose|0.15|4').tasks['1'].runs[l.setup].wall)));
+  const before = await seek((run.wall - 0.05) / whole);
+  check('before the final check it is a right step like the others', before.lane.steps[0][3] === 1 && !before.lane.steps[0].includes(5) && !before.lane.drawn.halves.length
+    && !before.story.includes('by itself'), [before.lane, before.story]);
+
+  for (const id of sets) {
+    const there = await page.evaluate(async (x) => {
+      await Race.app.set(x);
+      Race.app.pause();
+      if (!document.querySelector('#card').hidden) document.querySelector('#card-close').click();
+      const races = await Promise.all(Object.keys(theIndex().races).map((k) => Race.load(`${x}|${k}`)));
+      return races.some((r) => Object.values(r.tasks).some((t) => Object.values(t.runs).some((tl) => tl.ev.some((e) => e[0] === 'k' && e[6].some(([, s]) => s === 5)))));
+    }, id);
+    await page.click('#marks');
+    const lines = await page.locator('#marks-note li').evaluateAll((all) => all.map((li) => [li.querySelector('canvas').getAttribute('aria-label'), li.innerText.trim()]));
+    const own = lines.find(([name]) => name === RESTS);
+    check(`${id}: the key ${there ? 'says what that mark means' : 'has the marks it had, and no line for that one'}`, JSON.stringify(lines.map(([name]) => name)) === JSON.stringify(there ? MARKS : COMMON)
+      && own?.[1] === (there ? RESTS_WORDS : undefined) && there === ['code', 'code-given', 'lean-given'].includes(id), lines);
+    const box = await page.evaluate(() => { const n = document.querySelector('#marks-note'), b = n.getBoundingClientRect(); return [b.left >= 0, b.right <= innerWidth, b.top >= 0, b.bottom <= innerHeight, n.scrollWidth <= n.clientWidth, n.scrollHeight - n.clientHeight <= 1 || n.classList.contains('goes-on')]; });
+    check(`${id}: and it is in view, or says that it goes on`, box.every(Boolean), box);
+    await page.click('#marks-close');
+  }
+  const [wide, inner] = await noSideScroll(page);
+  check('no sideways scroll, no errors there', wide <= inner && errors.length === 0, [wide, inner, errors]);
   await context.close();
 }
 
@@ -1807,7 +1860,7 @@ async function small(browser) {
   try {
     for (const size of SCREENS) {
       screen = `${size.width} px`;
-      for (const part of [race, honesty, key, unmarked, noIndex, access, captions, allRuns, planted, worlds, keyboard]) if (!parts || parts.includes(part.name)) await part(browser, size);
+      for (const part of [race, honesty, key, unmarked, rests, noIndex, access, captions, allRuns, planted, worlds, keyboard]) if (!parts || parts.includes(part.name)) await part(browser, size);
     }
     for (const part of [wayOut, uncovered, small]) if (!parts || parts.includes(part.name)) await part(browser);
     console.log(parts ? `the checks of ${parts.join(', ')} passed` : 'all checks passed');

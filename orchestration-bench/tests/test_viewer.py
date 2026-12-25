@@ -923,7 +923,7 @@ def test_with_the_steps_given_calls_and_checks_are_on_the_step_the_log_names(wor
     assert {runs["manager"]["agents"][e[3]]["id"]: e[5] for e in calls(runs["manager"])} == {
         "root/boss": [], "root/r1-n01/worker": [0], "root/r1-n02/worker": [1]}
     assert [e[6] for e in checks(runs["single"])] == [
-        [[0, 3]], [[1, 2]], [[0, 1]], [[2, 1]], [], [], [], [], [[2, 2]]]
+        [[0, 3]], [[1, 2]], [[0, 1]], [[2, 1]], [], [], [], [], [[2, 5]]]
     assert [e[6] for e in checks(runs["manager"])] == [[[1, 1]], [[0, 3]], []]
 
 
@@ -937,6 +937,34 @@ def test_a_right_piece_is_right_though_the_visible_check_does_not_say_so(work):
         [1, False, False, [[0, 1]]], [0, False, False, [[0, 2]]], [1, True, False, []]]
 
 
+def test_a_right_piece_that_the_final_check_does_not_match_has_a_state_of_its_own(work):
+    """The final check matches a piece only if what it builds on is right too. The task's own answer over a wrong or
+    missing step is not wrong itself; a made wrong version is, whether the check calls it `ok` or not."""
+    def last(pieces, matched=(), by="root"):
+        return checked(by, 9, pieces, level="final", matched=matched)
+
+    seen = {"n01": BAD, "n02": R2, "target": R3}
+    logs = {"single": [checked("root/solver", 5, seen), last(seen), ended(9)],
+            "manager": [checked("root/boss", 5, {"n01": R1, "n02": SLIP}),                # the last step was never solved
+                        last({"n01": (R1, "error: no n02"), "n02": (SLIP, "wrong")}), ended(9)],
+            "best_of_3": [checked("root/try1/solver", 5, {"n02": R2}), proposed("root/try1", 5, {"n02": R2}),
+                          proposed("root", 6, {"n02": R2}), last({"n02": R2}), last({"n02": R2}, by="root/try1"),
+                          ended(9)]}
+    for domain in ("code", "lean"):
+        _, runs, _ = shown(work, recorded(work, domain, logs=logs))
+        assert [e[6] for e in checks(runs["single"])] == [[[0, 2], [1, 1], [2, 1]], [[1, 5], [2, 5]]]
+        assert [e[6] for e in checks(runs["manager"])] == [[[0, 1], [1, 2]], [[0, 5], [1, 3]]]
+        assert [e[6] for e in checks(runs["best_of_3"])] == [[[1, 1]], [[1, 5]], []]
+        assert all(tl["standing"] == 0 for tl in runs.values())
+        assert read_data(work / "out" / "data" / domain / "index.js")[1]["rests"] is True
+
+
+def test_the_index_says_whether_that_state_is_in_the_set(work):
+    for reveal, name, there in (("hidden", "code", False), ("given", "code-given", True)):
+        shown(work, recorded(work, reveal=reveal))
+        assert read_data(work / "out" / "data" / name / "index.js")[1]["rests"] is there
+
+
 def test_the_facts_in_a_sets_sentences_come_from_its_runs(work):
     """How long the tasks are, how many runs there are and the money are filled in from the folder, not written down."""
     notes = json.loads(viewer.SET_NOTES.read_text())
@@ -947,7 +975,7 @@ def test_the_facts_in_a_sets_sentences_come_from_its_runs(work):
             about = one["info"]["about"]
             assert not any(c in x for x in about for c in "{}") and all(x.endswith(".") for x in about)
             assert any("3 steps" in x for x in about)
-            assert any("1 run " in x and "$0.50" in x and "3 runs in all" in x for x in about)
+            assert any("1 run " in x and "$0.50" in x and "3 runs in all, over the three setups" in x for x in about)
             assert any("diagnosis" in x for x in about) is (reveal == "given")
 
 
@@ -957,7 +985,7 @@ def test_the_real_set_notes_say_what_the_real_folders_hold():
                       for i in range(5)]}
     for name in ("code", "code-given", "lean", "lean-given"):
         about = " ".join(viewer.info_of(name, index)["about"])
-        assert "3, 4, 6 or 9 steps" in about and "5 runs" in about and "240 runs in all" in about
+        assert "3, 4, 6 or 9 steps" in about and "5 runs" in about and "240 runs in all, over the three setups" in about
         assert "$0.15" in about and "$0.50" in about
 
 
@@ -969,6 +997,21 @@ def test_a_set_without_texts_has_no_trace_of_them(folder, notes, tmp_path):
         assert list(s) == ["id", "name", "world", "group", "info"] and s["info"] is None
         for shard in read_set(out, s["id"])[1].values():
             assert not any({"texts", "asked"} & tl.keys() for t in shard["tasks"].values() for tl in t["runs"].values())
+
+
+def test_a_set_without_texts_is_byte_for_byte_what_it_was_before_there_were_texts(work, notes):
+    """`tests/frozen` holds what the exporter of stage 2 wrote from this same hand-made folder. Only `sets.js` has more:
+    `group` and `info`."""
+    made = recorded(work, "toy")
+    viewer.export([made, world(made)], work / "out", work / "no-page", notes)
+    data = work / "out" / "data"
+    for name in ("practice", "world-plain"):
+        assert sorted(p.name for p in (data / name).iterdir()) == ["index.js", "race-loose-0.50-3.js"]
+        for path in (data / name).iterdir():
+            before = (HERE / "tests" / "frozen" / f"viewer-{path.name}").read_bytes()
+            assert path.read_bytes() == before.replace(b'"practice|', f'"{name}|'.encode(), 1), path
+    first = (data / "sets.js").read_text().split("},{")[0]
+    assert first == 'Race.put("sets",[{"id":"practice","name":"Practice run","world":null,"group":"runs","info":null'
 
 
 def test_old_texts_are_cleared(folder, work, experiment, monkeypatch):
