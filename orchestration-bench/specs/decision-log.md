@@ -35,6 +35,7 @@ Newest last. Each entry gives its date and source (a deck id or "chat").
 - 2026-12-24: timing: every setup has the same limit on agents working at once, starting at four; a single agent runs alone. The limit is a setting to vary later; the dollar budget does not change with it (chat; literature review question 7).
 - 2026-12-24: repeats: five is the minimum for any reported result; the practice run with simulated agents sets the number actually needed; extra repeats go to the rungs where a setup starts to fail. No spending is approved by this: a priced plan comes to the client after the practice run (chat; literature review question 8, first half).
 - 2026-12-24: difficulty scale: the number of steps in our own reference solution, not reference agents. The generator keeps single steps at a similar difficulty. The single agent, which runs on every rung anyway, is the check: if it does not get worse as steps rise, the tasks are fixed before any result is trusted (chat; literature review question 8, second half). All eight literature review questions are settled.
+- 2026-12-25: front end for watching recorded runs: a race of the three setups on one task, with a zoom-out to all runs (chat). Look: "Night circuit"; made for phone and big screen, each laid out for itself; short captions at key moments, which can be switched off (race-look-1: look, screen, explain). Design in `specs/race-front-end.md`, not yet approved; nothing is built before it is.
 
 ## 2. Open with the client
 
@@ -55,4 +56,4 @@ Every set of cards sent to the client.
 |---|---|---|---|---|
 | goals-1 | 2026-12-14 | Answered 2026-12-14 | https://claude.ai/artifact/QfSorwxwVyKPtCiFq1Nxum | Purpose, next focus, run before #43, budget, bar, stop rule |
 | goals-2 | 2026-12-14 | Answered 2026-12-14 | https://claude.ai/artifact/QAhVa5ALRdganBtdTQu7mn | Mechanisms, productivity, efficiency, benchmark, worker models, first result |
-| race-look-1 | 2026-12-25 | Sent | https://claude.ai/artifact/FcT5vtWEgsxMBcUB8bxbt3 | Front end for watching the simulated race: look, screen, how much it explains |
+| race-look-1 | 2026-12-25 | Answered 2026-12-25 (pasted in chat) | https://claude.ai/artifact/FcT5vtWEgsxMBcUB8bxbt3 | Front end for watching the simulated race: look, screen, how much it explains |
