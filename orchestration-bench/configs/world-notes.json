@@ -9,7 +9,7 @@
   "about": [
    "Here, once an agent's conversation has passed a certain length, the agent gets worse the longer it grows.",
    "In the plain world four answers in a row without progress make the single agent, and each of the separate tries, start a fresh conversation; here only the single agent that clears its memory does that.",
-   "Without it, the single agent and the separate tries start one only when too little money is left to go on with the old one.",
+   "The single agent and the separate tries start one only when too little money is left to go on with the old one.",
    "Even in a short conversation agents are less likely to get a step right than in the plain world, and a run may spend $1.00, against $0.40 there."],
   "changed": [
    "We changed this world until the order we expected appeared, so seeing that order here confirms nothing.",
