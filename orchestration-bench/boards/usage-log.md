@@ -63,3 +63,4 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-25 | Auditor (task reviewer) | Race front end stage 2 task 4 review (every score and verdict in seven sets against the run folders) | 150,124 | 20 | 1 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | UI/UX Engineer (builder) | Race front end stage 2 task 5: small screens and the reviews' carried points | 333,442 | 72 | 38 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Auditor (task reviewer) | Race front end stage 2 task 5 review (drove the page at six sizes) | 155,039 | 23 | 4 min (as reported by the tool) | none (no record) | 0 |
+| 2026-12-25 | UI/UX Engineer (builder) | Race front end stage 2 task 6: number checks on seven sets, accessibility and speed checks, design record, pictures | 289,993 | 56 | 21 min (as reported by the tool) | none (no record) | 0 |
