@@ -1,0 +1,12 @@
+0 24 lomax 1 10.0 (5, 40) 12
+2 24 negbin p.5 B40 10.0 (5, 40) 27
+4 24 retries q.3 10.0 (5, 40) 47
+6 24 linear in log 10.0 (5, 40) 60
+8 24 cauchy narrow 10.0 (5, 40) 69
+10 24 cauchy wide 10.0 (5, 40) 79
+12 24 ceiling .6 sharp 10.0 (5, 40) 95
+14 24 ceiling .8 cauchy 10.0 (5, 40) 107
+16 24 one jump .95 to .3 10.0 (5, 40) 121
+18 24 two kinds, easy and hard 10.0 (5, 40) 135
+20 24 best of 3 with cliff 10.0 (5, 40) 148
+22 24 staircase A 10.0 (5, 40) 161

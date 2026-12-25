@@ -24,7 +24,7 @@ DRAWS = 20_000
 CURVES = 400_000
 ROOT = 1.0969815577985598      # root**8 = root + 1: its powers spread points evenly
 AT_LEAST = 200                 # curves that must share the weight: if fewer do, none is quite the true one
-FEW_RUNS = 1.25                # how much worse than the many-runs rule allows a curve may fit and still count
+WIDER = 1.25                   # how much worse than the usual rule allows a curve may fit: none is quite the true one
 CELLS = 20                     # per rung, where two setups are compared
 COLUMNS = ("dollars", "wall_s", "fresh_in", "cache_write", "cache_read", "output")
 
@@ -105,7 +105,7 @@ def _quantile(values, order, weight, q):
 
 def _allowed(level: float) -> float:
     """How far below the best curve's log-likelihood a curve may lie and still count, for an interval of this level."""
-    return FEW_RUNS * NormalDist().inv_cdf((1 + level) / 2) ** 2 / 2
+    return WIDER * NormalDist().inv_cdf((1 + level) / 2) ** 2 / 2
 
 
 class Fit:

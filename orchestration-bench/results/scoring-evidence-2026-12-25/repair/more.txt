@@ -1,0 +1,16 @@
+0.95^steps (shallow, the headline) 0.5 100 {None: 93, 'a': 7}
+0.95^steps (shallow, the headline) 0.5 200 {None: 81, 'a': 19}
+0.95^steps (shallow, the headline) 0.5 400 {None: 80, 'a': 20}
+0.95^steps (shallow, the headline) 0.5 1000 {None: 88, 'a': 12}
+0.95^steps (shallow, the headline) 1 100 {None: 51, 'a': 49}
+0.95^steps (shallow, the headline) 1 200 {None: 19, 'a': 81}
+0.95^steps (shallow, the headline) 1 400 {None: 3, 'a': 97}
+0.95^steps (shallow, the headline) 1 1000 {'a': 100}
+log-odds fall 1 per rung 0.5 100 {None: 83, 'a': 17}
+log-odds fall 1 per rung 0.5 200 {None: 88, 'a': 12}
+log-odds fall 1 per rung 0.5 400 {None: 93, 'a': 7}
+log-odds fall 1 per rung 0.5 1000 {None: 98, 'a': 2}
+log-odds fall 1 per rung 1 100 {None: 11, 'a': 89}
+log-odds fall 1 per rung 1 200 {None: 4, 'a': 96}
+log-odds fall 1 per rung 1 400 {None: 1, 'a': 99}
+log-odds fall 1 per rung 1 1000 {'a': 100}

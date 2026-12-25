@@ -1,0 +1,24 @@
+0.95^n gap 0.5 needed even/shared/own [192, 184, 184]
+0.95^n gap 1 needed even/shared/own [49, 48, 47]
+0.95^n gap 2 needed even/shared/own [14, 14, 14]
+   same setups, avg 10 false two-sided n-1: {'even': np.float64(1.84), 'shared': np.float64(2.3), 'own': np.float64(3.62)}
+   same setups, avg 20 false two-sided n-1: {'even': np.float64(2.05), 'shared': np.float64(2.38), 'own': np.float64(4.06)}
+   same setups, avg 40 false two-sided n-1: {'even': np.float64(2.28), 'shared': np.float64(2.35), 'own': np.float64(3.42)}
+slope 1 gap 0.5 needed even/shared/own [84, 75, 71]
+slope 1 gap 1 needed even/shared/own [23, 22, 21]
+slope 1 gap 2 needed even/shared/own [7, 7, 7]
+   same setups, avg 10 false two-sided n-1: {'even': np.float64(1.44), 'shared': np.float64(0.88), 'own': np.float64(1.32)}
+   same setups, avg 20 false two-sided n-1: {'even': np.float64(1.78), 'shared': np.float64(1.47), 'own': np.float64(1.89)}
+   same setups, avg 40 false two-sided n-1: {'even': np.float64(2.07), 'shared': np.float64(1.73), 'own': np.float64(2.62)}
+slope 2 gap 0.5 needed even/shared/own [43, 37, 35]
+slope 2 gap 1 needed even/shared/own [13, 14, 12]
+slope 2 gap 2 needed even/shared/own ['5', '5', '5']
+   same setups, avg 10 false two-sided n-1: {'even': np.float64(0.45), 'shared': np.float64(0.12), 'own': np.float64(0.24)}
+   same setups, avg 20 false two-sided n-1: {'even': np.float64(1.12), 'shared': np.float64(0.33), 'own': np.float64(0.72)}
+   same setups, avg 40 false two-sided n-1: {'even': np.float64(2.13), 'shared': np.float64(0.6), 'own': np.float64(0.82)}
+slope 4 gap 0.5 needed even/shared/own [26, 24, 22]
+slope 4 gap 1 needed even/shared/own [10, 11, 10]
+slope 4 gap 2 needed even/shared/own ['5', '5', '5']
+   same setups, avg 10 false two-sided n-1: {'even': np.float64(0.05), 'shared': np.float64(0.0), 'own': np.float64(0.0)}
+   same setups, avg 20 false two-sided n-1: {'even': np.float64(0.26), 'shared': np.float64(0.03), 'own': np.float64(0.02)}
+   same setups, avg 40 false two-sided n-1: {'even': np.float64(0.81), 'shared': np.float64(0.08), 'own': np.float64(0.42)}

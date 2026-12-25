@@ -31,7 +31,11 @@ def _amount(value: float, column: str) -> str:
 
 def _contrast(c: dict, a: str, b: str, firm: bool = False) -> str:
     winner = {"a": a, "b": b, None: "not resolved"}[c["winner"]]
-    return f"{winner}{' (firm)' if firm else ''}, ratio {c['ratio']:.2f} ({c['lo']:.2f} to {c['hi']:.2f})"
+    return f"{winner}{' (firm)' if firm else ''}, {_ratio(c)}"
+
+
+def _ratio(c: dict) -> str:
+    return f"ratio {c['ratio']:.2f} ({c['lo']:.2f} to {c['hi']:.2f})"
 
 
 def _cell(cell: dict, ranking: bool) -> list[str]:
@@ -66,9 +70,9 @@ def _cell(cell: dict, ranking: bool) -> list[str]:
     out += _table(["Setup", *(f"{n} steps" for n in steps)], rows)
     if cell["contrasts"]:
         out += ["**Team against baseline** (ratio of steps; 50% decides, 80% is shown only)", ""]
-        out += _table(["Team", "Baseline", "Better at 50%", "Better at 80%"],
+        out += _table(["Team", "Baseline", "Better at 50%", "At 80%, no winner named"],
                       [[c["team"], c["baseline"], _contrast(c["half"], c["team"], c["baseline"], c["firm"]),
-                        _contrast(c["most"], c["team"], c["baseline"])] for c in cell["contrasts"]])
+                        _ratio(c["most"])] for c in cell["contrasts"]])
     for n in dict.fromkeys(e["steps"] for e in cell["costs"]):
         out += _costs(n, [e for e in cell["costs"] if e["steps"] == n], cell, ranking)
     return out

@@ -1,0 +1,61 @@
+1 123 lomax 1 None (5, 0) 11
+3 123 power law tail None (5, 0) 22
+5 123 negbin p.8 B45 None (5, 0) 33
+7 123 retries q.3 None (5, 0) 41
+9 123 whole retries q.3 None (5, 0) 48
+11 123 linear in steps None (5, 0) 55
+13 123 cauchy narrow None (5, 0) 70
+15 123 ceiling .8 cauchy None (5, 0) 81
+17 123 ceiling .6 sharp None (5, 0) 90
+19 123 one jump .95 to .3 None (5, 0) 104
+21 123 one jump .9 to .45, then down None (5, 0) 123
+23 123 nearly flat .58 to .42 None (5, 0) 137
+25 123 two kinds 70/30 None (5, 0) 153
+27 123 communication n^2 None (5, 0) 167
+29 123 best of 3 slips None (5, 0) 179
+31 123 best of 8 correlated None (5, 0) 190
+33 123 start-up cost, strong None (5, 0) 202
+35 123 staircase A None (5, 0) 212
+37 123 near the foot None (5, 0) 222
+39 123 very steep between rungs None (5, 0) 233
+41 123 lomax .5 None (20, 0) 244
+43 123 lomax 3 None (20, 0) 257
+45 123 negbin p.5 B40 None (20, 0) 269
+47 123 negbin p.3 B30 None (20, 0) 282
+49 123 retries q.05 None (20, 0) 293
+51 123 whole retries q.15 None (20, 0) 305
+53 123 linear in log None (20, 0) 316
+55 123 cauchy wide None (20, 0) 329
+57 123 ceiling .7 linear None (20, 0) 339
+59 123 ceiling .56 sharp None (20, 0) 351
+61 123 one jump .6 to .4 None (20, 0) 362
+63 123 gently down .75 to .25 None (20, 0) 373
+65 123 two kinds, easy and hard None (20, 0) 388
+67 123 three kinds None (20, 0) 403
+69 123 n log n None (20, 0) 416
+71 123 best of 3 with cliff None (20, 0) 430
+73 123 start-up cost (rises, then falls) None (20, 0) 446
+75 123 logit bump None (20, 0) 464
+77 123 staircase B None (20, 0) 479
+79 123 near the top None (20, 0) 491
+81 123 very steep on a rung None (20, 0) 505
+83 123 lomax 1 None (100, 0) 518
+85 123 power law tail None (100, 0) 546
+87 123 negbin p.8 B45 None (100, 0) 560
+89 123 retries q.3 None (100, 0) 574
+91 123 whole retries q.3 None (100, 0) 588
+93 123 linear in steps None (100, 0) 609
+95 123 cauchy narrow None (100, 0) 636
+97 123 ceiling .8 cauchy None (100, 0) 658
+99 123 ceiling .6 sharp None (100, 0) 676
+101 123 one jump .95 to .3 None (100, 0) 702
+103 123 one jump .9 to .45, then down None (100, 0) 735
+105 123 nearly flat .58 to .42 None (100, 0) 746
+107 123 two kinds 70/30 None (100, 0) 777
+109 123 communication n^2 None (100, 0) 794
+111 123 best of 3 slips None (100, 0) 811
+113 123 best of 8 correlated None (100, 0) 831
+115 123 start-up cost, strong None (100, 0) 856
+117 123 staircase A None (100, 0) 876
+119 123 near the foot None (100, 0) 889
+121 123 very steep between rungs None (100, 0) 904

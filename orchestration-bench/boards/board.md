@@ -31,5 +31,5 @@ Status words: Blocked (waiting on someone, reason given) / Ready / In progress /
 | Cheat-proofing the checkers and the meter | Auditor | Done | Harness and both generators | Every attack tried is blocked or listed as open | EXP-016 |
 | Full practice run with simulated agents | Implementation Lead | In review | Harness and both generators | Scoring recovers the ability set in advance; repeats needed reported | EXP-017 |
 | Fix the scoring where success is flat, then falls off a cliff | Implementation Lead | In review | Practice run | Scoring marks met, or shown to be impossible; checked on curves its builders never saw | EXP-019 |
-| Check a simpler score: average number of rungs passed | Auditor and Implementation Lead | In progress | Repaired scoring | Independent check says adopt, change or reject, with runs needed; the client decides | EXP-020 |
+| Check a simpler score: average number of rungs passed | Auditor and Implementation Lead | Waiting on the client | Repaired scoring | Independent check says adopt, change or reject, with runs needed; the client decides | EXP-020 |
 | Morning report page | PM | Done | All of the above | Page sent to the client | EXP-018 |

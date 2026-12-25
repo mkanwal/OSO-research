@@ -18,3 +18,4 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-24 | Auditor and Implementation Lead (9 agents) | Attacks on checkers, meter and audit: two rounds, fixes, merge | 1,925,318 | 413 | 139 min | none (no record) | 0 |
 | 2026-12-24 | Implementation Lead | Full practice run (computing only) | n/a | n/a | 177 min | 2.5 to 3 h, from its own timings | 0 |
 | 2026-12-24 | Implementation Lead (7 agents) | Scoring repair: 3 trials, build, held-out test, review, fixes, practice run repeated | at least 843,478 (count covers only the part after a restart at 02:26 UTC) | at least 368 | 608 min | none (no record) | 0 |
+| 2026-12-25 | Auditor and Implementation Lead (2 agents) | Check of the repaired scoring; challenge to the average-rungs score | 389,399 | 87 | 39 min | none (no record) | 0 |

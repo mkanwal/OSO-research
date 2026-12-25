@@ -1,0 +1,9 @@
+single    5+0: any estimate within 0.2 there and on 5 look-alikes (5 per rung) has spread >= 1.54 rungs | final fit: bias -0.59, spread 0.92
+single    5+40: any estimate within 0.15 there and on 5 look-alikes (10 per rung) has spread >= 1.59 rungs | final fit: bias -0.47, spread 0.76
+single    100+0: any estimate within 0.15 there and on 3 look-alikes (100 per rung) has spread >= 0.12 rungs | final fit: bias -0.16, spread 0.23
+manager   5+0: any estimate within 0.2 there and on 5 look-alikes (5 per rung) has spread >= 1.12 rungs | final fit: bias -0.56, spread 0.78
+manager   5+40: any estimate within 0.15 there and on 5 look-alikes (10 per rung) has spread >= 1.10 rungs | final fit: bias -0.42, spread 0.61
+manager   100+0: any estimate within 0.15 there and on 0 look-alikes (100 per rung) has spread >= 0.00 rungs | final fit: bias -0.16, spread 0.23
+best_of_3 5+0: any estimate within 0.2 there and on 5 look-alikes (5 per rung) has spread >= 7.04 rungs | final fit: bias +0.27, spread 1.24
+best_of_3 5+40: any estimate within 0.15 there and on 5 look-alikes (10 per rung) has spread >= 3.33 rungs | final fit: bias +0.34, spread 0.98
+best_of_3 100+0: any estimate within 0.15 there and on 0 look-alikes (100 per rung) has spread >= 0.00 rungs | final fit: bias +0.43, spread 0.58

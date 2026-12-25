@@ -1,0 +1,107 @@
+
+q0.5 design (5, 0), 41 curves, 300 reps
+ guard 0.6 mean 0.907 min 0.783 <90%: 15 <93%: 31 
+ guard 0.8 mean 0.947 min 0.853 <90%: 1 <93%: 9 [('one jump .95 to .3', np.float64(0.853)), ('whole retries q.15', np.float64(0.9)), ('start-up cost (rises, then falls)', np.float64(0.907))]
+ guard 1 mean 0.971 min 0.910 <90%: 0 <93%: 2 [('one jump .95 to .3', np.float64(0.91)), ('start-up cost (rises, then falls)', np.float64(0.927)), ('very steep on a rung', np.float64(0.94))]
+ guard 1.1 mean 0.978 min 0.940 <90%: 0 <93%: 0 
+ guard 1.25 mean 0.985 min 0.940 <90%: 0 <93%: 0 [('very steep on a rung', np.float64(0.94)), ('negbin p.5 B40', np.float64(0.943)), ('start-up cost (rises, then falls)', np.float64(0.95))]
+ no guard 0.6 mean 0.873 min 0.697 <90%: 29 <93%: 35 
+ no guard 0.8 mean 0.923 min 0.773 <90%: 7 <93%: 24 [('one jump .95 to .3', np.float64(0.773)), ('one jump .9 to .45, then down', np.float64(0.86)), ('start-up cost (rises, then falls)', np.float64(0.863))]
+ no guard 1 mean 0.957 min 0.863 <90%: 1 <93%: 5 [('one jump .95 to .3', np.float64(0.863)), ('start-up cost (rises, then falls)', np.float64(0.91)), ('cauchy wide', np.float64(0.92))]
+ no guard 1.1 mean 0.966 min 0.920 <90%: 0 <93%: 3 
+ no guard 1.25 mean 0.976 min 0.930 <90%: 0 <93%: 0 [('start-up cost (rises, then falls)', np.float64(0.93)), ('cauchy wide', np.float64(0.937)), ('very steep on a rung', np.float64(0.94))]
+ mean 1/f 1.279 share f<1 0.343 mean k 1.0 share k<1 0.0
+ width on ladder {('g', 0.8): 3.48, ('g', 1): 3.81, ('g', 1.25): 4.14, ('u', 0.8): 3.14, ('u', 1): 3.48, ('u', 1.25): 3.8}
+ bias worst [(np.float64(-1.95), 'ceiling .56 sharp'), (np.float64(1.91), 'one jump .9 to .45, then down'), (np.float64(-1.09), 'ceiling .6 sharp'), (np.float64(1.04), 'one jump .95 to .3')]
+
+q0.5 design (20, 0), 41 curves, 300 reps
+ guard 0.6 mean 0.862 min 0.583 <90%: 33 <93%: 35 
+ guard 0.8 mean 0.918 min 0.697 <90%: 11 <93%: 21 [('one jump .95 to .3', np.float64(0.697)), ('whole retries q.15', np.float64(0.743)), ('three kinds', np.float64(0.88))]
+ guard 1 mean 0.953 min 0.757 <90%: 2 <93%: 5 [('one jump .95 to .3', np.float64(0.757)), ('whole retries q.15', np.float64(0.837)), ('one jump .9 to .45, then down', np.float64(0.923))]
+ guard 1.1 mean 0.962 min 0.793 <90%: 2 <93%: 2 
+ guard 1.25 mean 0.973 min 0.830 <90%: 2 <93%: 2 [('one jump .95 to .3', np.float64(0.83)), ('whole retries q.15', np.float64(0.867)), ('very steep on a rung', np.float64(0.957))]
+ no guard 0.6 mean 0.815 min 0.380 <90%: 37 <93%: 38 
+ no guard 0.8 mean 0.882 min 0.483 <90%: 24 <93%: 33 [('one jump .95 to .3', np.float64(0.483)), ('whole retries q.15', np.float64(0.743)), ('one jump .9 to .45, then down', np.float64(0.81))]
+ no guard 1 mean 0.929 min 0.593 <90%: 6 <93%: 15 [('one jump .95 to .3', np.float64(0.593)), ('whole retries q.15', np.float64(0.837)), ('one jump .9 to .45, then down', np.float64(0.877))]
+ no guard 1.1 mean 0.943 min 0.653 <90%: 3 <93%: 7 
+ no guard 1.25 mean 0.959 min 0.707 <90%: 2 <93%: 3 [('one jump .95 to .3', np.float64(0.707)), ('whole retries q.15', np.float64(0.867)), ('one jump .9 to .45, then down', np.float64(0.923))]
+ mean 1/f 1.358 share f<1 0.377 mean k 0.994 share k<1 0.024
+ width on ladder {('g', 0.8): 2.09, ('g', 1): 2.35, ('g', 1.25): 2.63, ('u', 0.8): 1.83, ('u', 1): 2.06, ('u', 1.25): 2.31}
+ bias worst [(np.float64(1.15), 'one jump .9 to .45, then down'), (np.float64(-0.98), 'ceiling .56 sharp'), (np.float64(0.94), 'one jump .95 to .3'), (np.float64(-0.51), 'ceiling .6 sharp')]
+
+q0.5 design (100, 0), 41 curves, 300 reps
+ guard 0.6 mean 0.836 min 0.170 <90%: 30 <93%: 33 
+ guard 0.8 mean 0.901 min 0.317 <90%: 11 <93%: 21 [('one jump .95 to .3', np.float64(0.317)), ('whole retries q.15', np.float64(0.333)), ('negbin p.3 B30', np.float64(0.83))]
+ guard 1 mean 0.942 min 0.450 <90%: 2 <93%: 8 [('whole retries q.15', np.float64(0.45)), ('one jump .95 to .3', np.float64(0.563)), ('negbin p.3 B30', np.float64(0.907))]
+ guard 1.1 mean 0.953 min 0.497 <90%: 2 <93%: 3 
+ guard 1.25 mean 0.968 min 0.563 <90%: 2 <93%: 2 [('whole retries q.15', np.float64(0.563)), ('one jump .95 to .3', np.float64(0.787)), ('negbin p.3 B30', np.float64(0.94))]
+ no guard 0.6 mean 0.806 min 0.097 <90%: 32 <93%: 34 
+ no guard 0.8 mean 0.880 min 0.237 <90%: 16 <93%: 28 [('one jump .95 to .3', np.float64(0.237)), ('whole retries q.15', np.float64(0.337)), ('staircase A', np.float64(0.697))]
+ no guard 1 mean 0.926 min 0.450 <90%: 6 <93%: 11 [('whole retries q.15', np.float64(0.45)), ('one jump .95 to .3', np.float64(0.46)), ('staircase A', np.float64(0.803))]
+ no guard 1.1 mean 0.942 min 0.490 <90%: 3 <93%: 8 
+ no guard 1.25 mean 0.961 min 0.560 <90%: 3 <93%: 3 [('whole retries q.15', np.float64(0.56)), ('one jump .95 to .3', np.float64(0.713)), ('staircase A', np.float64(0.89))]
+ mean 1/f 2.099 share f<1 0.511 mean k 0.839 share k<1 0.444
+ width on ladder {('g', 0.8): 1.18, ('g', 1): 1.37, ('g', 1.25): 1.57, ('u', 0.8): 1.06, ('u', 1): 1.23, ('u', 1.25): 1.42}
+ bias worst [(np.float64(0.91), 'one jump .95 to .3'), (np.float64(0.77), 'one jump .9 to .45, then down'), (np.float64(0.42), 'nearly flat .58 to .42'), (np.float64(-0.31), 'staircase A')]
+
+q0.8 design (5, 0), 31 curves, 300 reps
+ guard 0.6 mean 0.851 min 0.650 <90%: 24 <93%: 27 
+ guard 0.8 mean 0.900 min 0.757 <90%: 13 <93%: 21 [('whole retries q.15', np.float64(0.757)), ('retries q.3', np.float64(0.783)), ('whole retries q.3', np.float64(0.81))]
+ guard 1 mean 0.939 min 0.767 <90%: 4 <93%: 9 [('whole retries q.15', np.float64(0.767)), ('power law tail', np.float64(0.867)), ('linear in log', np.float64(0.89))]
+ guard 1.1 mean 0.953 min 0.770 <90%: 2 <93%: 6 
+ guard 1.25 mean 0.968 min 0.823 <90%: 1 <93%: 2 [('whole retries q.15', np.float64(0.823)), ('power law tail', np.float64(0.927)), ('lomax 1', np.float64(0.937))]
+ no guard 0.6 mean 0.818 min 0.650 <90%: 25 <93%: 27 
+ no guard 0.8 mean 0.876 min 0.757 <90%: 21 <93%: 23 [('whole retries q.15', np.float64(0.757)), ('power law tail', np.float64(0.777)), ('one jump .9 to .45, then down', np.float64(0.777))]
+ no guard 1 mean 0.922 min 0.767 <90%: 8 <93%: 16 [('whole retries q.15', np.float64(0.767)), ('power law tail', np.float64(0.82)), ('one jump .9 to .45, then down', np.float64(0.83))]
+ no guard 1.1 mean 0.939 min 0.770 <90%: 5 <93%: 11 
+ no guard 1.25 mean 0.958 min 0.823 <90%: 2 <93%: 6 [('whole retries q.15', np.float64(0.823)), ('one jump .9 to .45, then down', np.float64(0.883)), ('start-up cost, strong', np.float64(0.917))]
+
+q0.8 design (20, 0), 31 curves, 300 reps
+ guard 0.6 mean 0.806 min 0.197 <90%: 26 <93%: 27 
+ guard 0.8 mean 0.864 min 0.250 <90%: 16 <93%: 25 [('whole retries q.15', np.float64(0.25)), ('one jump .9 to .45, then down', np.float64(0.457)), ('logit bump', np.float64(0.75))]
+ guard 1 mean 0.905 min 0.413 <90%: 6 <93%: 14 [('whole retries q.15', np.float64(0.413)), ('one jump .9 to .45, then down', np.float64(0.547)), ('cauchy narrow', np.float64(0.807))]
+ guard 1.1 mean 0.922 min 0.460 <90%: 5 <93%: 5 
+ guard 1.25 mean 0.939 min 0.507 <90%: 4 <93%: 5 [('whole retries q.15', np.float64(0.507)), ('one jump .9 to .45, then down', np.float64(0.65)), ('cauchy narrow', np.float64(0.867))]
+ no guard 0.6 mean 0.753 min 0.197 <90%: 27 <93%: 27 
+ no guard 0.8 mean 0.817 min 0.247 <90%: 21 <93%: 27 [('whole retries q.15', np.float64(0.247)), ('one jump .9 to .45, then down', np.float64(0.33)), ('logit bump', np.float64(0.54))]
+ no guard 1 mean 0.867 min 0.407 <90%: 11 <93%: 17 [('whole retries q.15', np.float64(0.407)), ('one jump .9 to .45, then down', np.float64(0.43)), ('start-up cost, strong', np.float64(0.61))]
+ no guard 1.1 mean 0.888 min 0.453 <90%: 8 <93%: 11 
+ no guard 1.25 mean 0.909 min 0.503 <90%: 7 <93%: 8 [('whole retries q.15', np.float64(0.503)), ('one jump .9 to .45, then down', np.float64(0.537)), ('start-up cost, strong', np.float64(0.667))]
+
+q0.8 design (100, 0), 31 curves, 300 reps
+ guard 0.6 mean 0.757 min 0.003 <90%: 24 <93%: 25 
+ guard 0.8 mean 0.826 min 0.007 <90%: 11 <93%: 19 [('whole retries q.15', np.float64(0.007)), ('one jump .9 to .45, then down', np.float64(0.06)), ('whole retries q.3', np.float64(0.46))]
+ guard 1 mean 0.872 min 0.013 <90%: 7 <93%: 10 [('whole retries q.15', np.float64(0.013)), ('one jump .9 to .45, then down', np.float64(0.19)), ('whole retries q.3', np.float64(0.573))]
+ guard 1.1 mean 0.888 min 0.023 <90%: 6 <93%: 7 
+ guard 1.25 mean 0.907 min 0.060 <90%: 6 <93%: 6 [('whole retries q.15', np.float64(0.06)), ('one jump .9 to .45, then down', np.float64(0.323)), ('whole retries q.3', np.float64(0.687))]
+ no guard 0.6 mean 0.701 min 0.003 <90%: 25 <93%: 26 
+ no guard 0.8 mean 0.784 min 0.007 <90%: 17 <93%: 24 [('whole retries q.15', np.float64(0.007)), ('one jump .9 to .45, then down', np.float64(0.053)), ('logit bump', np.float64(0.337))]
+ no guard 1 mean 0.835 min 0.013 <90%: 11 <93%: 13 [('whole retries q.15', np.float64(0.013)), ('one jump .9 to .45, then down', np.float64(0.17)), ('logit bump', np.float64(0.433))]
+ no guard 1.1 mean 0.856 min 0.023 <90%: 9 <93%: 10 
+ no guard 1.25 mean 0.881 min 0.050 <90%: 8 <93%: 9 [('whole retries q.15', np.float64(0.05)), ('one jump .9 to .45, then down', np.float64(0.32)), ('logit bump', np.float64(0.553))]
+
+PAIRS (5, 0) level .975
+ guard 0.6 same0: any mean 2.17% max 5.5% >3%:3/12| unlike0: any mean 3.37% max 6.8% >3%:36/66| same0.25: right 2.0% wrong max 1.3%| unlike0.25: right 2.9% wrong max 5.5%| same1.0: right 17.7% wrong max 0.5%| unlike1.0: right 13.4% wrong max 2.2%| same2.0: right 40.5% wrong max 0.2%| unlike2.0: right 34.8% wrong max 1.0%
+ guard 0.8 same0: any mean 0.75% max 2.3% >3%:0/12| unlike0: any mean 1.18% max 2.9% >3%:0/66| same0.25: right 0.7% wrong max 0.7%| unlike0.25: right 1.1% wrong max 2.5%| same1.0: right 10.0% wrong max 0.3%| unlike1.0: right 7.6% wrong max 0.8%| same2.0: right 33.0% wrong max 0.0%| unlike2.0: right 26.3% wrong max 0.5%
+ guard 1 same0: any mean 0.28% max 1.0% >3%:0/12| unlike0: any mean 0.48% max 1.8% >3%:0/66| same0.25: right 0.3% wrong max 0.2%| unlike0.25: right 0.6% wrong max 1.2%| same1.0: right 6.4% wrong max 0.0%| unlike1.0: right 4.6% wrong max 0.2%| same2.0: right 26.6% wrong max 0.0%| unlike2.0: right 19.5% wrong max 0.0%
+ guard 1.1 same0: any mean 0.21% max 0.7% >3%:0/12| unlike0: any mean 0.35% max 1.5% >3%:0/66| same0.25: right 0.3% wrong max 0.0%| unlike0.25: right 0.4% wrong max 1.0%| same1.0: right 5.6% wrong max 0.0%| unlike1.0: right 3.6% wrong max 0.2%| same2.0: right 24.2% wrong max 0.0%| unlike2.0: right 16.9% wrong max 0.0%
+ guard 1.25 same0: any mean 0.10% max 0.5% >3%:0/12| unlike0: any mean 0.20% max 1.1% >3%:0/66| same0.25: right 0.1% wrong max 0.0%| unlike0.25: right 0.2% wrong max 0.8%| same1.0: right 3.5% wrong max 0.0%| unlike1.0: right 2.5% wrong max 0.2%| same2.0: right 20.6% wrong max 0.0%| unlike2.0: right 13.6% wrong max 0.0%
+  per-shape power gap1, F=1.25/1/.8: {'best of 3 with cliff': [2, 10, 16], 'cauchy narrow': [10, 15, 26], 'cauchy wide': [0, 0, 3], 'ceiling .6 sharp': [0, 0, 1], 'ceiling .8 cauchy': [2, 3, 6], 'linear in log': [1, 1, 1], 'lomax 1': [0, 0, 2], 'negbin p.5 B40': [22, 32, 32], 'one jump .95 to .3': [1, 3, 8], 'retries q.3': [9, 14, 22], 'staircase A': [0, 1, 2], 'two kinds, easy and hard': [0, 0, 1]}
+ noguard 0.6 same0: any mean 3.79% max 6.8% >3%:9/12| unlike0: any mean 5.75% max 13.1% >3%:62/66| same0.25: right 3.2% wrong max 2.0%| unlike0.25: right 4.6% wrong max 6.0%| same1.0: right 21.5% wrong max 1.2%| unlike1.0: right 17.5% wrong max 3.5%| same2.0: right 46.9% wrong max 0.3%| unlike2.0: right 41.3% wrong max 1.8%
+ noguard 0.8 same0: any mean 1.25% max 2.5% >3%:0/12| unlike0: any mean 2.22% max 6.0% >3%:14/66| same0.25: right 1.5% wrong max 0.8%| unlike0.25: right 2.1% wrong max 4.0%| same1.0: right 12.4% wrong max 0.5%| unlike1.0: right 10.7% wrong max 2.0%| same2.0: right 37.9% wrong max 0.0%| unlike2.0: right 32.3% wrong max 0.5%
+ noguard 1 same0: any mean 0.49% max 1.2% >3%:0/12| unlike0: any mean 0.95% max 2.8% >3%:0/66| same0.25: right 0.7% wrong max 0.3%| unlike0.25: right 0.9% wrong max 2.5%| same1.0: right 8.2% wrong max 0.2%| unlike1.0: right 6.8% wrong max 1.5%| same2.0: right 31.4% wrong max 0.0%| unlike2.0: right 25.1% wrong max 0.5%
+ noguard 1.1 same0: any mean 0.33% max 0.8% >3%:0/12| unlike0: any mean 0.63% max 1.8% >3%:0/66| same0.25: right 0.5% wrong max 0.2%| unlike0.25: right 0.7% wrong max 1.8%| same1.0: right 7.1% wrong max 0.2%| unlike1.0: right 5.4% wrong max 0.8%| same2.0: right 28.2% wrong max 0.0%| unlike2.0: right 21.9% wrong max 0.0%
+ noguard 1.25 same0: any mean 0.18% max 0.8% >3%:0/12| unlike0: any mean 0.39% max 1.1% >3%:0/66| same0.25: right 0.3% wrong max 0.2%| unlike0.25: right 0.5% wrong max 1.5%| same1.0: right 4.6% wrong max 0.0%| unlike1.0: right 3.9% wrong max 0.5%| same2.0: right 24.0% wrong max 0.0%| unlike2.0: right 18.0% wrong max 0.0%
+
+PAIRS (20, 0) level .975
+ guard 0.6 same0: any mean 4.10% max 7.0% >3%:5/7| unlike0: any mean 5.33% max 8.2% >3%:20/21| same0.25: right 6.5% wrong max 1.2%| unlike0.25: right 6.3% wrong max 2.0%| same1.0: right 57.8% wrong max 0.0%| unlike1.0: right 46.7% wrong max 0.2%| same2.0: right 74.7% wrong max 0.0%| unlike2.0: right 78.0% wrong max 0.0%
+ guard 0.8 same0: any mean 1.69% max 3.3% >3%:1/7| unlike0: any mean 2.57% max 4.2% >3%:7/21| same0.25: right 3.2% wrong max 0.5%| unlike0.25: right 3.3% wrong max 1.0%| same1.0: right 50.5% wrong max 0.0%| unlike1.0: right 37.3% wrong max 0.2%| same2.0: right 67.9% wrong max 0.0%| unlike2.0: right 69.6% wrong max 0.0%
+ guard 1 same0: any mean 0.83% max 2.2% >3%:0/7| unlike0: any mean 1.42% max 2.5% >3%:0/21| same0.25: right 1.6% wrong max 0.5%| unlike0.25: right 2.0% wrong max 0.5%| same1.0: right 45.6% wrong max 0.0%| unlike1.0: right 30.4% wrong max 0.2%| same2.0: right 63.4% wrong max 0.0%| unlike2.0: right 62.4% wrong max 0.0%
+ guard 1.1 same0: any mean 0.60% max 1.5% >3%:0/7| unlike0: any mean 0.89% max 1.5% >3%:0/21| same0.25: right 1.1% wrong max 0.2%| unlike0.25: right 1.5% wrong max 0.2%| same1.0: right 42.9% wrong max 0.0%| unlike1.0: right 27.6% wrong max 0.0%| same2.0: right 60.7% wrong max 0.0%| unlike2.0: right 59.1% wrong max 0.0%
+ guard 1.25 same0: any mean 0.33% max 1.0% >3%:0/7| unlike0: any mean 0.59% max 1.0% >3%:0/21| same0.25: right 0.5% wrong max 0.0%| unlike0.25: right 0.9% wrong max 0.2%| same1.0: right 39.6% wrong max 0.0%| unlike1.0: right 23.4% wrong max 0.0%| same2.0: right 59.0% wrong max 0.0%| unlike2.0: right 54.6% wrong max 0.0%
+  per-shape power gap1, F=1.25/1/.8: {'cauchy narrow': [68, 78, 88], 'cauchy wide': [8, 13, 18], 'linear in log': [3, 6, 10], 'lomax 1': [2, 4, 8], 'negbin p.5 B40': [97, 98, 100], 'retries q.3': [60, 72, 79]}
+ noguard 0.6 same0: any mean 5.45% max 9.7% >3%:5/7| unlike0: any mean 6.96% max 10.1% >3%:20/21| same0.25: right 8.3% wrong max 2.0%| unlike0.25: right 8.0% wrong max 3.2%| same1.0: right 61.4% wrong max 0.2%| unlike1.0: right 51.2% wrong max 0.2%| same2.0: right 78.0% wrong max 0.0%| unlike2.0: right 81.8% wrong max 0.2%
+ noguard 0.8 same0: any mean 2.29% max 4.3% >3%:2/7| unlike0: any mean 3.35% max 5.1% >3%:11/21| same0.25: right 4.4% wrong max 1.0%| unlike0.25: right 4.5% wrong max 2.2%| same1.0: right 54.2% wrong max 0.0%| unlike1.0: right 41.8% wrong max 0.2%| same2.0: right 71.7% wrong max 0.0%| unlike2.0: right 75.0% wrong max 0.0%
+ noguard 1 same0: any mean 1.00% max 2.5% >3%:0/7| unlike0: any mean 1.81% max 2.9% >3%:0/21| same0.25: right 2.3% wrong max 0.5%| unlike0.25: right 2.7% wrong max 0.8%| same1.0: right 49.4% wrong max 0.0%| unlike1.0: right 34.8% wrong max 0.2%| same2.0: right 66.6% wrong max 0.0%| unlike2.0: right 68.4% wrong max 0.0%
+ noguard 1.1 same0: any mean 0.81% max 2.2% >3%:0/7| unlike0: any mean 1.13% max 2.1% >3%:0/21| same0.25: right 1.6% wrong max 0.2%| unlike0.25: right 2.0% wrong max 0.5%| same1.0: right 46.6% wrong max 0.0%| unlike1.0: right 31.8% wrong max 0.2%| same2.0: right 64.2% wrong max 0.0%| unlike2.0: right 65.1% wrong max 0.0%
+ noguard 1.25 same0: any mean 0.50% max 1.5% >3%:0/7| unlike0: any mean 0.70% max 1.2% >3%:0/21| same0.25: right 0.8% wrong max 0.0%| unlike0.25: right 1.2% wrong max 0.5%| same1.0: right 43.3% wrong max 0.0%| unlike1.0: right 27.2% wrong max 0.2%| same2.0: right 61.6% wrong max 0.0%| unlike2.0: right 61.0% wrong max 0.0%

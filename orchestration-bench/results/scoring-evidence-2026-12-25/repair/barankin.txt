@@ -1,0 +1,22 @@
+plain          single         | 5 runs, bias 0.2: sd >= 0.07 | 10 runs, bias 0.15: sd >= 0.00 | 100 runs, bias 0.15: sd >= 0.00
+plain          manager        | 5 runs, bias 0.2: sd >= 0.00 | 10 runs, bias 0.15: sd >= 0.00 | 100 runs, bias 0.15: sd >= 0.00
+plain          best_of_3      | 5 runs, bias 0.2: sd >= 0.00 | 10 runs, bias 0.15: sd >= 0.00 | 100 runs, bias 0.15: sd >= 0.00
+long conversat single         | 5 runs, bias 0.2: sd >= 0.01 | 10 runs, bias 0.15: sd >= 0.00 | 100 runs, bias 0.15: sd >= 0.00
+long conversat manager        | 5 runs, bias 0.2: sd >= 0.00 | 10 runs, bias 0.15: sd >= 0.00 | 100 runs, bias 0.15: sd >= 0.00
+long conversat best_of_3      | 5 runs, bias 0.2: sd >= 0.00 | 10 runs, bias 0.15: sd >= 0.00 | 100 runs, bias 0.15: sd >= 0.00
+long conversat single_clears_ | 5 runs, bias 0.2: sd >= 0.00 | 10 runs, bias 0.15: sd >= 0.00 | 100 runs, bias 0.15: sd >= 0.00
+agents get stu single         | 5 runs, bias 0.2: sd >= 0.96 | 10 runs, bias 0.15: sd >= 0.50 | 100 runs, bias 0.15: sd >= 0.01
+agents get stu manager        | 5 runs, bias 0.2: sd >= 0.00 | 10 runs, bias 0.15: sd >= 0.00 | 100 runs, bias 0.15: sd >= 0.00
+agents get stu best_of_3      | 5 runs, bias 0.2: sd >= 0.44 | 10 runs, bias 0.15: sd >= 0.28 | 100 runs, bias 0.15: sd >= 0.00
+shared blind s single         | 5 runs, bias 0.2: sd >= 0.83 | 10 runs, bias 0.15: sd >= 0.54 | 100 runs, bias 0.15: sd >= 0.00
+shared blind s manager        | 5 runs, bias 0.2: sd >= 0.84 | 10 runs, bias 0.15: sd >= 0.54 | 100 runs, bias 0.15: sd >= 0.00
+shared blind s best_of_3      | 5 runs, bias 0.2: sd >= 1.36 | 10 runs, bias 0.15: sd >= 0.89 | 100 runs, bias 0.15: sd >= 0.00
+hard to choose single         | 5 runs, bias 0.2: sd >= 1.58 | 10 runs, bias 0.15: sd >= 0.87 | 100 runs, bias 0.15: sd >= 0.00
+hard to choose manager        | 5 runs, bias 0.2: sd >= 1.11 | 10 runs, bias 0.15: sd >= 0.76 | 100 runs, bias 0.15: sd >= 0.00
+hard to choose best_of_3      | 5 runs, bias 0.2: sd >= 4.92 | 10 runs, bias 0.15: sd >= 2.93 | 100 runs, bias 0.15: sd >= 0.15
+hard to choose best_of_3 (che | 5 runs, bias 0.2: sd >= 0.12 | 10 runs, bias 0.15: sd >= 0.01 | 100 runs, bias 0.15: sd >= 0.00
+slips add up   single         | 5 runs, bias 0.2: sd >= 0.78 | 10 runs, bias 0.15: sd >= 0.54 | 100 runs, bias 0.15: sd >= 0.00
+slips add up   manager        | 5 runs, bias 0.2: sd >= 0.99 | 10 runs, bias 0.15: sd >= 0.56 | 100 runs, bias 0.15: sd >= 0.00
+slips add up   best_of_3      | 5 runs, bias 0.2: sd >= 0.38 | 10 runs, bias 0.15: sd >= 0.29 | 100 runs, bias 0.15: sd >= 0.00
+exact          0.9            | 5 runs, bias 0.2: sd >= 0.89 | 10 runs, bias 0.15: sd >= 0.59 | 100 runs, bias 0.15: sd >= 0.00
+exact          0.95           | 5 runs, bias 0.2: sd >= 0.95 | 10 runs, bias 0.15: sd >= 0.55 | 100 runs, bias 0.15: sd >= 0.00

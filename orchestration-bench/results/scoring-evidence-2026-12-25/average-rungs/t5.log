@@ -1,0 +1,131 @@
+same-task correlation at p=.5 for spread 0,1,2,3: [np.float64(-0.0), np.float64(0.17), np.float64(0.39), np.float64(0.54)]
+0.95^n one rung   n=  5 spread 0 own     sd 0.762 | runs as independent: a   7.3 b  0.03 held 98.6 |
+0.95^n one rung   n=  5 spread 0 matched sd 0.764 | runs as independent: a   7.4 b  0.04 held 98.7 | same, less 2 x covariance: a   7.7 b  0.05 held 98.5 | paired, +1 split pair: a   4.7 b  0.01 held 99.3 | paired, +.5 split pair: a   7.3 b  0.04 held 98.6 |
+0.95^n one rung   n=  5 spread 1 matched sd 0.702 | runs as independent: a   5.6 b  0.00 held 99.2 | same, less 2 x covariance: a   8.0 b  0.01 held 98.7 | paired, +1 split pair: a   4.5 b  0.01 held 99.5 | paired, +.5 split pair: a   7.2 b  0.01 held 98.8 |
+0.95^n one rung   n=  5 spread 2 matched sd 0.618 | runs as independent: a   3.7 b  0.00 held 99.7 | same, less 2 x covariance: a   9.0 b  0.01 held 98.8 | paired, +1 split pair: a   3.9 b  0.00 held 99.7 | paired, +.5 split pair: a   7.4 b  0.01 held 99.1 |
+0.95^n one rung   n= 10 spread 0 own     sd 0.540 | runs as independent: a  17.6 b  0.00 held 98.1 |
+0.95^n one rung   n= 10 spread 0 matched sd 0.539 | runs as independent: a  17.8 b  0.00 held 98.1 | same, less 2 x covariance: a  18.0 b  0.00 held 98.1 | paired, +1 split pair: a  15.2 b  0.00 held 98.5 | paired, +.5 split pair: a  17.6 b  0.00 held 98.1 |
+0.95^n one rung   n= 10 spread 1 matched sd 0.500 | runs as independent: a  16.3 b  0.00 held 98.7 | same, less 2 x covariance: a  21.2 b  0.00 held 97.9 | paired, +1 split pair: a  17.3 b  0.00 held 98.5 | paired, +.5 split pair: a  20.5 b  0.00 held 98.0 |
+0.95^n one rung   n= 10 spread 2 matched sd 0.440 | runs as independent: a  12.7 b  0.00 held 99.6 | same, less 2 x covariance: a  26.1 b  0.00 held 98.2 | paired, +1 split pair: a  19.7 b  0.00 held 99.0 | paired, +.5 split pair: a  24.6 b  0.00 held 98.3 |
+0.95^n one rung   n= 20 spread 0 own     sd 0.384 | runs as independent: a  39.1 b  0.01 held 97.7 |
+0.95^n one rung   n= 20 spread 0 matched sd 0.382 | runs as independent: a  38.9 b  0.00 held 97.7 | same, less 2 x covariance: a  38.9 b  0.00 held 97.7 | paired, +1 split pair: a  36.7 b  0.00 held 98.0 | paired, +.5 split pair: a  38.7 b  0.00 held 97.7 |
+0.95^n one rung   n= 20 spread 1 matched sd 0.356 | runs as independent: a  37.4 b  0.00 held 98.5 | same, less 2 x covariance: a  44.3 b  0.00 held 97.6 | paired, +1 split pair: a  41.4 b  0.00 held 98.0 | paired, +.5 split pair: a  43.8 b  0.00 held 97.6 |
+0.95^n one rung   n= 20 spread 2 matched sd 0.313 | runs as independent: a  36.3 b  0.00 held 99.5 | same, less 2 x covariance: a  56.8 b  0.00 held 97.6 | paired, +1 split pair: a  52.4 b  0.00 held 98.2 | paired, +.5 split pair: a  55.8 b  0.00 held 97.8 |
+0.95^n one rung   n= 40 spread 0 own     sd 0.271 | runs as independent: a  70.3 b  0.00 held 97.8 |
+0.95^n one rung   n= 40 spread 0 matched sd 0.272 | runs as independent: a  70.7 b  0.00 held 97.6 | same, less 2 x covariance: a  70.6 b  0.00 held 97.5 | paired, +1 split pair: a  69.8 b  0.00 held 97.7 | paired, +.5 split pair: a  70.5 b  0.00 held 97.6 |
+0.95^n one rung   n= 40 spread 1 matched sd 0.248 | runs as independent: a  72.6 b  0.00 held 98.6 | same, less 2 x covariance: a  78.4 b  0.00 held 97.7 | paired, +1 split pair: a  77.2 b  0.00 held 97.9 | paired, +.5 split pair: a  78.1 b  0.00 held 97.8 |
+0.95^n one rung   n= 40 spread 2 matched sd 0.219 | runs as independent: a  75.4 b  0.00 held 99.5 | same, less 2 x covariance: a  89.3 b  0.00 held 97.6 | paired, +1 split pair: a  88.1 b  0.00 held 98.0 | paired, +.5 split pair: a  89.0 b  0.00 held 97.7 |
+0.95^n same       n=  5 spread 0 own     sd 0.780 | runs as independent: a   0.8 b  0.69 held 98.5 |
+0.95^n same       n=  5 spread 0 matched sd 0.767 | runs as independent: a   0.9 b  0.65 held 98.5 | same, less 2 x covariance: a   1.0 b  0.70 held 98.3 | paired, +1 split pair: a   0.5 b  0.38 held 99.1 | paired, +.5 split pair: a   0.9 b  0.69 held 98.4 |
+0.95^n same       n=  5 spread 1 matched sd 0.713 | runs as independent: a   0.5 b  0.39 held 99.1 | same, less 2 x covariance: a   0.8 b  0.76 held 98.5 | paired, +1 split pair: a   0.3 b  0.27 held 99.4 | paired, +.5 split pair: a   0.7 b  0.66 held 98.7 |
+0.95^n same       n=  5 spread 2 matched sd 0.611 | runs as independent: a   0.1 b  0.07 held 99.8 | same, less 2 x covariance: a   0.6 b  0.53 held 98.9 | paired, +1 split pair: a   0.2 b  0.07 held 99.8 | paired, +.5 split pair: a   0.4 b  0.38 held 99.2 |
+0.95^n same       n= 10 spread 0 own     sd 0.543 | runs as independent: a   1.1 b  1.00 held 97.9 |
+0.95^n same       n= 10 spread 0 matched sd 0.547 | runs as independent: a   1.1 b  1.16 held 97.7 | same, less 2 x covariance: a   1.1 b  1.27 held 97.6 | paired, +1 split pair: a   0.8 b  0.92 held 98.2 | paired, +.5 split pair: a   1.1 b  1.24 held 97.7 |
+0.95^n same       n= 10 spread 1 matched sd 0.499 | runs as independent: a   0.5 b  0.66 held 98.8 | same, less 2 x covariance: a   0.9 b  1.16 held 97.9 | paired, +1 split pair: a   0.6 b  0.73 held 98.7 | paired, +.5 split pair: a   0.9 b  1.06 held 98.1 |
+0.95^n same       n= 10 spread 2 matched sd 0.432 | runs as independent: a   0.2 b  0.15 held 99.6 | same, less 2 x covariance: a   1.0 b  0.85 held 98.2 | paired, +1 split pair: a   0.5 b  0.46 held 99.0 | paired, +.5 split pair: a   0.9 b  0.73 held 98.4 |
+0.95^n same       n= 20 spread 0 own     sd 0.385 | runs as independent: a   1.2 b  1.18 held 97.7 |
+0.95^n same       n= 20 spread 0 matched sd 0.383 | runs as independent: a   1.1 b  1.19 held 97.7 | same, less 2 x covariance: a   1.2 b  1.19 held 97.6 | paired, +1 split pair: a   1.0 b  1.04 held 98.0 | paired, +.5 split pair: a   1.1 b  1.18 held 97.7 |
+0.95^n same       n= 20 spread 1 matched sd 0.353 | runs as independent: a   0.7 b  0.55 held 98.8 | same, less 2 x covariance: a   1.2 b  1.04 held 97.8 | paired, +1 split pair: a   0.9 b  0.85 held 98.2 | paired, +.5 split pair: a   1.1 b  1.03 held 97.8 |
+0.95^n same       n= 20 spread 2 matched sd 0.304 | runs as independent: a   0.2 b  0.21 held 99.6 | same, less 2 x covariance: a   1.0 b  1.13 held 97.8 | paired, +1 split pair: a   0.7 b  0.77 held 98.5 | paired, +.5 split pair: a   1.0 b  1.05 held 98.0 |
+0.95^n same       n= 40 spread 0 own     sd 0.270 | runs as independent: a   1.2 b  1.11 held 97.7 |
+0.95^n same       n= 40 spread 0 matched sd 0.271 | runs as independent: a   1.1 b  1.15 held 97.8 | same, less 2 x covariance: a   1.1 b  1.16 held 97.8 | paired, +1 split pair: a   1.0 b  1.08 held 97.9 | paired, +.5 split pair: a   1.1 b  1.15 held 97.8 |
+0.95^n same       n= 40 spread 1 matched sd 0.250 | runs as independent: a   0.7 b  0.72 held 98.6 | same, less 2 x covariance: a   1.2 b  1.23 held 97.6 | paired, +1 split pair: a   1.1 b  1.06 held 97.9 | paired, +.5 split pair: a   1.2 b  1.21 held 97.6 |
+0.95^n same       n= 40 spread 2 matched sd 0.216 | runs as independent: a   0.2 b  0.21 held 99.6 | same, less 2 x covariance: a   1.1 b  1.20 held 97.7 | paired, +1 split pair: a   0.9 b  1.05 held 98.1 | paired, +.5 split pair: a   1.0 b  1.18 held 97.8 |
+slope 2 one rung  n=  5 spread 0 own     sd 0.437 | runs as independent: a  12.2 b  0.00 held 99.9 |
+slope 2 one rung  n=  5 spread 0 matched sd 0.443 | runs as independent: a  12.6 b  0.00 held 99.9 | same, less 2 x covariance: a  12.3 b  0.00 held 99.9 | paired, +1 split pair: a   7.2 b  0.00 held 100.0 | paired, +.5 split pair: a  19.7 b  0.00 held 99.7 |
+slope 2 one rung  n=  5 spread 1 matched sd 0.422 | runs as independent: a  11.1 b  0.00 held 100.0 | same, less 2 x covariance: a  11.5 b  0.00 held 99.9 | paired, +1 split pair: a   6.4 b  0.00 held 100.0 | paired, +.5 split pair: a  19.2 b  0.00 held 99.8 |
+slope 2 one rung  n=  5 spread 2 matched sd 0.393 | runs as independent: a   9.2 b  0.00 held 100.0 | same, less 2 x covariance: a  10.1 b  0.00 held 99.9 | paired, +1 split pair: a   5.1 b  0.00 held 100.0 | paired, +.5 split pair: a  18.4 b  0.00 held 99.7 |
+slope 2 one rung  n= 10 spread 0 own     sd 0.312 | runs as independent: a  61.5 b  0.00 held 99.5 |
+slope 2 one rung  n= 10 spread 0 matched sd 0.312 | runs as independent: a  61.4 b  0.00 held 99.5 | same, less 2 x covariance: a  61.8 b  0.00 held 99.5 | paired, +1 split pair: a  56.0 b  0.00 held 99.7 | paired, +.5 split pair: a  69.2 b  0.00 held 99.1 |
+slope 2 one rung  n= 10 spread 1 matched sd 0.299 | runs as independent: a  62.2 b  0.00 held 99.7 | same, less 2 x covariance: a  65.9 b  0.00 held 99.6 | paired, +1 split pair: a  59.2 b  0.00 held 99.7 | paired, +.5 split pair: a  73.6 b  0.00 held 99.1 |
+slope 2 one rung  n= 10 spread 2 matched sd 0.278 | runs as independent: a  62.2 b  0.00 held 99.8 | same, less 2 x covariance: a  71.7 b  0.00 held 99.7 | paired, +1 split pair: a  63.6 b  0.00 held 99.8 | paired, +.5 split pair: a  79.7 b  0.00 held 99.2 |
+slope 2 one rung  n= 20 spread 0 own     sd 0.219 | runs as independent: a  96.8 b  0.00 held 99.0 |
+slope 2 one rung  n= 20 spread 0 matched sd 0.222 | runs as independent: a  96.6 b  0.00 held 98.8 | same, less 2 x covariance: a  96.7 b  0.00 held 98.9 | paired, +1 split pair: a  96.1 b  0.00 held 99.0 | paired, +.5 split pair: a  97.4 b  0.00 held 98.3 |
+slope 2 one rung  n= 20 spread 1 matched sd 0.211 | runs as independent: a  97.5 b  0.00 held 99.2 | same, less 2 x covariance: a  98.2 b  0.00 held 99.0 | paired, +1 split pair: a  97.8 b  0.00 held 99.2 | paired, +.5 split pair: a  98.6 b  0.00 held 98.5 |
+slope 2 one rung  n= 20 spread 2 matched sd 0.196 | runs as independent: a  98.4 b  0.00 held 99.4 | same, less 2 x covariance: a  99.4 b  0.00 held 99.0 | paired, +1 split pair: a  99.2 b  0.00 held 99.2 | paired, +.5 split pair: a  99.6 b  0.00 held 98.5 |
+slope 2 one rung  n= 40 spread 0 own     sd 0.156 | runs as independent: a 100.0 b  0.00 held 98.4 |
+slope 2 one rung  n= 40 spread 0 matched sd 0.155 | runs as independent: a 100.0 b  0.00 held 98.5 | same, less 2 x covariance: a 100.0 b  0.00 held 98.4 | paired, +1 split pair: a 100.0 b  0.00 held 98.5 | paired, +.5 split pair: a 100.0 b  0.00 held 98.1 |
+slope 2 one rung  n= 40 spread 1 matched sd 0.149 | runs as independent: a 100.0 b  0.00 held 98.9 | same, less 2 x covariance: a 100.0 b  0.00 held 98.5 | paired, +1 split pair: a 100.0 b  0.00 held 98.6 | paired, +.5 split pair: a 100.0 b  0.00 held 98.1 |
+slope 2 one rung  n= 40 spread 2 matched sd 0.140 | runs as independent: a 100.0 b  0.00 held 99.3 | same, less 2 x covariance: a 100.0 b  0.00 held 98.6 | paired, +1 split pair: a 100.0 b  0.00 held 98.8 | paired, +.5 split pair: a 100.0 b  0.00 held 98.2 |
+slope 2 same      n=  5 spread 0 own     sd 0.442 | runs as independent: a   0.0 b  0.07 held 99.9 |
+slope 2 same      n=  5 spread 0 matched sd 0.439 | runs as independent: a   0.0 b  0.03 held 99.9 | same, less 2 x covariance: a   0.0 b  0.03 held 99.9 | paired, +1 split pair: a   0.0 b  0.01 held 100.0 | paired, +.5 split pair: a   0.1 b  0.07 held 99.8 |
+slope 2 same      n=  5 spread 1 matched sd 0.415 | runs as independent: a   0.0 b  0.03 held 100.0 | same, less 2 x covariance: a   0.0 b  0.03 held 100.0 | paired, +1 split pair: a   0.0 b  0.01 held 100.0 | paired, +.5 split pair: a   0.0 b  0.06 held 99.9 |
+slope 2 same      n=  5 spread 2 matched sd 0.359 | runs as independent: a   0.0 b  0.00 held 100.0 | same, less 2 x covariance: a   0.0 b  0.00 held 100.0 | paired, +1 split pair: a   0.0 b  0.00 held 100.0 | paired, +.5 split pair: a   0.0 b  0.01 held 100.0 |
+slope 2 same      n= 10 spread 0 own     sd 0.310 | runs as independent: a   0.2 b  0.23 held 99.6 |
+slope 2 same      n= 10 spread 0 matched sd 0.311 | runs as independent: a   0.3 b  0.29 held 99.4 | same, less 2 x covariance: a   0.3 b  0.29 held 99.5 | paired, +1 split pair: a   0.2 b  0.18 held 99.6 | paired, +.5 split pair: a   0.5 b  0.47 held 99.0 |
+slope 2 same      n= 10 spread 1 matched sd 0.293 | runs as independent: a   0.0 b  0.10 held 99.9 | same, less 2 x covariance: a   0.1 b  0.18 held 99.7 | paired, +1 split pair: a   0.1 b  0.06 held 99.9 | paired, +.5 split pair: a   0.4 b  0.40 held 99.2 |
+slope 2 same      n= 10 spread 2 matched sd 0.254 | runs as independent: a   0.0 b  0.03 held 99.9 | same, less 2 x covariance: a   0.1 b  0.09 held 99.8 | paired, +1 split pair: a   0.0 b  0.03 held 99.9 | paired, +.5 split pair: a   0.2 b  0.22 held 99.6 |
+slope 2 same      n= 20 spread 0 own     sd 0.220 | runs as independent: a   0.5 b  0.48 held 99.1 |
+slope 2 same      n= 20 spread 0 matched sd 0.222 | runs as independent: a   0.6 b  0.53 held 98.8 | same, less 2 x covariance: a   0.7 b  0.58 held 98.8 | paired, +1 split pair: a   0.5 b  0.44 held 99.0 | paired, +.5 split pair: a   1.0 b  0.80 held 98.2 |
+slope 2 same      n= 20 spread 1 matched sd 0.204 | runs as independent: a   0.2 b  0.27 held 99.5 | same, less 2 x covariance: a   0.4 b  0.48 held 99.1 | paired, +1 split pair: a   0.3 b  0.34 held 99.4 | paired, +.5 split pair: a   0.7 b  0.73 held 98.6 |
+slope 2 same      n= 20 spread 2 matched sd 0.181 | runs as independent: a   0.1 b  0.15 held 99.7 | same, less 2 x covariance: a   0.3 b  0.43 held 99.3 | paired, +1 split pair: a   0.2 b  0.31 held 99.5 | paired, +.5 split pair: a   0.5 b  0.64 held 98.8 |
+slope 2 same      n= 40 spread 0 own     sd 0.156 | runs as independent: a   0.8 b  0.80 held 98.4 |
+slope 2 same      n= 40 spread 0 matched sd 0.156 | runs as independent: a   0.8 b  0.84 held 98.3 | same, less 2 x covariance: a   0.9 b  0.85 held 98.3 | paired, +1 split pair: a   0.8 b  0.79 held 98.4 | paired, +.5 split pair: a   1.0 b  1.00 held 98.0 |
+slope 2 same      n= 40 spread 1 matched sd 0.145 | runs as independent: a   0.4 b  0.43 held 99.1 | same, less 2 x covariance: a   0.6 b  0.69 held 98.7 | paired, +1 split pair: a   0.6 b  0.61 held 98.8 | paired, +.5 split pair: a   0.8 b  0.83 held 98.4 |
+slope 2 same      n= 40 spread 2 matched sd 0.128 | runs as independent: a   0.2 b  0.11 held 99.7 | same, less 2 x covariance: a   0.8 b  0.60 held 98.6 | paired, +1 split pair: a   0.7 b  0.50 held 98.8 | paired, +.5 split pair: a   1.0 b  0.76 held 98.3 |
+flat .5 same      n=  5 spread 0 own     sd 0.896 | runs as independent: a   1.2 b  1.03 held 97.8 |
+flat .5 same      n=  5 spread 0 matched sd 0.895 | runs as independent: a   1.1 b  1.14 held 97.7 | same, less 2 x covariance: a   1.2 b  1.34 held 97.4 | paired, +1 split pair: a   0.6 b  0.70 held 98.7 | paired, +.5 split pair: a   1.0 b  1.06 held 97.9 |
+flat .5 same      n=  5 spread 1 matched sd 0.820 | runs as independent: a   0.6 b  0.60 held 98.8 | same, less 2 x covariance: a   1.2 b  1.23 held 97.6 | paired, +1 split pair: a   0.5 b  0.56 held 98.9 | paired, +.5 split pair: a   0.8 b  0.88 held 98.3 |
+flat .5 same      n=  5 spread 2 matched sd 0.699 | runs as independent: a   0.2 b  0.21 held 99.6 | same, less 2 x covariance: a   1.0 b  1.08 held 97.9 | paired, +1 split pair: a   0.3 b  0.37 held 99.3 | paired, +.5 split pair: a   0.6 b  0.69 held 98.7 |
+flat .5 same      n= 10 spread 0 own     sd 0.633 | runs as independent: a   1.2 b  1.06 held 97.7 |
+flat .5 same      n= 10 spread 0 matched sd 0.627 | runs as independent: a   1.1 b  1.06 held 97.9 | same, less 2 x covariance: a   1.1 b  1.21 held 97.6 | paired, +1 split pair: a   0.8 b  0.89 held 98.3 | paired, +.5 split pair: a   1.0 b  1.06 held 97.9 |
+flat .5 same      n= 10 spread 1 matched sd 0.575 | runs as independent: a   0.7 b  0.68 held 98.6 | same, less 2 x covariance: a   1.3 b  1.41 held 97.3 | paired, +1 split pair: a   0.8 b  0.87 held 98.3 | paired, +.5 split pair: a   1.0 b  1.18 held 97.8 |
+flat .5 same      n= 10 spread 2 matched sd 0.495 | runs as independent: a   0.2 b  0.21 held 99.6 | same, less 2 x covariance: a   1.3 b  1.31 held 97.4 | paired, +1 split pair: a   0.7 b  0.71 held 98.6 | paired, +.5 split pair: a   1.0 b  0.99 held 98.0 |
+flat .5 same      n= 20 spread 0 own     sd 0.448 | runs as independent: a   1.3 b  1.26 held 97.5 |
+flat .5 same      n= 20 spread 0 matched sd 0.448 | runs as independent: a   1.2 b  1.27 held 97.5 | same, less 2 x covariance: a   1.3 b  1.32 held 97.4 | paired, +1 split pair: a   1.1 b  1.17 held 97.7 | paired, +.5 split pair: a   1.2 b  1.24 held 97.5 |
+flat .5 same      n= 20 spread 1 matched sd 0.408 | runs as independent: a   0.7 b  0.71 held 98.6 | same, less 2 x covariance: a   1.3 b  1.39 held 97.3 | paired, +1 split pair: a   1.1 b  1.09 held 97.8 | paired, +.5 split pair: a   1.2 b  1.27 held 97.5 |
+flat .5 same      n= 20 spread 2 matched sd 0.346 | runs as independent: a   0.2 b  0.24 held 99.5 | same, less 2 x covariance: a   1.2 b  1.32 held 97.5 | paired, +1 split pair: a   0.9 b  0.94 held 98.2 | paired, +.5 split pair: a   1.1 b  1.13 held 97.8 |
+flat .5 same      n= 40 spread 0 own     sd 0.317 | runs as independent: a   1.2 b  1.27 held 97.5 |
+flat .5 same      n= 40 spread 0 matched sd 0.313 | runs as independent: a   1.0 b  1.22 held 97.7 | same, less 2 x covariance: a   1.1 b  1.31 held 97.6 | paired, +1 split pair: a   1.1 b  1.18 held 97.8 | paired, +.5 split pair: a   1.1 b  1.23 held 97.7 |
+flat .5 same      n= 40 spread 1 matched sd 0.286 | runs as independent: a   0.5 b  0.66 held 98.8 | same, less 2 x covariance: a   1.1 b  1.24 held 97.7 | paired, +1 split pair: a   1.0 b  1.11 held 97.9 | paired, +.5 split pair: a   1.0 b  1.18 held 97.8 |
+flat .5 same      n= 40 spread 2 matched sd 0.247 | runs as independent: a   0.2 b  0.19 held 99.6 | same, less 2 x covariance: a   1.3 b  1.45 held 97.3 | paired, +1 split pair: a   1.1 b  1.23 held 97.7 | paired, +.5 split pair: a   1.2 b  1.34 held 97.5 |
+
+-- repeats on the same tasks, 20 runs per rung = 4 tasks x 5 or 10 x 2; 40 = 8 x 5
+0.95^n same      20x1 spread 1 own     sd 0.384 | runs as independent: a   1.3 b  1.03 held 97.7 |
+0.95^n same      20x1 spread 1 matched sd 0.355 | runs as independent: a   0.7 b  0.61 held 98.7 | same, less 2 x covariance: a   1.2 b  1.11 held 97.7 | paired, +1 split pair: a   0.9 b  0.94 held 98.2 | paired, +.5 split pair: a   1.1 b  1.09 held 97.8 |
+0.95^n same      20x1 spread 2 own     sd 0.385 | runs as independent: a   1.0 b  1.20 held 97.8 |
+0.95^n same      20x1 spread 2 matched sd 0.308 | runs as independent: a   0.2 b  0.26 held 99.5 | same, less 2 x covariance: a   1.1 b  1.09 held 97.8 | paired, +1 split pair: a   0.7 b  0.78 held 98.5 | paired, +.5 split pair: a   1.0 b  1.07 held 97.9 |
+0.95^n same      10x2 spread 1 own     sd 0.420 | runs as independent: a   1.8 b  1.90 held 96.3 | by task: a   1.4 b  1.31 held 97.3 |
+0.95^n same      10x2 spread 1 matched sd 0.348 | runs as independent: a   0.7 b  0.57 held 98.7 | by task: a   0.5 b  0.41 held 99.1 | by task, paired: a   1.4 b  1.30 held 97.3 |
+0.95^n same      10x2 spread 2 own     sd 0.449 | runs as independent: a   2.7 b  2.50 held 94.8 | by task: a   1.3 b  1.16 held 97.5 |
+0.95^n same      10x2 spread 2 matched sd 0.304 | runs as independent: a   0.3 b  0.19 held 99.5 | by task: a   0.1 b  0.04 held 99.9 | by task, paired: a   1.3 b  1.34 held 97.4 |
+0.95^n same      4x5 spread 1 own     sd 0.485 | runs as independent: a   3.8 b  3.77 held 92.4 | by task: a   1.5 b  1.59 held 96.9 |
+0.95^n same      4x5 spread 1 matched sd 0.357 | runs as independent: a   0.7 b  1.07 held 98.2 | by task: a   0.2 b  0.30 held 99.5 | by task, paired: a   1.9 b  1.69 held 96.5 |
+0.95^n same      4x5 spread 2 own     sd 0.600 | runs as independent: a   8.0 b  8.34 held 83.7 | by task: a   1.4 b  1.50 held 97.1 |
+0.95^n same      4x5 spread 2 matched sd 0.305 | runs as independent: a   0.3 b  0.34 held 99.3 | by task: a   0.0 b  0.01 held 100.0 | by task, paired: a   1.7 b  1.76 held 96.5 |
+0.95^n same      8x5 spread 1 own     sd 0.344 | runs as independent: a   4.1 b  3.79 held 92.1 | by task: a   1.4 b  1.39 held 97.2 |
+0.95^n same      8x5 spread 1 matched sd 0.249 | runs as independent: a   0.8 b  0.71 held 98.5 | by task: a   0.1 b  0.12 held 99.8 | by task, paired: a   1.4 b  1.34 held 97.2 |
+0.95^n same      8x5 spread 2 own     sd 0.429 | runs as independent: a   8.3 b  8.00 held 83.7 | by task: a   1.6 b  1.39 held 97.0 |
+0.95^n same      8x5 spread 2 matched sd 0.216 | runs as independent: a   0.4 b  0.31 held 99.3 | by task: a   0.0 b  0.00 held 100.0 | by task, paired: a   1.6 b  1.27 held 97.1 |
+flat .5 same     20x1 spread 1 own     sd 0.444 | runs as independent: a   1.6 b  0.99 held 97.4 |
+flat .5 same     20x1 spread 1 matched sd 0.403 | runs as independent: a   0.7 b  0.47 held 98.8 | same, less 2 x covariance: a   1.4 b  1.04 held 97.6 | paired, +1 split pair: a   1.0 b  0.78 held 98.2 | paired, +.5 split pair: a   1.1 b  0.91 held 98.0 |
+flat .5 same     20x1 spread 2 own     sd 0.450 | runs as independent: a   1.6 b  1.21 held 97.2 |
+flat .5 same     20x1 spread 2 matched sd 0.351 | runs as independent: a   0.2 b  0.20 held 99.6 | same, less 2 x covariance: a   1.5 b  1.27 held 97.2 | paired, +1 split pair: a   1.0 b  0.92 held 98.1 | paired, +.5 split pair: a   1.2 b  1.15 held 97.7 |
+flat .5 same     10x2 spread 1 own     sd 0.486 | runs as independent: a   2.0 b  2.48 held 95.6 | by task: a   1.3 b  1.56 held 97.2 |
+flat .5 same     10x2 spread 1 matched sd 0.405 | runs as independent: a   0.5 b  0.81 held 98.7 | by task: a   0.3 b  0.55 held 99.2 | by task, paired: a   1.2 b  1.55 held 97.2 |
+flat .5 same     10x2 spread 2 own     sd 0.526 | runs as independent: a   3.0 b  3.11 held 93.8 | by task: a   1.4 b  1.43 held 97.2 |
+flat .5 same     10x2 spread 2 matched sd 0.348 | runs as independent: a   0.3 b  0.15 held 99.6 | by task: a   0.1 b  0.01 held 99.9 | by task, paired: a   1.4 b  1.51 held 97.1 |
+flat .5 same     4x5 spread 1 own     sd 0.584 | runs as independent: a   4.5 b  4.59 held 90.9 | by task: a   1.6 b  1.61 held 96.8 |
+flat .5 same     4x5 spread 1 matched sd 0.413 | runs as independent: a   0.8 b  0.89 held 98.3 | by task: a   0.1 b  0.11 held 99.7 | by task, paired: a   1.6 b  1.80 held 96.6 |
+flat .5 same     4x5 spread 2 own     sd 0.723 | runs as independent: a   9.5 b  9.14 held 81.3 | by task: a   1.5 b  1.52 held 97.0 |
+flat .5 same     4x5 spread 2 matched sd 0.347 | runs as independent: a   0.2 b  0.26 held 99.5 | by task: a   0.0 b  0.00 held 100.0 | by task, paired: a   1.6 b  1.51 held 96.9 |
+flat .5 same     8x5 spread 1 own     sd 0.410 | runs as independent: a   4.4 b  4.36 held 91.2 | by task: a   1.3 b  1.19 held 97.5 |
+flat .5 same     8x5 spread 1 matched sd 0.285 | runs as independent: a   0.7 b  0.70 held 98.6 | by task: a   0.0 b  0.07 held 99.9 | by task, paired: a   1.5 b  1.19 held 97.3 |
+flat .5 same     8x5 spread 2 own     sd 0.507 | runs as independent: a   8.3 b  9.10 held 82.6 | by task: a   1.4 b  1.47 held 97.2 |
+flat .5 same     8x5 spread 2 matched sd 0.246 | runs as independent: a   0.1 b  0.20 held 99.7 | by task: a   0.0 b  0.00 held 100.0 | by task, paired: a   1.4 b  1.40 held 97.2 |
+0.95^n one rung  20x1 spread 1 own     sd 0.386 | runs as independent: a  38.2 b  0.00 held 97.5 |
+0.95^n one rung  20x1 spread 1 matched sd 0.354 | runs as independent: a  38.2 b  0.00 held 98.8 | same, less 2 x covariance: a  45.4 b  0.01 held 97.8 | paired, +1 split pair: a  42.4 b  0.01 held 98.2 | paired, +.5 split pair: a  44.9 b  0.01 held 97.9 |
+0.95^n one rung  20x1 spread 2 own     sd 0.384 | runs as independent: a  39.4 b  0.00 held 97.9 |
+0.95^n one rung  20x1 spread 2 matched sd 0.311 | runs as independent: a  36.0 b  0.00 held 99.5 | same, less 2 x covariance: a  57.4 b  0.00 held 97.5 | paired, +1 split pair: a  53.1 b  0.00 held 98.1 | paired, +.5 split pair: a  56.4 b  0.00 held 97.6 |
+0.95^n one rung  10x2 spread 1 own     sd 0.406 | runs as independent: a  38.9 b  0.00 held 96.7 | by task: a  35.0 b  0.00 held 97.6 |
+0.95^n one rung  10x2 spread 1 matched sd 0.353 | runs as independent: a  37.8 b  0.00 held 98.6 | by task: a  32.7 b  0.00 held 98.9 | by task, paired: a  46.3 b  0.00 held 97.2 |
+0.95^n one rung  10x2 spread 2 own     sd 0.445 | runs as independent: a  41.4 b  0.01 held 94.8 | by task: a  30.4 b  0.00 held 97.4 |
+0.95^n one rung  10x2 spread 2 matched sd 0.313 | runs as independent: a  36.1 b  0.00 held 99.5 | by task: a  22.5 b  0.00 held 99.8 | by task, paired: a  58.6 b  0.00 held 97.4 |
+0.95^n one rung  4x5 spread 1 own     sd 0.489 | runs as independent: a  41.9 b  0.09 held 92.0 | by task: a  26.5 b  0.03 held 96.9 |
+0.95^n one rung  4x5 spread 1 matched sd 0.360 | runs as independent: a  40.0 b  0.00 held 98.2 | by task: a  21.0 b  0.00 held 99.4 | by task, paired: a  48.2 b  0.00 held 96.2 |
+0.95^n one rung  4x5 spread 2 own     sd 0.599 | runs as independent: a  43.9 b  0.53 held 84.0 | by task: a  17.3 b  0.10 held 97.1 |
+0.95^n one rung  4x5 spread 2 matched sd 0.318 | runs as independent: a  39.5 b  0.00 held 99.1 | by task: a   5.5 b  0.00 held 100.0 | by task, paired: a  58.3 b  0.00 held 96.3 |
+0.95^n one rung  8x5 spread 1 own     sd 0.342 | runs as independent: a  67.0 b  0.01 held 92.5 | by task: a  49.4 b  0.00 held 97.2 |
+0.95^n one rung  8x5 spread 1 matched sd 0.254 | runs as independent: a  72.3 b  0.00 held 98.2 | by task: a  49.6 b  0.00 held 99.7 | by task, paired: a  78.2 b  0.00 held 97.0 |
+0.95^n one rung  8x5 spread 2 own     sd 0.425 | runs as independent: a  64.0 b  0.05 held 84.2 | by task: a  32.1 b  0.01 held 97.2 |
+0.95^n one rung  8x5 spread 2 matched sd 0.226 | runs as independent: a  75.9 b  0.00 held 99.3 | by task: a  22.0 b  0.00 held 100.0 | by task, paired: a  88.1 b  0.00 held 97.2 |
