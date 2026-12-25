@@ -52,3 +52,4 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-25 | Implementation Lead (builder) | Race front end stage 2 task 1: the six worlds as recorded run folders (recording itself: 34 s for 1,520 runs with 4 jobs) | 145,299 | 18 | 5 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Auditor (task reviewer) | Race front end stage 2 task 1 review | 118,548 | 9 | 1 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Implementation Lead and Storyteller (builder) | Race front end stage 2 task 2: export of several sets, the worlds' texts, one ruling round | 222,724 | 27 | 7 min (as reported by the tool) | none (no record) | 0 |
+| 2026-12-25 | Auditor (task reviewer) | Race front end stage 2 task 2 review (export and the worlds' texts) | 149,325 | 11 | 2 min (as reported by the tool) | none (no record) | 0 |
