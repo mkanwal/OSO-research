@@ -13,10 +13,13 @@
 <body>
 <header id="top">
   <h1 id="title">The race</h1>
-  <button id="badge" type="button" aria-expanded="false" aria-controls="badge-note"></button>
+  <span id="badge"></span>
+  <div id="badge-note" hidden>
+    <p>Every agent here is simulated, with an ability we chose. Nothing on this page says which setup is better with real models.</p>
+    <button id="badge-close" type="button" aria-label="Close this note">Close</button>
+  </div>
   <p id="about"></p>
   <p id="clock"><span id="now">0:00</span> <span id="whole"></span></p>
-  <p id="badge-note" hidden></p>
 </header>
 
 <main id="race">
@@ -70,7 +73,7 @@
       </div>
     </div>
     <div id="under">
-      <p id="field-note">Each light is one recorded run of a simulated agent team. Levels have different numbers of runs.</p>
+      <p id="field-note"></p>
       <button id="as-table" type="button" aria-expanded="false" aria-controls="field-table">Show as a table</button>
     </div>
   </div>

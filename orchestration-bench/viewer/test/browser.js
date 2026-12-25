@@ -228,6 +228,7 @@ async function race(browser, size) {
   await calm.page.click('#play');
   await calm.page.waitForFunction(() => Race.app.state().u > 0);
   check('reduced motion can still play', (await state(calm.page)).playing === true);
+  await failedLoad(calm.page);
   check('no errors with reduced motion', calm.errors.length === 0, calm.errors);
   await calm.context.close();
 }
@@ -351,7 +352,210 @@ async function failedLoad(page) {
   check('the lanes are empty', seen[2].every((n) => n === 0) && seen[3].every((x) => x === ''), seen);
   await page.click('#play');
   await ready(page);
-  check('Play loads it again', (await state(page)).playing === true && !(await page.locator('#problem').isVisible()));
+  check('Play loads it again and plays it', (await state(page)).playing === true && !(await page.locator('#problem').isVisible()));
+}
+
+const NOTE = 'Every agent here is simulated, with an ability we chose. Nothing on this page says which setup is better with real models.';
+
+// The badge is a button that opens the note about simulated agents; it closes with its button and with Escape.
+async function honesty(browser, size) {
+  const { page, errors, context } = await open(browser, size);
+  const phone = size.width < 900, note = page.locator('#badge-note');
+  const focused = (selector) => page.evaluate((s) => document.activeElement.matches(s), selector);
+  const opened = async (badge) => (await note.isVisible()) && (await badge.getAttribute('aria-expanded')) === 'true';
+  const shut = async (badge) => !(await note.isVisible()) && (await badge.getAttribute('aria-expanded')) === 'false';
+  const inView = () => page.evaluate(() => {
+    const n = document.querySelector('#badge-note'), b = n.getBoundingClientRect();
+    const on = (x, y) => n.contains(document.elementFromPoint(x, y));
+    return b.left >= 0 && b.right <= innerWidth && b.bottom <= innerHeight && on(b.left + 5, b.top + 5) && on(b.right - 5, b.bottom - 5);
+  });
+  const badge = page.locator('#badge');
+  check('the badge is a button, and its note is closed', (await badge.evaluate((e) => e.tagName)) === 'BUTTON' && await shut(badge));
+  await badge.focus();
+  await page.keyboard.press('Enter');
+  check('it opens the note', await opened(badge) && await inView());
+  check('which says what is simulated', (await note.locator('p').innerText()) === NOTE, await note.innerText());
+  await page.keyboard.press('Tab');
+  check('its button comes next for the keyboard', await focused('#badge-close'));
+  await page.keyboard.press('Enter');
+  check('and closes it, back to the badge', await shut(badge) && await focused('#badge'));
+  await badge.click();
+  await page.keyboard.press('Escape');
+  check('Escape closes it too, back to the badge', await shut(badge) && await focused('#badge'));
+  await badge.click();
+  await badge.click();
+  check('and so does the badge', await shut(badge));
+  if (phone) {
+    await page.locator('.lane .open').first().click();
+    const sim = page.locator('.lane.focus .sim');
+    await sim.click();
+    check('a full screen lane has the badge and its note', (await sim.innerText()) === 'Simulated agents' && await opened(sim) && await inView());
+    await page.keyboard.press('Escape');
+    check('Escape closes the note and leaves the lane open', await shut(sim) && await focused('.lane.focus .sim'));
+    await page.keyboard.press('Escape');
+    check('the next Escape closes the lane', (await page.locator('.lane.focus').count()) === 0);
+  }
+  await badge.click();
+  await page.click('#see-all');
+  check('the note does not follow to another view', await shut(badge));
+  await page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
+  await page.focus('#lights');
+  await page.keyboard.press('ArrowRight');
+  await badge.click();
+  check('all runs has the badge and its note', await opened(badge) && await inView());
+  await page.keyboard.press('Escape');
+  check('Escape there closes the note and keeps the chosen run', await shut(badge) && (await state(page)).field.selected !== null);
+  check('no errors with the note', errors.length === 0, errors);
+  await context.close();
+
+  const real = await browser.newContext({ viewport: size });
+  await real.route(/^https?:/, (route) => route.abort());
+  await real.addInitScript(() => {         // the same data, as it would be had the agents not been simulated
+    const race = {};
+    let put;
+    Object.defineProperty(race, 'put', { get: () => put, set: (f) => { put = (key, value) => f(key, key === 'index' ? { ...value, simulated: false } : value); } });
+    window.Race = race;
+  });
+  const other = await real.newPage();
+  await other.goto(page0);
+  await ready(other);
+  check('without simulated agents the badge says "Recorded runs" and opens nothing', await other.evaluate(() => {
+    const all = [...document.querySelectorAll('.badge')];
+    return all.length === 4 && all.every((b) => b.tagName === 'P' && b.textContent === 'Recorded runs') && !document.body.innerText.includes('simulated');
+  }));
+  await real.close();
+}
+
+// Contrast of text, names and focus rings of controls, and the text that stands for each canvas.
+async function access(browser, size) {
+  const { page, errors, context } = await open(browser, size);
+  const phone = size.width < 900;
+  const bright = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const contrast = (a, b) => { const [x, y] = [bright(a), bright(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  const tokens = await page.evaluate(() => {
+    const css = getComputedStyle(document.documentElement);
+    return Object.fromEntries(['bg', 'ink', 'dim', 't1', 't2', 't3', 't4', 'bad'].map((n) => {
+      const hex = css.getPropertyValue(`--${n}`).trim();
+      return [n, [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))];
+    }));
+  });
+  for (const [name, colour] of Object.entries(tokens)) {
+    if (name === 'bg') continue;
+    const ratio = contrast(colour, tokens.bg);
+    check(`contrast of --${name} on --bg is ${ratio.toFixed(1)}, at least 4.5`, ratio >= 4.5);
+  }
+  // Every text on the page as it is styled, on the nearest ground behind it. A control that is off is exempt.
+  const faint = async () => (await page.evaluate(() => {
+    const rgba = (c) => { const n = c.match(/[\d.]+/g).map(Number); return n.length < 4 ? [...n, 1] : n; };
+    const seen = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      const e = t.parentElement;
+      if (!t.data.trim() || !e.checkVisibility() || e.closest('script, option, :disabled, .spoken')) continue;
+      let ground = null;
+      for (let p = e; p && !ground; p = p.parentElement) { const c = rgba(getComputedStyle(p).backgroundColor); if (c[3] === 1) ground = c; }
+      let solid = 1;
+      for (let p = e; p; p = p.parentElement) solid *= +getComputedStyle(p).opacity;
+      const c = rgba(getComputedStyle(e).color), a = c[3] * solid;
+      seen.push([t.data.trim(), c.slice(0, 3).map((v, i) => v * a + ground[i] * (1 - a)), ground.slice(0, 3)]);
+    }
+    return seen;
+  })).map(([text, on, ground]) => [text, contrast(on, ground)]);
+  const nameless = () => page.evaluate(() => [...document.querySelectorAll('button, select, input, [tabindex="0"]')].filter((e) => e.checkVisibility())
+    .filter((e) => !(e.getAttribute('aria-label') || e.textContent).trim()).map((e) => e.outerHTML.slice(0, 80)));
+  // Steps through the page with Tab: every control that can be reached shows a ring on it.
+  const ringless = async () => {
+    await page.evaluate(() => { document.activeElement.blur(); getSelection().removeAllRanges(); });
+    const seen = [], none = [];
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press('Tab');
+      const at = await page.evaluate(() => {
+        const e = document.activeElement;
+        if (e === document.body) return null;
+        window.tabbed ??= new Map();
+        const again = tabbed.has(e), css = getComputedStyle(e);
+        tabbed.set(e, true);
+        return { again, what: e.id || e.textContent || e.className, ring: css.outlineStyle === 'solid' && parseFloat(css.outlineWidth) >= 2 && css.outlineColor === 'rgb(232, 238, 252)' };
+      });
+      if (!at) continue;
+      if (at.again) break;
+      seen.push(at.what);
+      if (!at.ring) none.push(at.what);
+    }
+    const all = await page.evaluate(() => { const n = [...document.querySelectorAll('button, select, input, [tabindex="0"]')].filter((e) => e.checkVisibility() && !e.disabled && !e.closest('[inert]') && !tabbed.has(e)).map((e) => e.id || e.textContent); tabbed.clear(); return n; });
+    return { reached: seen.length, none, missed: all };
+  };
+  const look = async (where) => {
+    const texts = await faint(), low = texts.filter(([, r]) => r < 4.5);
+    check(`every text has a contrast of at least 4.5, ${where} (${texts.length} texts, least ${Math.min(...texts.map((x) => x[1])).toFixed(1)})`, texts.length > 8 && low.length === 0, low);
+    check(`every control has a name, ${where}`, (await nameless()).length === 0, await nameless());
+    const rings = await ringless();
+    check(`Tab reaches every control and each shows a ring, ${where}`, rings.reached > 5 && !rings.none.length && !rings.missed.length, rings);
+  };
+
+  await page.evaluate(async () => { await Race.app.open('loose', '0.50', 13, 0); Race.app.pause(); Race.app.seek(0.5); });
+  await look('in a race');
+  await page.evaluate(() => Race.app.seek(1));
+  await page.click('#badge');
+  await look('at its end, with the note open');
+  await page.click('#badge-close');
+
+  // Each lane in words, for the steps, the red ring and the outcome that its canvas shows.
+  const stories = () => page.locator('.lane .story').allTextContents();
+  const label = { single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries' };
+  const count = (steps, x) => steps.filter((v) => v === x).length;
+  let rings = 0, crosses = 0;
+  for (let i = 0; i <= 40; i++) {
+    await page.evaluate((u) => Race.app.seek(u), i / 40);
+    const told = await stories(), { lanes } = await state(page);
+    const wrong = lanes.filter((l, n) => {
+      const text = told[n], looks = l.steps.map((s) => count(s, 2)), broke = l.steps.map((s) => count(s, 4));
+      rings += looks.some(Boolean); crosses += broke.some(Boolean);
+      return !(text.startsWith(`${label[l.setup]}. `) && text.includes(`${l.right} of 13 steps`) && text.includes(l.words)
+        && l.steps.every((s, k) => l.steps.length < 2 || text.includes(`Try ${k + 1}: ${count(s, 1)} step`))
+        && looks.concat(broke).every((n1) => !n1 || text.includes(`${n1} step`))
+        && looks.some(Boolean) === /looks? right but (is|are) wrong/.test(text) && broke.some(Boolean) === text.includes('broke at the final check'));
+    });
+    if (wrong.length) check('each lane is told in words', false, [told, wrong]);
+  }
+  check('each lane is told in words: team, steps, each try, red rings, outcome', rings > 0, [rings, crosses]);
+  check('they can be reached by a screen reader and are not read out by themselves', await page.evaluate(() => [...document.querySelectorAll('.story')].every((e) =>
+    e.checkVisibility() && !e.closest('[aria-hidden="true"], [aria-live], [inert]'))));
+  const paced = await page.evaluate(() => new Promise((done) => {
+    const times = [], story = document.querySelector('.lane .story');
+    Race.app.seek(0);
+    Race.app.speed(4);
+    const watch = new MutationObserver(() => times.push(performance.now()));
+    document.querySelectorAll('.lane .story').forEach((e) => watch.observe(e, { childList: true }));
+    Race.app.play();
+    setTimeout(() => {
+      const before = times.slice();
+      Race.app.pause();
+      const told = document.querySelectorAll('.lane .story')[0].textContent, right = Race.app.state().lanes[0].right;
+      Race.app.speed(1);
+      watch.disconnect();
+      done({ before, now: told.includes(`${right} of 13 steps`), story: story.textContent });
+    }, 3600);
+  }));
+  const moments = paced.before.filter((t, i) => !i || t - paced.before[i - 1] > 20);
+  check('while playing they change at most about once a second, and at once on a pause', moments.length >= 1 && moments.length <= 4
+    && moments.every((t, i) => !i || t - moments[i - 1] > 900) && paced.now, paced);
+
+  if (phone) {
+    await page.locator('.lane .open').first().click();
+    await look('in a full screen lane');
+    await page.click('.lane.focus .close');
+  }
+  await page.click('#see-all');
+  await page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
+  await page.waitForTimeout(500);                                 // the labels fade in
+  await page.focus('#lights');
+  await page.keyboard.press('ArrowRight');
+  await page.click('#as-table');
+  await look('in all runs, with the table');
+  check('no errors in the accessibility checks', errors.length === 0, errors);
+  await context.close();
 }
 
 const INTRO = "Each moving light is an agent at work. A hollow light is an answer being checked. The burning line is the team's money.";
@@ -667,6 +871,8 @@ async function allRuns(browser, size) {
     for (const size of SCREENS) {
       screen = `${size.width} px`;
       await race(browser, size);
+      await honesty(browser, size);
+      await access(browser, size);
       await captions(browser, size);
       await allRuns(browser, size);
     }

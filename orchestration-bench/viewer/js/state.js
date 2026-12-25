@@ -102,6 +102,33 @@
       words: over ? outcomeWords(timeline, nodeCount) : '',
     };
   };
+
+  const number = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  // A lane in words, for those who cannot see its map: `state` is what Race.stateAt gave.
+  Race.laneText = (label, state, nodeCount) => {
+    if (state.missing) return `${label}. ${state.words}.`;
+    const several = state.steps.length > 1;
+    const marks = (steps) => {                                  // what a red ring and a cross say on the map
+      const count = (which) => steps.reduce((n, s) => n + (s === which), 0);
+      const looks = count(LOOKS_RIGHT), broke = count(BROKEN);
+      return [looks && `${number(looks, 'step')} ${looks === 1 ? 'looks right but is' : 'look right but are'} wrong`,
+        broke && `${number(broke, 'step')} broke at the final check`].filter(Boolean);
+    };
+    const say = [label], count = `${state.right} of ${nodeCount} steps`;
+    if (!state.words.includes(count)) say.push(`${several && !state.over ? 'Best try: ' : ''}${count} right`);
+    if (state.over) say.push(state.words);
+    if (several) {
+      state.steps.forEach((steps, i) => {
+        const right = steps.reduce((n, s) => n + (s === RIGHT), 0);
+        say.push(`Try ${i + 1}: ${[`${number(right, 'step')} right`, ...marks(steps)].join(', ')}`);
+      });
+      const handed = state.picked.map((i) => `try ${i + 1}`);
+      if (handed.length) say.push(`Handed in: ${handed.join(' and ')}${handed.length > 1 ? ', the same answer' : ''}`);
+      if (state.checker !== null && !state.picked.includes(state.checker)) say.push(`The checker's pick: try ${state.checker + 1}`);
+    } else say.push(...marks(state.steps[0]));
+    return `${say.join('. ')}.`;
+  };
 })();
 
 if (typeof module !== 'undefined') module.exports = Race;

@@ -11,6 +11,7 @@
   const AFTERGLOW = 1.6;                    // seconds that playback runs on, so that the last finish can be seen
   const NUDGE = 0.02;                       // share of the race that an arrow key moves
   const SPILL = 48;                         // a lane's canvas reaches this far above and below its box, for the glow
+  const RETELL = 1000;                      // ms between the texts a screen reader finds in a lane, while playing
   const REMEMBERED = 'race-captions';       // where this browser keeps whether captions are off
   // shown until the first caption of a race
   const INTRO = "Each moving light is an agent at work. A hollow light is an answer being checked. The burning line is the team's money.";
@@ -33,6 +34,8 @@
   let all = null;                           // the view of all runs
   let view = 'race', left = null;           // left: how the race was when all runs were opened
   let captions = [];                        // of the lanes and the task now shown
+  let told = -Infinity;                     // when the lanes were last put in words
+  let opener = null;                        // the badge that the note was opened from
   const colours = new Map();                // setup id -> its team colour, the same in every lane
 
   // ---- lanes
@@ -53,13 +56,15 @@
       const show = make('button', { type: 'button', className: 'nearest', textContent: 'Show a task all three ran' });
       const lane = {
         setup: setup.id, choice, close, canvas, open, show,
-        count: make('p', { className: 'count' }), words: make('p', { className: 'words' }), left: make('p', { className: 'left' }),
+        // the count and the outcome are part of `story`, the lane in words for a screen reader
+        count: make('p', { className: 'count', ariaHidden: 'true' }), words: make('p', { className: 'words', ariaHidden: 'true' }),
+        story: make('p', { className: 'spoken story' }), left: make('p', { className: 'left' }),
         layout: null, drawn: null, w: 0, h: 0,
       };
-      lane.missing = make('div', { className: 'missing', hidden: true }, make('p', { textContent: 'This setup did not run this task' }), show);
+      lane.missing = make('div', { className: 'missing', hidden: true }, make('p', { ariaHidden: 'true', textContent: 'This setup did not run this task' }), show);
       lane.stage = make('div', { className: 'stage' }, open, lane.missing);
       lane.el = make('section', { className: 'lane' },
-        make('header', {}, choice, close, lane.count, make('p', { className: 'sim', textContent: $('badge').textContent })), lane.stage, make('footer', {}, lane.words, lane.left));
+        make('header', {}, choice, close, lane.count, badge({ className: 'badge sim' })), lane.story, lane.stage, make('footer', {}, lane.words, lane.left));
       lane.row = {
         name: make('span', { className: 'name' }), result: make('span', { className: 'result' }), money: make('span', { className: 'money' }),
       };
@@ -82,6 +87,8 @@
     lane.el.style.setProperty('--team', lane.team);
     lane.row.name.textContent = NAMES[lane.setup] ?? lane.setup;
     lane.row.name.style.color = lane.team;
+    lane.el.setAttribute('aria-label', lane.row.name.textContent);
+    told = -Infinity;
     lane.open.setAttribute('aria-label', `Show ${lane.row.name.textContent} on the full screen`);
     lane.layout = null;
   }
@@ -99,6 +106,7 @@
   function focusLane(lane) {
     const was = lanes.find((l) => l.el.classList.contains('focus'));
     if (lane && !phone.matches) return;
+    if (lane || was) closeNote();
     lanes.forEach((l) => { l.el.classList.toggle('focus', l === lane); l.el.inert = !!lane && l !== lane; });
     for (const id of ['top', 'side', 'choose']) $(id).inert = !!lane;
     // the caption goes where the eyes are: between the full screen lane's map and its words
@@ -222,6 +230,15 @@
     lane.row.result.classList.toggle('bad', bad);
   }
 
+  // Not live: a reader finds it, and is not told of every change. The captions are what is read out.
+  function tell() {
+    const time = performance.now();
+    if (now.playing && time - told < RETELL) return;
+    told = time;
+    for (const lane of lanes) set(lane.story, race ? Race.laneText(NAMES[lane.setup] ?? lane.setup, stateOf(lane), race.nodes.length) : '');
+    $('timeline').setAttribute('aria-valuetext', race ? `${$('now').textContent} of ${Race.mmss(wall)}` : 'No race');
+  }
+
   function clear(lane) {                    // no race: nothing of the one before may stay
     if (lane.w > 0 && lane.h > 0) fitCanvas(lane);
     lane.drawn = null;
@@ -240,7 +257,7 @@
     const bar = $('timeline');
     bar.value = String(Math.round(now.u * 1000));
     bar.style.setProperty('--u', now.u);
-    bar.setAttribute('aria-valuetext', race ? `${$('now').textContent} of ${Race.mmss(wall)}` : 'No race');
+    tell();
     const ended = now.u >= 1 && !now.playing;
     $('play').dataset.shows = now.playing ? 'pause' : ended ? 'again' : 'play';
     $('play').setAttribute('aria-label', now.playing ? 'Pause' : ended ? 'Play again' : 'Play');
@@ -264,6 +281,7 @@
   // ---- between the race and all runs
 
   function show(which) {
+    closeNote();
     view = which;
     const field = view === 'field';
     $('race').hidden = field;
@@ -295,6 +313,7 @@
       const first = index.races[`${kind}|${budget}|${steps}`]?.[0] ?? 0;
       Object.assign(now, { kind, budget, steps: Number(steps), task: task ?? first, u: 0 });
       race = null;
+      told = -Infinity;
       caption();
       failed = false;
       after = 0;
@@ -313,11 +332,12 @@
       $('problem').hidden = true;
       race = found;
       lanes.forEach((l) => { l.layout = null; });
+      told = -Infinity;
       pace();
       draw();
     },
     play() {
-      if (failed && index) { app.open(now.kind, now.budget, now.steps, now.task); return; }    // try once more
+      if (failed && index) app.open(now.kind, now.budget, now.steps, now.task);    // try once more, and play it
       if (now.u >= 1) { now.u = 0; after = 0; }
       now.playing = true;
       before = performance.now();
@@ -328,6 +348,7 @@
     seek(u) {
       now.u = Race.clamp(Number(u) || 0, 0, 1);
       after = now.u >= 1 ? AFTERGLOW : 0;
+      told = -Infinity;
       if (now.u >= 1) now.playing = false;
       draw();
     },
@@ -376,6 +397,33 @@
     $('problem').hidden = view === 'field';
   }
 
+  // ---- the badge, and the note it opens
+
+  // With simulated agents the badge is a button that opens the note; otherwise it only says what the runs are.
+  function badge(props) {
+    if (!index.simulated) return make('p', { ...props, textContent: 'Recorded runs' });
+    const b = make('button', { ...props, type: 'button', textContent: 'Simulated agents', ariaExpanded: 'false' });
+    b.setAttribute('aria-controls', 'badge-note');
+    b.addEventListener('click', () => (opener === b ? closeNote(true) : openNote(b)));
+    return b;
+  }
+
+  function openNote(from) {
+    closeNote();
+    opener = from;
+    from.after($('badge-note'));            // next in line for the keyboard, and in view beside it
+    from.setAttribute('aria-expanded', 'true');
+    $('badge-note').hidden = false;
+  }
+
+  function closeNote(back = false) {
+    if (!opener) return;
+    $('badge-note').hidden = true;
+    opener.setAttribute('aria-expanded', 'false');
+    if (back) opener.focus({ preventScroll: true });
+    opener = null;
+  }
+
   // ---- controls
 
   function wire() {
@@ -408,16 +456,15 @@
       try { localStorage.setItem(REMEMBERED, on ? 'on' : 'off'); } catch { /* not kept */ }
     });
     try { showCaptions(localStorage.getItem(REMEMBERED) !== 'off'); } catch { /* shown */ }
-    $('badge').textContent = index.simulated ? 'Simulated agents' : 'Real agents';
-    $('badge').hidden = false;
-    $('badge-note').textContent = index.simulated
-      ? 'We chose the abilities of these agents ourselves. Nothing here says which setup is better with real models.'
-      : 'These runs were made by real models.';
-    $('badge').addEventListener('click', () => {
-      const note = $('badge-note');
-      note.hidden = !note.hidden;
-      $('badge').setAttribute('aria-expanded', String(!note.hidden));
-    });
+    $('badge').replaceWith(badge({ id: 'badge', className: 'badge' }));
+    $('badge-close').addEventListener('click', () => closeNote(true));
+    // before anything else on the page hears of the key, which would act on it too
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape' || !opener) return;
+      e.stopPropagation();
+      closeNote(true);
+    }, true);
+    $('field-note').textContent = `Each light is one recorded run of ${index.simulated ? 'a simulated' : 'an'} agent team. Levels have different numbers of runs.`;
     $('map-note').textContent = index.reveal === 'hidden' ? 'Agents are not shown these steps.' : '';
 
     document.addEventListener('keydown', (e) => {

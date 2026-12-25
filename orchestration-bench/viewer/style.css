@@ -21,10 +21,16 @@ select { appearance: none; field-sizing: content; }
 option { background: var(--bg); color: var(--ink); }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
-#top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 4px var(--edge) 8px; }
+#top { position: relative; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; padding: 4px var(--edge) 8px; }
 h1 { font-size: 20px; font-weight: 600; }
-#badge { color: var(--ink); border: 1px dashed var(--dim); border-radius: 22px; padding: 0 14px; min-height: 44px; font-size: 14px; }
-#badge-note { flex-basis: 100%; font: 400 15px/1.45 var(--text); padding: 8px 0; max-width: 62ch; }
+.badge { color: var(--ink); border: 1px dashed var(--dim); border-radius: 22px; padding: 0 14px; min-height: 44px; font-size: 14px; }
+p.badge { display: grid; place-items: center; border-style: solid; }       /* recorded runs of real agents: nothing to open */
+#badge-note {
+  position: absolute; top: 100%; inset-inline: var(--edge); max-width: 420px; padding: 14px 16px; pointer-events: auto;
+  background: var(--bg); border: 1px solid var(--dim); border-radius: 4px; font: 400 16px/1.45 var(--text);
+}
+#badge-close { display: block; margin: 12px 0 0 auto; border: 1px solid var(--line); font: 500 15px/1.35 var(--label); }
+.lane header:has(#badge-note) { z-index: 2; }
 
 #about { color: var(--dim); }
 #clock { white-space: nowrap; color: var(--dim); }
@@ -154,7 +160,7 @@ h1 { font-size: 20px; font-weight: 600; }
   .lane.focus { position: fixed; inset: 0; z-index: 3; background: var(--bg); border: 0; padding-bottom: 60px; }
   .over .left { display: none; }
   .lane.focus header { padding-top: 8px; flex-wrap: wrap; }
-  .lane.focus .sim { display: block; color: var(--dim); }
+  .lane.focus .sim { display: block; pointer-events: auto; }
   .lane.focus .close { display: block; border: 1px solid var(--line); }
   .lane.focus .stage, .lane.focus[data-setup^="best_of"]:not(.no-run) .stage { flex: 1; height: auto; }
   .lane.focus footer, .lane.focus .words { font-size: 17px; }

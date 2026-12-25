@@ -220,3 +220,28 @@ test('a timeline with no calls is over at t = 0 with its outcome words', () => {
 test('outcome 3 uses the log words', () => {
   assert.equal(at(100, { ...timeline(), outcome: 3, status: 'void', stop: 'crash' }).words, 'Ended: void, crash');
 });
+
+// ---- a lane told in words
+
+const tell = (t, tl = timeline(), label = 'Three separate tries') => Race.laneText(label, Race.stateAt(tl, N, t), N);
+
+test('a lane in words: each try with its count, and the red ring', () => {
+  assert.strictEqual(tell(5), 'Three separate tries. Best try: 0 of 3 steps right. Try 1: 0 steps right. Try 2: 0 steps right. Try 3: 0 steps right.');
+  assert.strictEqual(tell(31), 'Three separate tries. Best try: 1 of 3 steps right. Try 1: 1 step right, 1 step looks right but is wrong. '
+    + 'Try 2: 0 steps right. Try 3: 0 steps right.');
+});
+
+test('a lane in words once over: the outcome, what broke, what was handed in and what the checker would pick', () => {
+  assert.strictEqual(tell(100), 'Three separate tries. Handed in a wrong answer: 1 of 3 steps right. Try 1: 1 step right, 1 step broke at the final check. '
+    + "Try 2: 0 steps right. Try 3: 0 steps right. Handed in: try 1. The checker's pick: try 2.");
+  const same = { ...timeline(), handed: [0, 2], checker: 0 };
+  assert.ok(tell(100, same).endsWith(' Handed in: try 1 and try 3, the same answer.'));
+});
+
+test('a lane in words with one map', () => {
+  const one = { ...timeline(), fuses: [0.5], handed: [], checker: null, agents: timeline().agents.map((a) => ({ ...a, try: null })) };
+  assert.strictEqual(tell(31, one, 'Single agent'), 'Single agent. 1 of 3 steps right. 1 step looks right but is wrong.');
+  const done = { ...one, outcome: 0, standing: 3, ev: [['k', 90, 0, 0, true, true, [[0, 1], [1, 1], [2, 1]]]] };
+  assert.strictEqual(tell(100, done, 'Single agent'), 'Single agent. 3 of 3 steps right. Finished in 1:40 for $0.29.');
+  assert.strictEqual(Race.laneText('Single agent', Race.stateAt(null, N, 5), N), 'Single agent. This setup did not run this task.');
+});
