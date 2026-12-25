@@ -88,6 +88,7 @@ TIMELINE = {
 - Step `state`: 1 right (piece status `ok` and the piece is a key of `matched`); 2 looks right (status `ok`, not in `matched`); 3 wrong (any other status). A piece is placed on the step with the same name; others add 1 to `unplaced`.
 - `scope`: the try index for best_of contexts under `root/try<N>` (N from 1, so scope N-1); 0 otherwise. A best_of check by `root` itself concerns the handed-in answer: it is written once for each try in `handed` (with that try as scope), or once with scope 0 and no step changes when `handed` is empty.
 - Call targets: if the agent's path has a part `r<digits>-<name>` and `<name>` is a step, that step. Otherwise the steps whose piece is new or has a new hash in the same context's next `check` or `propose`, compared with that context's pieces before. Calls of kind `plan` or `pick`: none.
+- As built in Task 1: every `agent` in `ev` is an index into `agents`. `left` in an `"r"` event is dollars, or null for a refusal that was not about money. A `final` check by a worker's own context (below a try or the root) is written with no step changes, since it judges an answer that was not handed in.
 - `handed`: tries whose last `propose` pieces equal the pieces of `root`'s `propose`; `[]` if `root` proposed nothing. `checker`: the lowest try with a `final`-level check that is `ok`; null if none.
 
 ---

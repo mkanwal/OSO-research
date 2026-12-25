@@ -21,3 +21,5 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-25 | Auditor and Implementation Lead (2 agents) | Check of the repaired scoring; challenge to the average-rungs score | 389,399 | 87 | 39 min | none (no record) | 0 |
 | 2026-12-25 | Designer (done by the PM) | Three animated looks for the race front end, as cards | n/a | n/a | 25 min | none (no record) | 3 (idea, approach, mockups) |
 | 2026-12-25 | Implementation Lead (builder check) | Read the race design against the run folder | 140,045 | 16 | 3 min | none (no record) | 0 |
+| 2026-12-25 | Implementation Lead (builder) | Race front end task 1: run timeline | 144,464 | 19 | 2 min (as reported by the tool) | none (no record) | 0 |
+| 2026-12-25 | Auditor (task reviewer) | Race front end task 1 review | 103,543 | 10 | 1 min (as reported by the tool) | none (no record) | 0 |
