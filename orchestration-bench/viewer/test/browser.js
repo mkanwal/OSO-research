@@ -462,7 +462,7 @@ async function key(browser, size) {
     && await shut());
   // the name a screen reader says and a voice user calls, as the browser works it out: it holds the words that are seen (WCAG 2.5.3)
   const name = size.width < 600 ? 'Key: what the marks mean' : 'What the marks mean';
-  check(`whose spoken name is "${name}"`, (await page.getByRole('button', { name, exact: true }).and(button).count()) === 1, await button.innerText());
+  check(`whose spoken name is "${name}"`, (await page.getByRole('button', { name, exact: true }).and(button).count()) === 1, await button.ariaSnapshot());
   const box = await button.boundingBox();
   const bare = await button.evaluate((e) => { const b = e.getBoundingClientRect(); return [b.top + 2, b.bottom - 2].every((y) => document.elementFromPoint(b.left + 20, y) === e); });
   check('of at least 44 px, in view as the page opens', box.width >= 44 && box.height >= 44 && bare, box);
