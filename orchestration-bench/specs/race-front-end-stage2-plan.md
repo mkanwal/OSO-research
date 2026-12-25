@@ -50,8 +50,24 @@
 - `build/viewer/data/sets.js` calls `Race.put('sets', SETS)`. `SETS` is a list, the stage 1 set first, then the worlds in the config's order:
   `{id, name, world: null | {about: [sentence, …], planted: [sentence, …], changed: [sentence, …] | null, note: text | null}}`.
   `id` is `practice` or `world-<slug>` (slug: the world's name in lower case with hyphens). `about` are the sentences of `configs/world-notes.json`; `planted` are built from the world's `expect` by the templates in Task 2; `note` is the config's `note`, word for word, or null. `changed` (added by the PM after Task 1) is that note in plain words, from `configs/world-notes.json`, for every world a note bears on: the plain world's note says its change of skill was made "here and in all worlds but `long conversations tire`", so the worlds with no note of their own carry that change too. The page shows `changed` under the words `Changed after a first look:` and the recorded `note` beneath it under `As recorded in the settings:`.
-- Each set's own files are under `build/viewer/data/<id>/`: `index.js` and `race-<kind>-<budget>-<steps>.js`, with the INDEX, SHARD and TIMELINE shapes of stage 1 unchanged, registered under keys that carry the set's id so two sets never collide (Task 2 fixes the exact keys and writes them into this section).
+- Each set's own files are under `build/viewer/data/<id>/`: `index.js` and `race-<kind>-<budget>-<steps>.js`, with the INDEX, SHARD and TIMELINE shapes of stage 1 unchanged, registered under keys that carry the set's id so two sets never collide.
 - A set's INDEX `setups` lists that set's setups in the order to show them: `single`, `manager`, `best_of_3` first where present, then the others in the config's order.
+
+As built in Task 2:
+
+| File in `build/viewer/data/` | Key in `Race.put` | Holds |
+|---|---|---|
+| `sets.js` | `sets` | SETS |
+| `<id>/index.js` | `<id>\|index`, for example `practice\|index` | INDEX |
+| `<id>/race-<kind>-<budget>-<steps>.js` | `<id>\|<kind>\|<budget>\|<steps>`, for example `world-plain\|loose\|0.40\|13` | SHARD |
+
+- Inside an INDEX nothing carries the set's id: the keys of `races` are still `<kind>|<budget>|<steps>` and those of `scores` `<kind>|<budget>`. To load a race, put `<id>|` before its key in `races`.
+- The files of stage 1's layout (`data/index.js`, `data/race-*.js`) are gone; an export removes any that are left, and the files of sets it is not given.
+- The order of SETS does not depend on the order of the folders given. The worlds come in the order of `configs/world-notes.json`, which a test holds equal to the config's.
+- One change inside a set: INDEX `setups` is now in showing order, so in `practice` it reads `single`, `manager`, `best_of_3`, `manager_cheap_workers`. The setup numbers in `runs` follow it.
+- INDEX `runs` holds one row per run. A run done again after being void has the row of its last attempt, the one whose TIMELINE is kept.
+- `races` lists tasks that `single`, `manager` and `best_of_3` all ran. A setup beyond those may lack a listed task.
+- `changed` is null only for a world with no change after a first look; today all six have it. `note` is null for three worlds.
 
 ---
 

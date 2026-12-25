@@ -36,13 +36,13 @@ function timeline() {
   };
 }
 
-const SHARD = path.join(__dirname, '../../build/viewer/data/race-loose-0.50-13.js');
+const SHARD = path.join(__dirname, '../../build/viewer/data/practice/race-loose-0.50-13.js');
 
-// {nodes, runs: {setup id: timeline}} of task 0 of that shard, or null without the exported data.
+// Of the stage 1 set: {nodes, runs: {setup id: timeline}} of task 0 of that shard, or null without the exported data.
 function realTask() {
   if (!fs.existsSync(SHARD)) return null;
   vm.runInThisContext(fs.readFileSync(SHARD, 'utf8'));          // a classic script, as the page runs it
-  return Race.get('loose|0.50|13').tasks['0'];
+  return Race.get('practice|loose|0.50|13').tasks['0'];
 }
 
 module.exports = { nodes, timeline, realTask };

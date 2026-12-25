@@ -1,4 +1,6 @@
-"""The export for the race page: a run folder -> the data files the page loads, and the page beside them."""
+"""The export for the race page: scored run folders -> the data files the page loads, and the page beside them.
+
+Each folder is one set of the page: the practice run, or a practice world (then the folder holds `world.json`)."""
 import json
 import re
 import shutil
@@ -11,11 +13,22 @@ from orchbench.money import dollars
 from orchbench.run import read_log
 
 HERE = Path(__file__).parent.parent
+NOTES = HERE / "configs" / "world-notes.json"             # what we say of each practice world
+LARGE = 1_000_000                                         # bytes; a data file above it is named
+FIRST = ("single", "manager", "best_of_3")                # shown in this order, before a set's other setups
 RACERS = ("single", "manager", "best_of")                 # the kinds that race; of each, the first setup
 
 RIGHT, LOOKS_RIGHT, WRONG = 1, 2, 3                       # the state of a step
 ENDINGS = {("failed", "done"): 1, ("failed", "money"): 2}     # outcome codes; 0 finished, 3 anything else
 ROLES = {"solver": "solver", "boss": "manager", "worker": "worker", "picker": "picker"}     # by an agent's own name
+
+# How a sentence names a side of `expect`, and what it says for each relation.
+SIDES = {"single": "the single agent", "manager": "the manager with workers", "best_of_3": "the three separate tries",
+         "single_clears_memory": "the single agent that clears its memory",
+         "best_of_3 (checker's pick)": "the checker's pick among the three tries"}
+PLANTED = {">": "{} should finish longer tasks than {}", "not above": "{} should not finish longer tasks than {}",
+           "close to": "{} and {} should finish tasks of about the same length",
+           "> on short tasks": "{} should finish more of the short tasks than {}"}
 
 
 def nodes_of(task) -> list[tuple[str, list[str]]]:
@@ -161,27 +174,41 @@ def scores_of(cell: dict, levels: list[int]) -> dict:
             "notes": {s: x["notes"] for s, x in cell["setups"].items()}}
 
 
-def put(path: Path, key: str, data: dict) -> None:
-    """A data file: a script, so that the page also loads it from a local file."""
-    text = f"Race.put({json.dumps(key)},{json.dumps(data, separators=(',', ':'))});\n"
-    store.write_bytes(path, text.encode())
+def planted(a: str, relation: str, b: str) -> str:
+    """What we set a world up to show, from one entry of its `expect`."""
+    for known, given, what in ((PLANTED, relation, "relation"), (SIDES, a, "setup"), (SIDES, b, "setup")):
+        if given not in known:
+            raise ValueError(f"no words for the {what} {given!r} in what a world is set up to show")
+    return f"We set this up so that {PLANTED[relation].format(SIDES[a], SIDES[b])}."
 
 
-def export(folder: Path, out: Path, page: Path = HERE / "viewer") -> dict:
-    """Writes `out`/data from a scored run folder, and copies the page to `out` if there is one. The ladders and tasks
-    are found as for a run, from the working folder. -> how many runs, and files and bytes written"""
-    folder, out, page = Path(folder), Path(out), Path(page)
+def card_of(world: dict, notes: dict) -> dict:
+    """What the page says of a practice world, from its world.json and our notes on all worlds."""
+    name = world["name"]
+    told = notes.get(name.lower())
+    if not told:
+        raise ValueError(f"no notes on the world {name!r}")
+    if world["note"] and not told.get("changed"):
+        raise ValueError(f"the world {name!r} was changed after a first look, and its notes do not say how")
+    return {"about": told["about"], "planted": [planted(*x) for x in world["expect"]], "changed": told.get("changed"),
+            "note": world["note"]}
+
+
+def set_of(folder: Path) -> tuple[dict, dict[tuple, dict]]:
+    """A run folder -> its index, and its shards by (kind, budget, steps)."""
     exp = json.loads((folder / "experiment.json").read_text())
-    results = read_log(folder / "results.jsonl")
     ladders = {Path(p): load_ladder(p) for p in exp["ladders"]}
     if len({x.domain for x in ladders.values()}) > 1:
         raise ValueError(f"{folder}: the page shows one domain, and this experiment has several")
     stems = {x.kind: p.stem for p, x in ladders.items()}
-    setups, kinds, budgets = list(exp["setups"]), list(stems), exp["budgets_usd"]
+    setups = [s for s in FIRST if s in exp["setups"]] + [s for s in exp["setups"] if s not in FIRST]
+    kinds, budgets = list(stems), exp["budgets_usd"]
     levels = sorted({k.nodes for x in ladders.values() for k in x.rungs})
 
+    # of a run done again after being void, the last attempt
+    last = {(r["setup"], r["budget_usd"], r["task_id"]): r for r in read_log(folder / "results.jsonl")}
     runs, cells = [], {}                    # cells: (kind, budget, level) -> task number -> its shard entry
-    for r in results:
+    for r in last.values():
         number = int(r["task_id"].rsplit("-", 1)[1])
         tasks = cells.setdefault((r["kind"], r["budget_usd"], r["steps"]), {})
         if number not in tasks:
@@ -189,42 +216,89 @@ def export(folder: Path, out: Path, page: Path = HERE / "viewer") -> dict:
             tasks[number] = {"nodes": nodes_of(task), "runs": {}}
         tl = rounded(timeline(read_log(folder / "logs" / f"{r['run_id']}.jsonl"), tasks[number]["nodes"],
                               exp["setups"][r["setup"]]))
-        tasks[number]["runs"][r["setup"]] = tl          # of a run done again after being void, the last attempt
+        tasks[number]["runs"][r["setup"]] = tl
         runs.append([setups.index(r["setup"]), kinds.index(r["kind"]), budgets.index(r["budget_usd"]),
                      levels.index(r["steps"]), number, tl["outcome"], tl["standing"], tl["spent"], tl["wall"]])
 
     firsts = {}
-    for s, args in exp["setups"].items():
-        firsts.setdefault(args["kind"], s)
+    for s in setups:
+        firsts.setdefault(exp["setups"][s]["kind"], s)
     racers = {firsts[k] for k in RACERS if k in firsts}
-    keys = {cell: "|".join(map(str, cell)) for cell in
-            sorted(cells, key=lambda c: (kinds.index(c[0]), budgets.index(c[1]), c[2]))}
+    shards = {cell: {"tasks": dict(sorted(cells[cell].items()))} for cell in
+              sorted(cells, key=lambda c: (kinds.index(c[0]), budgets.index(c[1]), c[2]))}
     reveal = exp["settings"]["reveal"]      # "hidden" or "given": whether agents see the steps
     scored = json.loads((folder / "scores.json").read_text())["cells"]
     for c in scored:
         if c["reveal"] != reveal:
-            print(f"scores left out of the page: {c['ladder']}, ${c['budget_usd']}, steps {c['reveal']} "
+            print(f"scores left out of the page: {exp['name']}, {c['ladder']}, ${c['budget_usd']}, steps {c['reveal']} "
                   f"(the runs have their steps {reveal})")
-    index = {
+    return {
         "name": exp["name"], "simulated": exp["client"]["kind"] == "sim",
         "reveal": reveal,
-        "setups": [{"id": s, "kind": args["kind"]} for s, args in exp["setups"].items()],
+        "setups": [{"id": s, "kind": exp["setups"][s]["kind"]} for s in setups],
         "levels": levels, "kinds": kinds, "budgets": budgets, "runs": runs,
-        "races": {key: sorted(n for n, t in cells[cell].items() if racers <= t["runs"].keys())
-                  for cell, key in keys.items()},
+        "races": {"|".join(map(str, cell)): [n for n, t in shard["tasks"].items() if racers <= t["runs"].keys()]
+                  for cell, shard in shards.items()},
         "scores": {f"{c['ladder'].split()[1]}|{c['budget_usd']}": scores_of(c, levels)
                    for c in scored if c["reveal"] == reveal},
-    }
-    for old in (out / "data").glob("race-*.js"):            # of an earlier export: some may have no successor
-        old.unlink()
-    written = [out / "data" / "index.js"]
-    put(written[0], "index", index)
-    for cell, key in keys.items():
-        written.append(out / "data" / f"race-{'-'.join(map(str, cell))}.js")
-        put(written[-1], key, {"tasks": dict(sorted(cells[cell].items()))})
+    }, shards
+
+
+def put(path: Path, key: str, data: dict | list) -> Path:
+    """A data file: a script, so that the page also loads it from a local file."""
+    text = f"Race.put({json.dumps(key)},{json.dumps(data, separators=(',', ':'))});\n"
+    store.write_bytes(path, text.encode())
+    return path
+
+
+def clear(data: Path) -> None:
+    """Removes what an earlier export wrote: some of it may have no successor. Its first layout had one set, in
+    `data` itself."""
+    for folder in (data, data / "practice", *data.glob("world-*")):
+        for old in (folder / "index.js", *folder.glob("race-*.js")):
+            old.unlink(missing_ok=True)
+        if folder != data and folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
+
+
+def export(folders: Path | list[Path], out: Path, page: Path = HERE / "viewer", notes: Path = NOTES) -> dict:
+    """Writes `out`/data from scored run folders, a set for each, and copies the page to `out` if there is one. The
+    ladders and tasks are found as for a run, from the working folder. The practice run comes first, then the worlds
+    in the order of `notes`. -> how many runs, and files and bytes written, in all and per set, and the large files"""
+    folders = [folders] if isinstance(folders, (str, Path)) else folders
+    out, page, told = Path(out), Path(page), json.loads(Path(notes).read_text())
+    sets, content = [], {}                  # content: a set's id -> its index and shards
+    for folder in map(Path, folders):
+        about = folder / "world.json"
+        world = json.loads(about.read_text()) if about.exists() else None
+        one = ({"id": world["id"], "name": world["name"], "world": card_of(world, told)} if world else
+               {"id": "practice", "name": "Practice run", "world": None})
+        if one["id"] in content:
+            raise ValueError(f"{folder}: a second set {one['id']}")
+        sets.append(one)
+        content[one["id"]] = set_of(folder)
+    order = list(told)
+    sets.sort(key=lambda x: order.index(x["name"].lower()) if x["world"] else -1)
+
+    data = out / "data"
+    clear(data)
+    written, wrote = [put(data / "sets.js", "sets", sets)], {}
+    for one in (x["id"] for x in sets):
+        index, shards = content[one]
+        files = [put(data / one / "index.js", f"{one}|index", index)]
+        for cell, shard in shards.items():
+            path = data / one / f"race-{'-'.join(map(str, cell))}.js"
+            files.append(put(path, "|".join(map(str, (one, *cell))), shard))
+        wrote[one] = {"runs": len(index["runs"]), **size_of(files)}
+        written += files
+    large = {p.relative_to(out).as_posix(): p.stat().st_size for p in written if p.stat().st_size > LARGE}
     for source in (page / "index.html", page / "style.css", *sorted(page.glob("js/*.js"))):
         if source.is_file():
             target = out / source.relative_to(page)
             target.parent.mkdir(parents=True, exist_ok=True)
             written.append(Path(shutil.copyfile(source, target)))
-    return {"runs": len(runs), "files": len(written), "bytes": sum(p.stat().st_size for p in written)}
+    return {"runs": sum(x["runs"] for x in wrote.values()), **size_of(written), "sets": wrote, "large": large}
+
+
+def size_of(files: list[Path]) -> dict:
+    return {"files": len(files), "bytes": sum(p.stat().st_size for p in files)}

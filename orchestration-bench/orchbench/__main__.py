@@ -25,8 +25,8 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--area", choices=["code", "lean", "meter"], help="only this one; without it, all three")
     c = commands.add_parser("practice", help="test the scoring with simulated agents")
     c.add_argument("--quick", action="store_true")
-    c = commands.add_parser("viewer", help="export a scored run folder as the race page")
-    c.add_argument("folder", type=Path)
+    c = commands.add_parser("viewer", help="export scored run folders as the race page, a set for each")
+    c.add_argument("folder", type=Path, nargs="+")
     c.add_argument("--out", type=Path, required=True, help="the folder to write the page and its data to")
     c = commands.add_parser("worlds", help="record and score the practice worlds, each as a run folder")
     c.add_argument("--only", metavar="WORLD", help="only this one, for example long-conversations-tire")
@@ -64,6 +64,10 @@ def main(argv: list[str] | None = None) -> int:
     elif a.command == "viewer":
         from orchbench.viewer import export
         wrote = export(a.folder, a.out)
+        for name, one in wrote["sets"].items():
+            print(f"{name}: {one['runs']} runs, {one['files']} files, {one['bytes']} bytes")
+        for name, size in wrote["large"].items():
+            print(f"large: {name}, {size} bytes")
         print(f"{wrote['runs']} runs, {wrote['files']} files, {wrote['bytes']} bytes in {a.out}")
     elif a.command == "worlds":
         from orchbench import worlds

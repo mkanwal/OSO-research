@@ -210,7 +210,7 @@ test('order, spacing and wording over a crowded race', () => {
 });
 
 // Every race of the built data, when there is a build, and the sentences checked against the events up to their time.
-const built = path.join(__dirname, '../../build/viewer/data');
+const built = path.join(__dirname, '../../build/viewer/data/practice');
 
 test('on the real races every caption is true of the events up to its time', { skip: !fs.existsSync(built) && 'no build/viewer' }, () => {
   require('../js/state.js');
@@ -221,7 +221,7 @@ test('on the real races every caption is true of the events up to its time', { s
   Race.put = put;
   const counts = {};
   for (const [key, shard] of Object.entries(data)) {
-    if (key === 'index') continue;
+    if (key === 'practice|index') continue;
     for (const [task, { nodes, runs }] of Object.entries(shard.tasks)) {
       const lanes = ['single', 'manager', 'best_of_3'].map((setup) => lane(runs[setup] ?? null, setup, setup));
       const end = Math.max(...lanes.map((l) => l.timeline?.wall ?? 0));

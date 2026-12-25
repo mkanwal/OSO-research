@@ -212,10 +212,16 @@ def read_data(path):
     return json.loads(f"[{text[len('Race.put('):-3]}]")
 
 
-def exported(folder, out):
-    """-> (index, shards by key)"""
+def exported(folder, out, name="practice"):
+    """-> (index, shards by key) of one set, its keys without the set's id"""
     viewer.export(folder, out, page=out / "no-page")
-    data = dict(read_data(p) for p in (out / "data").iterdir())
+    return read_set(out, name)
+
+
+def read_set(out, name):
+    data = dict(read_data(p) for p in (out / "data" / name).iterdir())
+    assert all(key.startswith(f"{name}|") for key in data)
+    data = {key.split("|", 1)[1]: x for key, x in data.items()}
     return data.pop("index"), data
 
 
@@ -233,9 +239,15 @@ def test_export_writes_the_index_and_one_shard_per_cell_and_level(folder, tmp_pa
     out = tmp_path / "out"
     wrote = viewer.export(folder, out, page=tmp_path / "no-page")
     files = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
-    assert files == ["data/index.js"] + [f"data/race-{k}-0.50-{n}.js" for k in ("loose", "tight") for n in (3, 6)]
-    assert wrote == {"runs": len(lines(folder)), "files": 5, "bytes": sum((out / f).stat().st_size for f in files)}
-    assert [read_data(out / f)[0] for f in files] == ["index"] + [f"{k}|0.50|{n}" for k in ("loose", "tight") for n in (3, 6)]
+    cells = [(k, n) for k in ("loose", "tight") for n in (3, 6)]
+    assert files == ["data/practice/index.js", *(f"data/practice/race-{k}-0.50-{n}.js" for k, n in cells),
+                     "data/sets.js"]
+    size = {f: (out / f).stat().st_size for f in files}
+    of_set = {"runs": len(lines(folder)), "files": 5, "bytes": sum(size.values()) - size["data/sets.js"]}
+    assert wrote == {"runs": len(lines(folder)), "files": 6, "bytes": sum(size.values()), "sets": {"practice": of_set},
+                     "large": {}}
+    assert [read_data(out / f)[0] for f in files] == [
+        "practice|index", *(f"practice|{k}|0.50|{n}" for k, n in cells), "sets"]
     index, shards = exported(folder, out)
     assert (index["name"], index["simulated"]) == ("small", True)
     assert index["setups"] == [{"id": "single", "kind": "single"}, {"id": "manager", "kind": "manager"},
@@ -339,18 +351,19 @@ def test_the_page_is_copied_beside_the_data_when_there_is_one(folder, tmp_path):
     wrote = viewer.export(folder, out, page=page)
     assert [(out / n).read_text() for n in ("index.html", "style.css", "js/core.js")] == \
         ["index.html", "style.css", "js/core.js"]
-    assert not (out / "test").exists() and wrote["files"] == 8
+    assert not (out / "test").exists() and wrote["files"] == 9
 
 
 def test_a_new_export_leaves_no_old_race_files(folder, tmp_path):
     out = tmp_path / "out"
     viewer.export(folder, out, page=tmp_path / "no-page")
-    fresh = sorted(p.name for p in (out / "data").iterdir())
+    data = out / "data" / "practice"
+    fresh = sorted(p.name for p in data.iterdir())
     for name in ("race-loose-9.99-99.js", "race-tight-0.50-3.js", "notes.txt"):
-        (out / "data" / name).write_text("old")
+        (data / name).write_text("old")
     viewer.export(folder, out, page=tmp_path / "no-page")
-    assert sorted(p.name for p in (out / "data").iterdir()) == sorted([*fresh, "notes.txt"])
-    assert read_data(out / "data" / "race-tight-0.50-3.js")[0] == "tight|0.50|3"
+    assert sorted(p.name for p in data.iterdir()) == sorted([*fresh, "notes.txt"])
+    assert read_data(data / "race-tight-0.50-3.js")[0] == "practice|tight|0.50|3"
 
 
 def test_scores_left_out_for_their_reveal_are_named(folder, tmp_path, capsys):
@@ -358,14 +371,170 @@ def test_scores_left_out_for_their_reveal_are_named(folder, tmp_path, capsys):
     assert capsys.readouterr().out == ""
     edit_scores(folder, lambda scores: scores["cells"].append({**scores["cells"][1], "reveal": "given"}))
     index, _ = exported(folder, tmp_path / "out")
-    assert capsys.readouterr().out == ("scores left out of the page: toy tight, $0.50, steps given "
+    assert capsys.readouterr().out == ("scores left out of the page: small, toy tight, $0.50, steps given "
                                        "(the runs have their steps hidden)\n")
     assert list(index["scores"]) == ["loose|0.50", "tight|0.50"]
 
 
-def test_the_command_prints_what_it_wrote(folder, tmp_path, capsys):
+def test_the_command_prints_what_it_wrote(folder, tmp_path, capsys, monkeypatch):
     out = tmp_path / "out"
+    monkeypatch.setattr(viewer, "LARGE", (biggest := 20_000))
     assert main(["viewer", str(folder), "--out", str(out)]) == 0
-    files = [p for p in out.rglob("*") if p.is_file()]
-    assert capsys.readouterr().out == (f"{len(lines(folder))} runs, {len(files)} files, "
-                                       f"{sum(p.stat().st_size for p in files)} bytes in {out}\n")
+    size = {p.relative_to(out).as_posix(): p.stat().st_size for p in out.rglob("*") if p.is_file()}
+    of_set = [n for f, n in size.items() if f.startswith("data/practice/")]
+    large = {f: n for f, n in size.items() if f.startswith("data/") and n > biggest}
+    runs = len(lines(folder))
+    assert large and sorted(capsys.readouterr().out.splitlines()) == sorted([
+        f"practice: {runs} runs, {len(of_set)} files, {sum(of_set)} bytes",
+        *(f"large: {f}, {n} bytes" for f, n in large.items()),
+        f"{runs} runs, {len(size)} files, {sum(size.values())} bytes in {out}"])
+
+
+# ---- several sets ----------------------------------------------------------------------------
+
+CARDS = {"plain": {"about": ["Nothing.", "At all."], "changed": ["Skill."]}, "hard to choose": {"about": ["Choosing."]}}
+
+
+@pytest.fixture
+def notes(tmp_path):
+    path = tmp_path / "notes.json"
+    path.write_text(json.dumps(CARDS))
+    return path
+
+
+def world(folder, name="Plain", expect=(("single", ">", "best_of_3"),), note=None):
+    """A copy of a run folder, as a world's."""
+    slug = "world-" + name.lower().replace(" ", "-")
+    made = Path(shutil.copytree(folder, folder.parent / slug))
+    (made / "world.json").write_text(json.dumps({"id": slug, "name": name, "note": note, "expect": expect}))
+    return made
+
+
+def edit_setups(folder, change):
+    exp = json.loads((folder / "experiment.json").read_text())
+    exp["setups"] = change(exp["setups"])
+    (folder / "experiment.json").write_text(json.dumps(exp))
+
+
+def test_two_folders_become_two_sets(folder, notes, tmp_path):
+    exported(folder, tmp_path / "alone")
+    hard, plain, out = world(folder, "Hard to choose"), world(folder), tmp_path / "out"
+    wrote = viewer.export([hard, folder, plain], out, tmp_path / "no-page", notes)
+    key, sets = read_data(out / "data" / "sets.js")
+    assert key == "sets"                                        # the practice run first, then as in the notes file
+    assert [(s["id"], s["name"]) for s in sets] == [
+        ("practice", "Practice run"), ("world-plain", "Plain"), ("world-hard-to-choose", "Hard to choose")]
+    assert sets[0]["world"] is None
+    paths = [p for s in sets for p in (out / "data" / s["id"]).iterdir()]
+    assert len({read_data(p)[0] for p in paths}) == len(paths) == 15
+    alone = read_set(tmp_path / "alone", "practice")
+    assert all(read_set(out, s["id"]) == alone for s in sets)
+    assert list(wrote["sets"]) == [s["id"] for s in sets]
+    assert wrote["runs"] == 3 * len(lines(folder)) == sum(x["runs"] for x in wrote["sets"].values())
+    assert wrote["files"] == 16 and wrote["bytes"] == sum(p.stat().st_size for p in out.rglob("*") if p.is_file())
+
+
+def test_two_folders_of_one_set_fail(folder, tmp_path):
+    with pytest.raises(ValueError, match="practice"):
+        viewer.export([folder, folder], tmp_path / "out", tmp_path / "no-page")
+
+
+def test_a_world_carries_its_card(folder, notes, tmp_path):
+    expect = [["single", ">", "best_of_3"], ["manager", "not above", "single"], ["manager", "close to", "single"],
+              ["best_of_3", "> on short tasks", "single"], ["best_of_3 (checker's pick)", ">", "single_clears_memory"]]
+    folders = [world(folder, expect=expect, note="skill, from `2.4` to 3.4."), world(folder, "Hard to choose")]
+    out = tmp_path / "out"
+    viewer.export(folders, out, tmp_path / "no-page", notes)
+    plain, hard = (s["world"] for s in read_data(out / "data" / "sets.js")[1])
+    assert (plain["about"], plain["changed"]) == (["Nothing.", "At all."], ["Skill."])
+    assert plain["note"] == "skill, from `2.4` to 3.4."
+    assert plain["planted"] == [
+        "We set this up so that the single agent should finish longer tasks than the three separate tries.",
+        "We set this up so that the manager with workers should not finish longer tasks than the single agent.",
+        "We set this up so that the manager with workers and the single agent should finish tasks of about the same "
+        "length.",
+        "We set this up so that the three separate tries should finish more of the short tasks than the single agent.",
+        "We set this up so that the checker's pick among the three tries should finish longer tasks than the single "
+        "agent that clears its memory."]
+    assert (hard["note"], hard["changed"]) == (None, None)
+
+
+@pytest.mark.parametrize("change, named", [
+    ({"name": "Slips add up"}, "Slips add up"),
+    ({"name": "Hard to choose", "note": "Changed."}, "Hard to choose"),             # and the notes do not say so
+    ({"expect": [["single", "far above", "manager"]]}, "far above"),
+    ({"expect": [["single", ">", "committee"]]}, "committee")])
+def test_a_world_that_cannot_be_told_fails_and_writes_nothing(folder, notes, tmp_path, change, named):
+    out = tmp_path / "out"
+    with pytest.raises(ValueError, match=named):
+        viewer.export([folder, world(folder, **change)], out, tmp_path / "no-page", notes)
+    assert not out.exists()
+
+
+def test_the_real_notes_cover_the_real_worlds():
+    worlds = json.loads((HERE / "configs" / "practice-worlds.json").read_text())["worlds"]
+    told = json.loads(viewer.NOTES.read_text())
+    assert list(told) == list(worlds)                           # the page shows them in this order
+    assert all(x["about"] and x["changed"] for x in told.values())
+    for name, x in worlds.items():
+        assert viewer.card_of({"name": name.capitalize(), "note": None, **x}, told)["planted"]
+
+
+def test_setups_come_in_showing_order(folder, tmp_path):
+    before, _ = exported(folder, tmp_path / "before")
+    rows = [[before["setups"][r[0]]["id"], *r[1:]] for r in before["runs"]]
+    edit_setups(folder, lambda s: {"zz": s["single"], "best_of_3": s["best_of_3"], "aa": s["manager"],
+                                   "manager": s["manager"], "single": s["single"]})
+    index, _ = exported(folder, tmp_path / "after")
+    ids = [s["id"] for s in index["setups"]]
+    assert ids == ["single", "manager", "best_of_3", "zz", "aa"]
+    assert [[ids[r[0]], *r[1:]] for r in index["runs"]] == rows and index["races"] == before["races"]
+
+
+def test_a_redone_run_has_one_row_for_its_last_attempt(folder, tmp_path):
+    """Its first attempt broke: void, with other money and another end than the second."""
+    results = lines(folder)
+    i, good = next((i, r) for i, r in enumerate(results) if r["setup"] == "manager" and r["status"] == "finished")
+    log = folder / "logs" / f"{good['run_id']}.jsonl"
+    events = [json.loads(line) for line in log.read_text().splitlines()]
+
+    def write(run_id, **end):
+        events[0]["spec"]["run_id"] = run_id
+        (folder / "logs" / f"{run_id}.jsonl").write_text(
+            "".join(json.dumps(e) + "\n" for e in [*events[:-1], {**events[-1], **end, "run_id": run_id}]))
+        return {**good, **end, "run_id": run_id}
+
+    void = write(good["run_id"], status="void", stop="check broke", spent=1, steps_standing=0)
+    again = write(f"{good['run_id']}.r2")
+    (folder / "results.jsonl").write_text(
+        "".join(json.dumps(r) + "\n" for r in [*results[:i], void, again, *results[i + 1:]]))
+    index, shards = exported(folder, tmp_path / "out")
+    assert len(index["runs"]) == len(results)
+    number = int(good["task_id"][-4:])
+    row, = [r for r in index["runs"] if (index["setups"][r[0]]["id"], index["kinds"][r[1]], index["levels"][r[3]], r[4])
+            == ("manager", good["kind"], good["steps"], number)]
+    kept = shards[f"{good['kind']}|0.50|{good['steps']}"]["tasks"][str(number)]["runs"]["manager"]
+    assert kept["run"] == again["run_id"] and kept["outcome"] == 0
+    assert row[5:] == [kept["outcome"], kept["standing"], kept["spent"], kept["wall"]]
+    assert viewer.export(folder, tmp_path / "out", tmp_path / "no-page")["runs"] == len(results)
+
+
+def test_one_folder_still_exports(folder, tmp_path):
+    for given in (folder, str(folder), [folder]):
+        viewer.export(given, tmp_path / "out", tmp_path / "no-page")
+        assert [s["id"] for s in read_data(tmp_path / "out" / "data" / "sets.js")[1]] == ["practice"]
+
+
+def test_old_set_folders_are_cleared(folder, notes, tmp_path):
+    """Also the files of the page's first layout, one set directly in `data`. What is not ours stays."""
+    out = tmp_path / "out"
+    data = out / "data"
+    viewer.export([folder, world(folder), world(folder, "Hard to choose")], out, tmp_path / "no-page", notes)
+    kept = [out / "other.txt", data / "world-map" / "map.js", data / "world-plain" / "notes.txt", data / "race.txt"]
+    for path in (*kept, data / "index.js", data / "race-loose-0.50-3.js"):
+        path.parent.mkdir(exist_ok=True)
+        path.write_text("old")
+    viewer.export(folder, out, tmp_path / "no-page", notes)
+    left = {p for p in out.rglob("*") if p.is_file()}
+    assert left == {*kept, data / "sets.js", *(data / "practice").iterdir()}
+    assert not (data / "world-hard-to-choose").exists()

@@ -25,11 +25,11 @@ function small(halves = [half(4.26, 3.04, 5.96, 'on'), null]) {
   };
 }
 
-const INDEX = path.join(__dirname, '../../build/viewer/data/index.js');
+const INDEX = path.join(__dirname, '../../build/viewer/data/practice/index.js');
 function real() {
   if (!fs.existsSync(INDEX)) return null;
   vm.runInThisContext(fs.readFileSync(INDEX, 'utf8'));
-  return Race.get('index');
+  return Race.get('practice|index');
 }
 const choices = (index) => index.kinds.flatMap((k) => index.budgets.map((b) => [k, b]));
 
