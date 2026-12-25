@@ -66,3 +66,4 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-25 | UI/UX Engineer (builder) | Race front end stage 2 task 6: number checks on seven sets, accessibility and speed checks, design record, pictures | 289,993 | 56 | 21 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Auditor (task reviewer) | Race front end stage 2 task 6 review (ran the number check on broken copies) | 166,164 | 9 | 2 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | UI/UX Engineer (builder) | Race front end stage 2 task 5 fix round 1 (failed-load way out, focus not covered, Key button) | 198,429 | 47 | 18 min (as reported by the tool) | none (no record) | 0 |
+| 2026-12-25 | Auditor (task reviewer) | Race front end stage 2 task 5 fix re-review | 106,096 | 6 | 1 min (as reported by the tool) | none (no record) | 0 |
