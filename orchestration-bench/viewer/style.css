@@ -218,10 +218,10 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
   #board .money { grid-row: 2; grid-column: 2; color: var(--dim); }
   #transport { grid-area: transport; position: static; padding-block: 4px; }
   #reading { display: contents; }
-  #map-note { grid-area: side; align-self: end; padding: 0 var(--edge) 12px 22px; }
+  #map-note { grid-area: side; align-self: end; padding: 0 var(--edge) 12px 23px; }
   #marks-note li + li { margin-top: 5px; }
-  #marks { grid-area: reading; margin: 6px var(--edge) 6px 22px; }
-  #marks-note { grid-area: side; z-index: 2; border-left: 1px solid var(--dim); padding-left: 21px; border-bottom: 1px solid var(--line); }       /* over the captions and results beside the lanes, never over a lane */
+  #marks { grid-area: reading; margin: 6px var(--edge) 6px 23px; }
+  #marks-note { grid-area: side; z-index: 2; border-left: 1px solid var(--dim); padding-left: 22px; border-bottom: 1px solid var(--line); }       /* over the captions and results beside the lanes, never over a lane */
   #choose { grid-area: choose; align-items: end; flex-wrap: nowrap; gap: 28px; padding-block: 8px 16px; }
   #pick-levels { flex: 0 1 380px; }
   #more { margin-left: auto; flex-wrap: nowrap; }
