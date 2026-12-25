@@ -1,5 +1,6 @@
 """The export for the race page: one run's timeline, on toy runs, and the data files of a whole experiment."""
 import json
+import re
 import shutil
 from dataclasses import asdict
 from fractions import Fraction
@@ -413,7 +414,8 @@ def test_the_command_prints_what_it_wrote(folder, tmp_path, capsys, monkeypatch)
 
 # ---- several sets ----------------------------------------------------------------------------
 
-CARDS = {"plain": {"about": ["Nothing.", "At all."], "changed": ["Skill."]}, "hard to choose": {"about": ["Choosing."]}}
+CARDS = {"plain": {"about": ["Nothing.", "At all."], "changed": ["Skill."], "beside": ["So.", "And so."]},
+         "hard to choose": {"about": ["Choosing."]}}
 
 
 @pytest.fixture
@@ -435,6 +437,15 @@ def edit_setups(folder, change):
     exp = json.loads((folder / "experiment.json").read_text())
     exp["setups"] = change(exp["setups"])
     (folder / "experiment.json").write_text(json.dumps(exp))
+
+
+def one_kind(folder):
+    """Leaves the loose tasks alone in a run folder."""
+    exp = json.loads((folder / "experiment.json").read_text())
+    exp["ladders"] = [p for p in exp["ladders"] if "loose" in p]
+    (folder / "experiment.json").write_text(json.dumps(exp))
+    kept = [r for r in lines(folder) if r["kind"] == "loose"]
+    (folder / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in kept))
 
 
 def test_two_folders_become_two_sets(folder, notes, tmp_path):
@@ -474,6 +485,7 @@ def test_a_world_carries_its_card(folder, notes, tmp_path):
               ["best_of_3", "> on short tasks", "single"], ["best_of_3 (checker's pick)", ">", "single_clears_memory"]]
     folders = [world(folder, expect=expect, note="skill, from `2.4` to 3.4."), world(folder, "Hard to choose")]
     edit_setups(folders[0], lambda setups: setups | {"single_clears_memory": setups["single"]})
+    one_kind(folders[0])                                        # as the counts on short tasks need
     out = tmp_path / "out"
     viewer.export(folders, out, tmp_path / "no-page", notes)
     plain, hard = (s["world"] for s in read_data(out / "data" / "sets.js")[1])
@@ -493,9 +505,48 @@ def test_a_world_carries_its_card(folder, notes, tmp_path):
         ("manager", False, "close to", "single", False), ("best_of_3", False, "> on short tasks", "single", False),
         ("best_of_3", True, ">", "single_clears_memory", False)]
     assert plain["pairs"][0] == {"a": {"setup": "single", "ceiling": False},
-                                 "b": {"setup": "best_of_3", "ceiling": False}, "relation": ">"}
+                                 "b": {"setup": "best_of_3", "ceiling": False}, "relation": ">", "compared": False}
     assert len(plain["pairs"]) == len(plain["planted"])
-    assert (hard["note"], hard["changed"]) == (None, None)
+    assert plain["beside"] == ["So.", "And so."]
+    assert (hard["note"], hard["changed"], hard["beside"]) == (None, None, None)
+
+
+def test_a_pair_says_whether_the_scoring_compared_the_two(folder, notes, tmp_path):
+    expect = [["manager", ">", "single"], ["single", "not above", "manager"], ["single", ">", "best_of_3"],
+              ["best_of_3 (checker's pick)", ">", "manager"], ["manager", "close to", "best_of_3"]]
+    of = world(folder, expect=expect)
+
+    def told(contrasts):                                        # of each cell, the baselines `manager` was held against
+        def change(scores):
+            assert len(scores["cells"]) == 2 and all(c["contrasts"] for c in scores["cells"])
+            for cell, baselines in zip(scores["cells"], contrasts):
+                cell["contrasts"] = [{"team": "manager", "baseline": b} for b in baselines]
+        edit_scores(of, change)
+        viewer.export(of, tmp_path / "out", tmp_path / "no-page", notes)
+        return [p["compared"] for p in read_data(tmp_path / "out" / "data" / "sets.js")[1][0]["world"]["pairs"]]
+
+    viewer.export(of, tmp_path / "out", tmp_path / "no-page", notes)            # as the scoring wrote them
+    assert [p["compared"] for p in read_data(tmp_path / "out" / "data" / "sets.js")[1][0]["world"]["pairs"]] == [
+        True, True, False, False, True]
+    assert told([["single"], ["single"]]) == [True, True, False, False, False]  # from the contrasts, not the verdicts
+    with pytest.raises(ValueError, match="one kind of task or budget and not in another"):
+        told([["single"], []])
+
+
+@pytest.mark.parametrize("quiet", [False, True])
+def test_the_index_says_whether_the_checks_mark_single_steps(folder, tmp_path, quiet):
+    """`toy-quiet` calls every piece `ok` and tells only whether the whole passes."""
+    seen = 0
+    for path in (folder / "logs").glob("*.jsonl"):
+        log = [json.loads(line) for line in path.read_text().splitlines()]
+        for e in log:
+            if e["e"] == "check" and e["level"] == "visible":
+                seen += any(status != "ok" for _, status in e["pieces"].values())
+                if quiet:
+                    e["pieces"] = {n: [sha, "ok"] for n, (sha, _) in e["pieces"].items()}
+        path.write_text("".join(json.dumps(e) + "\n" for e in log))
+    assert seen                                                 # the runs have wrong steps for the checks to mark
+    assert exported(folder, tmp_path / "out")[0]["marks"] is not quiet
 
 
 def short_world(work, expect):
@@ -537,6 +588,17 @@ def test_a_pattern_about_short_tasks_carries_the_counts_on_the_first_three_lengt
     assert "short" not in longer
 
 
+@pytest.mark.parametrize("key, more", [("budgets_usd", "1.00"), ("ladders", "ladders/toy-tight.json")])
+def test_counts_on_short_tasks_are_not_pooled_over_kinds_or_budgets(notes, tmp_path, monkeypatch, key, more):
+    monkeypatch.chdir(tmp_path)
+    folder = short_world(tmp_path, [["best_of_3", "> on short tasks", "single"]])
+    exp = json.loads((folder / "experiment.json").read_text())
+    exp[key].append(more)
+    (folder / "experiment.json").write_text(json.dumps(exp))
+    with pytest.raises(ValueError, match="one kind of task and one budget"):
+        viewer.export(folder, tmp_path / "out", tmp_path / "no-page", notes)
+
+
 def test_the_checkers_pick_on_short_tasks_cannot_be_counted(notes, tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     folder = short_world(tmp_path, [["best_of_3 (checker's pick)", "> on short tasks", "single"]])
@@ -569,6 +631,17 @@ def test_the_real_notes_cover_the_real_worlds():
         assert card["planted"] and len(card["pairs"]) == len(card["planted"])
         setups = file["base"]["setups"] | x.get("setups", {})
         assert {p[side]["setup"] for p in card["pairs"] for side in "ab"} <= setups.keys()
+
+
+def test_every_world_the_plain_worlds_note_names_says_what_was_changed():
+    """The note covers them all but the one it leaves out; a world with no note of its own would else export none."""
+    worlds = json.loads((HERE / "configs" / "practice-worlds.json").read_text())["worlds"]
+    told = json.loads(viewer.NOTES.read_text())
+    said = re.search(r"here and in all worlds but `([^`]+)`", worlds["plain"]["note"])
+    assert said and said[1] in worlds
+    for name in worlds.keys() - {said[1]}:
+        card = viewer.card_of({"name": name.capitalize(), "note": None, **worlds[name]}, told)
+        assert card["changed"] and "more likely to get a step right than they were at first" in card["changed"][0], name
 
 
 def test_setups_come_in_showing_order(folder, tmp_path):

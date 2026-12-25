@@ -196,8 +196,24 @@ def pair_of(a: str, relation: str, b: str) -> dict:
     return {"a": side(a), "b": side(b), "relation": relation}
 
 
+def compared(pair: dict, cells: list[dict]) -> bool:
+    """Whether the scoring compared the two setups of `pair`: `cells` of scores.json hold a contrast of them. A
+    checker's pick is in none."""
+    if pair["a"]["ceiling"] or pair["b"]["ceiling"]:
+        return False
+    two = {pair["a"]["setup"], pair["b"]["setup"]}
+    found = {any({c["team"], c["baseline"]} == two for c in cell["contrasts"]) for cell in cells}
+    if len(found) > 1:
+        raise ValueError(f"the scoring compares {' and '.join(sorted(two))} for one kind of task or budget and not in "
+                         f"another")
+    return found == {True}
+
+
 def short_of(pair: dict, index: dict) -> dict:
     """How many runs on the set's short tasks each side of `pair` finished, counted from the rows of its index."""
+    if len(index["kinds"]) > 1 or len(index["budgets"]) > 1:
+        raise ValueError(f"counts on short tasks need one kind of task and one budget, and {index['name']!r} has "
+                         f"{', '.join(index['kinds'])} and ${', $'.join(index['budgets'])}")
     steps = index["levels"][:3]             # three, as `practice.expected` compares the two setups
     ids = [s["id"] for s in index["setups"]]
 
@@ -218,8 +234,12 @@ def card_of(world: dict, notes: dict) -> dict:
         raise ValueError(f"no notes on the world {name!r}")
     if world["note"] and not told.get("changed"):
         raise ValueError(f"the world {name!r} was changed after a first look, and its notes do not say how")
-    return {"about": told["about"], "planted": [planted(*x) for x in world["expect"]], "changed": told.get("changed"),
-            "note": world["note"], "pairs": [pair_of(*x) for x in world["expect"]]}
+    return {"about": told["about"], "planted": [planted(*x) for x in world["expect"]], "beside": told.get("beside"),
+            "changed": told.get("changed"), "note": world["note"], "pairs": [pair_of(*x) for x in world["expect"]]}
+
+
+def cells_of(folder: Path) -> list[dict]:
+    return json.loads((folder / "scores.json").read_text())["cells"]
 
 
 def set_of(folder: Path) -> tuple[dict, dict[tuple, dict]]:
@@ -235,6 +255,7 @@ def set_of(folder: Path) -> tuple[dict, dict[tuple, dict]]:
 
     # of a run done again after being void, the last attempt
     last = {(r["setup"], r["budget_usd"], r["task_id"]): r for r in read_log(folder / "results.jsonl")}
+    marks = False                           # whether a check an agent can see ever called a single step wrong
     runs, cells = [], {}                    # cells: (kind, budget, level) -> task number -> its shard entry
     for r in last.values():
         number = int(r["task_id"].rsplit("-", 1)[1])
@@ -242,8 +263,10 @@ def set_of(folder: Path) -> tuple[dict, dict[tuple, dict]]:
         if number not in tasks:
             task = json.loads((store.TASKS / stems[r["kind"]] / f"{r['task_id']}.json").read_text())
             tasks[number] = {"nodes": nodes_of(task), "runs": {}}
-        tl = rounded(timeline(read_log(folder / "logs" / f"{r['run_id']}.jsonl"), tasks[number]["nodes"],
-                              exp["setups"][r["setup"]]))
+        log = read_log(folder / "logs" / f"{r['run_id']}.jsonl")
+        marks = marks or any(status != "ok" for e in log if e["e"] == "check" and e["level"] == "visible"
+                             for _, status in e["pieces"].values())
+        tl = rounded(timeline(log, tasks[number]["nodes"], exp["setups"][r["setup"]]))
         tasks[number]["runs"][r["setup"]] = tl
         runs.append([setups.index(r["setup"]), kinds.index(r["kind"]), budgets.index(r["budget_usd"]),
                      levels.index(r["steps"]), number, tl["outcome"], tl["standing"], tl["spent"], tl["wall"]])
@@ -255,14 +278,14 @@ def set_of(folder: Path) -> tuple[dict, dict[tuple, dict]]:
     shards = {cell: {"tasks": dict(sorted(cells[cell].items()))} for cell in
               sorted(cells, key=lambda c: (kinds.index(c[0]), budgets.index(c[1]), c[2]))}
     reveal = exp["settings"]["reveal"]      # "hidden" or "given": whether agents see the steps
-    scored = json.loads((folder / "scores.json").read_text())["cells"]
+    scored = cells_of(folder)
     for c in scored:
         if c["reveal"] != reveal:
             print(f"scores left out of the page: {exp['name']}, {c['ladder']}, ${c['budget_usd']}, steps {c['reveal']} "
                   f"(the runs have their steps {reveal})")
     return {
         "name": exp["name"], "simulated": exp["client"]["kind"] == "sim",
-        "reveal": reveal,
+        "reveal": reveal, "marks": marks,
         "setups": [{"id": s, "kind": exp["setups"][s]["kind"]} for s in setups],
         "levels": levels, "kinds": kinds, "budgets": budgets, "runs": runs,
         "races": {"|".join(map(str, cell)): [n for n, t in shard["tasks"].items() if racers <= t["runs"].keys()]
@@ -308,13 +331,16 @@ def export(folders: Path | list[Path], out: Path, page: Path = HERE / "viewer", 
         sets.append(one)
         content[one["id"]] = set_of(folder)
         if world:
-            ran = {s["id"] for s in content[one["id"]][0]["setups"]}
+            index = content[one["id"]][0]
+            ran = {s["id"] for s in index["setups"]}
+            scored = [c for c in cells_of(folder) if c["reveal"] == index["reveal"]]
             for name in (pair[side]["setup"] for pair in one["world"]["pairs"] for side in "ab"):
                 if name not in ran:
                     raise ValueError(f"{folder}: what the world is set up to show names {name!r}, not one of its setups")
             for pair in one["world"]["pairs"]:
+                pair["compared"] = compared(pair, scored)
                 if pair["relation"] == "> on short tasks":
-                    pair["short"] = short_of(pair, content[one["id"]][0])
+                    pair["short"] = short_of(pair, index)
     order = list(told)
     sets.sort(key=lambda x: order.index(x["name"].lower()) if x["world"] else -1)
 
