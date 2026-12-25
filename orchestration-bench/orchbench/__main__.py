@@ -24,6 +24,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--area", choices=["code", "lean", "meter"], help="only this one; without it, all three")
     c = commands.add_parser("practice", help="test the scoring with simulated agents")
     c.add_argument("--quick", action="store_true")
+    c = commands.add_parser("viewer", help="export a scored run folder as the race page")
+    c.add_argument("folder", type=Path)
+    c.add_argument("--out", type=Path, required=True, help="the folder to write the page and its data to")
     a = parser.parse_args(argv)
 
     if a.command == "make-tasks":
@@ -52,6 +55,10 @@ def main(argv: list[str] | None = None) -> int:
     elif a.command == "practice":
         from orchbench.practice import main as practice
         return practice(a.quick)
+    elif a.command == "viewer":
+        from orchbench.viewer import export
+        wrote = export(a.folder, a.out)
+        print(f"{wrote['runs']} runs, {wrote['files']} files, {wrote['bytes']} bytes in {a.out}")
     return 0
 
 

@@ -1,11 +1,15 @@
-"""The export for the race page: one run's timeline, on toy runs."""
+"""The export for the race page: one run's timeline, on toy runs, and the data files of a whole experiment."""
+import json
+import shutil
 from dataclasses import asdict
 from fractions import Fraction
+from pathlib import Path
 
 import pytest
-from toy_run import BEST, MANAGER, SINGLE, Client, right, run, task, wrong
+from toy_run import BEST, HERE, MANAGER, SINGLE, Client, right, run, task, wrong
 
-from orchbench import viewer
+from orchbench import store, viewer
+from orchbench.__main__ import main
 from orchbench.money import dollars
 
 
@@ -148,3 +152,151 @@ def test_nodes_of_a_task_and_of_its_file_agree():
     t = task(4)
     assert viewer.nodes_of(t) == viewer.nodes_of(asdict(t))
     assert viewer.nodes_of(t)[-1] == ("target", ["n01", "n02", "n03"])
+
+
+# ---- a whole run folder ----------------------------------------------------------------------
+
+THREE = ("single", "manager", "best_of_3")
+
+
+@pytest.fixture(scope="module")
+def experiment(tmp_path_factory):
+    """A working folder with one scored experiment: three setups, both toy smoke ladders, two levels each."""
+    work = tmp_path_factory.mktemp("viewer")
+    for name in ("configs", "ladders", "prices"):
+        (work / name).symlink_to(HERE / name)
+    exp = json.loads((HERE / "configs" / "smoke-all.json").read_text())
+    exp = {**exp, "name": "small", "ladders": ["ladders/smoke-toy-loose.json", "ladders/smoke-toy-tight.json"],
+           "budgets_usd": ["0.50"], "cost_steps": [], "setups": {s: exp["setups"][s] for s in THREE}}
+    (work / "exp.json").write_text(json.dumps(exp))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.chdir(work)
+        store.load_task.cache_clear()
+        assert main(["run", "exp.json"]) == 0 and main(["score", "runs/small"]) == 0
+    return work
+
+
+@pytest.fixture
+def folder(experiment, tmp_path, monkeypatch):
+    """A copy of the run folder that a test may change; the tasks are found from the working folder."""
+    monkeypatch.chdir(experiment)
+    return Path(shutil.copytree(experiment / "runs" / "small", tmp_path / "small"))
+
+
+def read_data(path):
+    """-> (key, data) of a data file"""
+    text = path.read_text()
+    assert text.startswith("Race.put(") and text.endswith(");\n")
+    return json.loads(f"[{text[len('Race.put('):-3]}]")
+
+
+def exported(folder, out):
+    """-> (index, shards by key)"""
+    viewer.export(folder, out, page=out / "no-page")
+    data = dict(read_data(p) for p in (out / "data").iterdir())
+    return data.pop("index"), data
+
+
+def lines(folder):
+    return [json.loads(line) for line in (folder / "results.jsonl").read_text().splitlines()]
+
+
+def edit_scores(folder, change):
+    scores = json.loads((folder / "scores.json").read_text())
+    change(scores)
+    (folder / "scores.json").write_text(json.dumps(scores))
+
+
+def test_export_writes_the_index_and_one_shard_per_cell_and_level(folder, tmp_path):
+    out = tmp_path / "out"
+    wrote = viewer.export(folder, out, page=tmp_path / "no-page")
+    files = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
+    assert files == ["data/index.js"] + [f"data/race-{k}-0.50-{n}.js" for k in ("loose", "tight") for n in (3, 6)]
+    assert wrote == {"runs": len(lines(folder)), "files": 5, "bytes": sum((out / f).stat().st_size for f in files)}
+    assert [read_data(out / f)[0] for f in files] == ["index"] + [f"{k}|0.50|{n}" for k in ("loose", "tight") for n in (3, 6)]
+    index, shards = exported(folder, out)
+    assert (index["name"], index["simulated"]) == ("small", True)
+    assert index["setups"] == [{"id": "single", "kind": "single"}, {"id": "manager", "kind": "manager"},
+                               {"id": "best_of_3", "kind": "best_of"}]
+    assert (index["levels"], index["kinds"], index["budgets"]) == ([3, 6], ["loose", "tight"], ["0.50"])
+    shard = shards["tight|0.50|6"]["tasks"]["0"]
+    assert [n for n, _ in shard["nodes"]][-1] == "target" and set(shard["runs"]) == set(THREE)
+    assert shard["runs"]["single"]["run"] == "single__0.50__toy-tight-006-0000" and shard["runs"]["single"]["ev"]
+
+
+def test_times_are_rounded_to_hundredths_and_dollars_to_millionths(folder, tmp_path):
+    _, shards = exported(folder, tmp_path / "out")
+    for shard in shards.values():
+        for t in shard["tasks"].values():
+            for tl in t["runs"].values():
+                times = [tl["wall"]] + [x for e in tl["ev"] for x in (e[1:3] if e[0] == "c" else e[1:2])]
+                money = [tl["cap"], tl["spent"], *tl["fuses"]] + [e[4] for e in tl["ev"] if e[0] == "c"]
+                assert all(x == round(x, 2) for x in times) and all(x == round(x, 6) for x in money)
+
+
+def test_every_run_is_in_the_index_once(folder, tmp_path):
+    index, shards = exported(folder, tmp_path / "out")
+    results = lines(folder)
+    assert len(index["runs"]) == len(results)
+    seen = {}
+    for setup, kind, budget, level, task_no, outcome, standing, spent, wall in index["runs"]:
+        key = f"{index['kinds'][kind]}|{index['budgets'][budget]}|{index['levels'][level]}"
+        seen[index["setups"][setup]["id"], key, task_no] = (outcome, standing, spent, wall)
+        tl = shards[key]["tasks"][str(task_no)]["runs"][index["setups"][setup]["id"]]
+        assert (tl["outcome"], tl["standing"], tl["spent"], tl["wall"]) == (outcome, standing, spent, wall)
+    assert len(seen) == len(results)
+    for r in results:
+        key = f"{r['kind']}|{r['budget_usd']}|{r['steps']}"
+        outcome = 0 if r["status"] == "finished" else {"done": 1, "money": 2}.get(r["stop"], 3)
+        assert seen[r["setup"], key, int(r["task_id"][-4:])][:2] == (outcome, r["steps_standing"])
+
+
+def test_races_list_only_tasks_all_three_kinds_ran(folder, tmp_path):
+    before, _ = exported(folder, tmp_path / "before")
+    assert before["races"]["loose|0.50|3"] == [0, 1, 2, 3, 4]
+    results = lines(folder)
+    gone = next(r for r in results if (r["setup"], r["task_id"]) == ("manager", "toy-loose-003-0002"))
+    (folder / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in results if r != gone))
+    (folder / "logs" / f"{gone['run_id']}.jsonl").unlink()
+    index, shards = exported(folder, tmp_path / "after")
+    assert index["races"] == {**before["races"], "loose|0.50|3": [0, 1, 3, 4]}
+    assert set(shards["loose|0.50|3"]["tasks"]["2"]["runs"]) == {"single", "best_of_3"}
+
+
+def test_scores_are_copied_not_recomputed(folder, tmp_path):
+    def change(scores):
+        loose = scores["cells"][0]
+        loose["setups"]["single"]["wins"] = [1, 2]                  # not what the runs say
+        loose["setups"]["manager"]["fit"] = None
+        scores["cells"].append({**loose, "reveal": "given", "setups": {}, "verdicts": {}})     # not how these runs were
+
+    edit_scores(folder, change)
+    index, _ = exported(folder, tmp_path / "out")
+    cells = json.loads((folder / "scores.json").read_text())["cells"][:2]
+    assert list(index["scores"]) == ["loose|0.50", "tight|0.50"]
+    for cell, got in zip(cells, index["scores"].values()):
+        for s, scored in cell["setups"].items():
+            half = scored["fit"] and {k: scored["fit"]["half"][k] for k in ("steps", "lo", "hi", "state")}
+            assert got["setups"][s] == {"wins": scored["wins"], "runs": scored["runs"], "half": half}
+        assert got["verdicts"] == {s: v["text"] for s, v in cell["verdicts"].items()} and got["verdicts"]
+    assert index["scores"]["loose|0.50"]["setups"]["manager"]["half"] is None
+    assert index["scores"]["loose|0.50"]["setups"]["single"]["wins"] == [1, 2]
+
+
+def test_the_page_is_copied_beside_the_data_when_there_is_one(folder, tmp_path):
+    page, out = tmp_path / "page", tmp_path / "out"
+    for name in ("index.html", "style.css", "js/core.js", "test/core.test.js"):
+        (page / name).parent.mkdir(parents=True, exist_ok=True)
+        (page / name).write_text(name)
+    wrote = viewer.export(folder, out, page=page)
+    assert [(out / n).read_text() for n in ("index.html", "style.css", "js/core.js")] == \
+        ["index.html", "style.css", "js/core.js"]
+    assert not (out / "test").exists() and wrote["files"] == 8
+
+
+def test_the_command_prints_what_it_wrote(folder, tmp_path, capsys):
+    out = tmp_path / "out"
+    assert main(["viewer", str(folder), "--out", str(out)]) == 0
+    files = [p for p in out.rglob("*") if p.is_file()]
+    assert capsys.readouterr().out == (f"{len(lines(folder))} runs, {len(files)} files, "
+                                       f"{sum(p.stat().st_size for p in files)} bytes in {out}\n")
