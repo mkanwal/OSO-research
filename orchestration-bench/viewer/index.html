@@ -29,7 +29,7 @@
 
 <main id="race">
   <section id="card" aria-labelledby="card-name" hidden>
-    <header><h2 id="card-name"></h2><button id="card-close" type="button" aria-label="Close the card of this world">Close</button></header>
+    <header><h2 id="card-name" tabindex="-1"></h2><button id="card-close" type="button" aria-label="Close the card of this world">Close</button></header>
     <p id="card-about"></p>
     <div id="card-setup">
       <ul id="card-planted"></ul>
@@ -87,6 +87,13 @@
 <main id="field" hidden>
   <p id="field-first" hidden></p>
   <div id="field-grid">
+  <section id="set-up" aria-labelledby="set-up-title" hidden>
+    <h2 id="set-up-title">What we set up</h2>
+    <ul></ul>
+    <p id="set-up-honest"></p>
+    <div id="set-up-changed"><h3>Changed after a first look:</h3><p></p></div>
+  </section>
+
   <ul id="key">
     <li><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="12" fill="#e8eefc" opacity=".12"/><circle r="8" fill="#e8eefc" opacity=".2"/><circle r="4.4" fill="#e8eefc"/></svg>Finished</li>
     <li><svg viewBox="-13 -13 26 26" aria-hidden="true"><circle r="4" fill="#5b6681"/><path d="M-4.6-4.6 4.6 4.6M-4.6 4.6 4.6-4.6" stroke="#ff5c5c" stroke-width="1.8" stroke-linecap="round"/></svg>Handed in a wrong answer</li>
@@ -107,12 +114,6 @@
       <button id="as-table" type="button" aria-expanded="false" aria-controls="field-table">Show as a table</button>
     </div>
   </div>
-
-  <section id="set-up" aria-labelledby="set-up-title" hidden>
-    <h2 id="set-up-title">What we set up</h2>
-    <ul></ul>
-    <p></p>
-  </section>
 
   <aside id="field-side">
     <h2>What the scoring says</h2>

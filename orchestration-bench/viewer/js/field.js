@@ -116,15 +116,20 @@
     };
   };
 
-  // Each planted sentence of a world. The scoring has a verdict on a team only, against the setups that have none (the
-  // baselines), and none on a checker's pick. Where it compares the two setups of a sentence, `scores` is null: the
-  // verdict stands with the scoring. Otherwise they are the two setups' score texts, in the order of the sentence.
+  // Each planted sentence of a world, and what stands under it. The scoring has a verdict on a team only, against the
+  // setups that have none (the baselines), and none on a checker's pick. Where it has `compared` the two setups of a
+  // sentence, the verdict stands with the scoring. Otherwise `scores` are the two setups' score texts, in the order of the
+  // sentence. A score is a task length, so a sentence about short tasks has `short` in its place: how many of the runs
+  // at those `steps` finished, as the data has them.
   Race.setUp = (world, { scores, verdicts }) => {
     const row = ({ setup }) => scores.findIndex((s) => s.setup === setup), judged = (side) => verdicts[row(side)] !== null;
     return world.planted.map((sentence, i) => {
-      const { a, b } = world.pairs[i];
-      if (!a.ceiling && !b.ceiling && judged(a) !== judged(b)) return { sentence, scores: null };
-      return { sentence, scores: [a, b].map((side) => ({ ...side, text: scores[row(side)][side.ceiling ? 'ceiling' : 'text'] })) };
+      const { a, b, short = null } = world.pairs[i], compared = !a.ceiling && !b.ceiling && judged(a) !== judged(b);
+      return {
+        sentence, compared,
+        scores: compared || short ? null : [a, b].map((side) => ({ ...side, text: scores[row(side)][side.ceiling ? 'ceiling' : 'text'] ?? 'no score' })),
+        short: short && { steps: `${short.steps.slice(0, -1).join(', ')} and ${short.steps.at(-1)}`, counts: [{ setup: a.setup, ...short.a }, { setup: b.setup, ...short.b }] },
+      };
     });
   };
 
@@ -385,18 +390,26 @@
       point();
     }
 
-    // What we set the world up to show: each sentence, and under one that the scoring has no verdict on, the two scores.
+    // What we set the world up to show: each sentence, and under one that the scoring has no verdict on, the two scores
+    // or, of short tasks, the two counts.
     function setUp(tag) {
-      return Race.setUp(world, f).map(({ sentence, scores }) => make(tag, {}, make('span', { className: 'planted', textContent: sentence }), ...(!scores ? [] : [
-        ' ', make('span', { className: 'unit', textContent: `${UNIT}:` }),
-        ...scores.flatMap((s) => [' ', make('span', { className: 'one' }, called(s.setup), ' ', make('span', { className: 'value', textContent: s.ceiling ? `${PICKED} ${s.text}` : s.text }))]),
-        ' ', make('span', { className: 'none', textContent: 'The scoring makes no comparison of these two.' })])));
+      return Race.setUp(world, f).map(({ sentence, compared, scores, short }) => make(tag, {}, make('span', { className: 'planted', textContent: sentence }),
+        ...(!scores ? [] : [' ', make('span', { className: 'unit', textContent: `${UNIT}:` }),
+          ...scores.flatMap((s) => [' ', make('span', { className: 'one' }, called(s.setup), ' ', make('span', { className: 'value', textContent: s.ceiling ? `${PICKED} ${s.text}` : s.text }))])]),
+        ...(!short ? [] : [' ', make('span', { className: 'short' }, `On tasks of ${short.steps} steps: `,
+          ...short.counts.flatMap(({ setup, wins, runs }, i) => [i ? ', ' : '', called(setup), ` finished ${wins} of ${runs}`]), '.')]),
+        ...(compared ? [] : [' ', make('span', { className: 'none', textContent: 'The scoring makes no comparison of these two.' })])));
     }
 
     function verdicts() {
       $('set-up').hidden = $('field-first').hidden = !world;
       $('set-up').querySelector('ul').replaceChildren(...(world ? setUp('li') : []));
-      $('set-up').lastElementChild.textContent = $('field-first').textContent = world ? honest : '';
+      $('set-up-honest').textContent = $('field-first').textContent = world ? honest : '';
+      const [changed = ''] = world?.changed ?? [], heading = $('set-up-changed').firstElementChild.textContent;
+      $('set-up-changed').hidden = !changed;
+      $('set-up-changed').lastElementChild.textContent = changed;
+      // the keyboard is put on the lights, past the block, so the lights carry its words for a screen reader
+      if (world) canvas.setAttribute('aria-describedby', 'set-up'); else canvas.removeAttribute('aria-describedby');
 
       // of each setup, what the scoring says: the verdict, then its note, which belongs to the verdict
       const said = f.verdicts.map((text, i) => [['verdict', text], ['note', f.notes[i]]].filter(([, words]) => words));
@@ -406,7 +419,8 @@
       const other = f.endings.some((byLevel) => byLevel.some((n) => n[3] > 0)), endings = [FINISHED, WRONG, MONEY, ...(other ? [3] : [])];
       $('key-other').hidden = !other;
       const table = make('table', {},
-        make('caption', {}, `How the runs ended, ${kind} tasks, $${budget} for each team`, ...(world ? [make('strong', { textContent: 'What we set up' }), ...setUp('p'), make('p', { textContent: honest })] : [])),
+        make('caption', {}, `How the runs ended, ${kind} tasks, $${budget} for each team`, ...(world ? [make('strong', { textContent: 'What we set up' }), ...setUp('p'), make('p', { textContent: honest }),
+          ...(changed ? [make('p', { textContent: `${heading} ${changed}` })] : [])] : [])),
         make('thead', {}, make('tr', {}, make('th', { scope: 'col', textContent: 'Steps in the task' }),
           ...index.levels.map((n) => make('th', { scope: 'col', textContent: String(n) })))),
         ...f.lines.map((line, i) => make('tbody', {},
@@ -625,7 +639,7 @@
         [index, world] = [value, of];
         setups = index.setups.map((s) => s.id);
         f = null;                           // laid out anew by `show`
-        Race.choices($('field-kinds'), index.kinds, 'kind', (k) => k[0].toUpperCase() + k.slice(1));
+        Race.choices($('field-kinds'), index.kinds, 'kind', Race.capital);
         Race.choices($('field-budgets'), index.budgets, 'budget', (b) => `$${b}`);
       },
       // `lanes`: the lanes of the race that was open, as [{setup, canvas, box}], each with a run of `task`.

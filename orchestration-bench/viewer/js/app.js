@@ -23,7 +23,6 @@
     return e;
   };
   const key = () => `${now.kind}|${now.budget}|${now.steps}`;      // of the race within its set
-  const capital = (word) => word[0].toUpperCase() + word.slice(1);
 
   const now = { set: '', kind: '', budget: '', steps: 0, task: null, u: 0, playing: false, speed: 1 };
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -329,13 +328,14 @@
     buildLanes();
     $('badge').replaceWith(badge({ id: 'badge', className: 'badge' }));
     Race.choices($('levels'), index.levels, 'steps', String);
-    Race.choices($('kinds'), index.kinds, 'kind', capital);
+    Race.choices($('kinds'), index.kinds, 'kind', Race.capital);
     Race.choices($('budgets'), index.budgets, 'budget', (b) => `$${b}`);
     $('field-note').textContent = `Each light is one recorded run of ${index.simulated ? 'a simulated' : 'an'} agent team. Levels have different numbers of runs.`;
     $('map-note').textContent = index.reveal === 'hidden' ? 'Agents are not shown these steps.' : '';
     all.use(index, world());
     $('see-all').disabled = false;
     $('lanes').inert = $('choose').inert = false;
+    document.body.classList.remove('no-set');
   }
 
   // Takes the set shown so far off the screen, before the next one has come.
@@ -349,7 +349,12 @@
     after = 0;
     told = -Infinity;
     $('problem').hidden = true;
-    $('lanes').inert = $('choose').inert = true;           // the lanes stay, empty, so that nothing jumps
+    $('lanes').inert = $('choose').inert = true;           // the lanes stay, empty and without names, so that nothing jumps
+    for (const l of lanes) {
+      l.choice.replaceChildren();
+      l.row.name.textContent = '';
+      for (const e of [l.el, l.open]) e.removeAttribute('aria-label');
+    }
     $('about').textContent = $('which').textContent = '';
     caption();
     app.pause();
@@ -417,7 +422,7 @@
 
   const app = Race.app = {
     // Shows a set of runs, the practice run or a world, with its first race. The first time a world is chosen its card
-    // opens, and the race waits at its start. Settles when the race is there, or the page has said that it is not.
+    // opens, with the keyboard on its name, and the race waits at its start. Settles when the race is there, or the page has said that it is not.
     async set(id) {
       const chosen = sets.find((s) => s.id === id);
       if (!chosen) throw new Error(`no set ${id}`);
@@ -430,6 +435,7 @@
       if (chosen.world) fillCard(chosen);
       showCard(!!chosen.world && !met.has(id));
       met.add(id);
+      if (!$('card').hidden) $('card-name').focus({ preventScroll: true });
       scrollTo(0, 0);
       let value;
       try {
@@ -437,7 +443,7 @@
       } catch {
         if (turn !== asked) return;
         dropLanes();
-        for (const group of ['levels', 'kinds', 'budgets']) $(group).replaceChildren();
+        document.body.classList.add('no-set');
         fail('These runs could not be loaded.');
         return;
       }
@@ -451,7 +457,11 @@
     play() {
       if (failed && !index) { app.set(now.set); return; }                          // try once more, and play it
       if (failed) app.open(now.kind, now.budget, now.steps, now.task);
-      if (!$('card').hidden) showCard(false);
+      if (!$('card').hidden) {
+        const reading = $('card').contains(document.activeElement);
+        showCard(false);
+        if (reading) $('play').focus({ preventScroll: true });      // the keyboard was on what is now gone
+      }
       if (now.u >= 1) { now.u = 0; after = 0; }
       now.playing = true;
       before = performance.now();

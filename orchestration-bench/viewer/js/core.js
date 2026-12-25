@@ -50,6 +50,8 @@ var Race = globalThis.Race || (globalThis.Race = {});
     for (const b of group.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.value === String(value)));
   };
 
+  Race.capital = (word) => word.slice(0, 1).toUpperCase() + word.slice(1);
+
   Race.clamp = (x, low, high) => Math.min(high, Math.max(low, x));
 
   // A time as m:ss, rounded down: the one way the page writes a time. The slack is for a share of a run times its

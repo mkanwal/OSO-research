@@ -101,6 +101,9 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 .bad .words::before, .result.bad::before { content: '✕'; font-weight: 700; margin-right: 6px; }
 .bad .words, .result.bad { color: var(--bad); }
 .missing { z-index: 1; position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 16px; }
+.who:empty { visibility: hidden; }          /* the next set's lanes have no names yet */
+/* A set whose runs could not be loaded: only what still works, the choice of a world and Play, which tries again. */
+.no-set :is(#clock, #lanes, #side, #reading, #track, #speed, #choose) { display: none; }
 .no-run .open { pointer-events: none; visibility: hidden; }
 .close, .sim { display: none; }
 .nearest, #more button { border: 1px solid var(--line); background: var(--bg); }
@@ -181,10 +184,13 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
 #set-up { margin: 10px var(--edge) 14px; padding: 12px 14px; }
 #set-up ul { list-style: none; padding: 0; margin-top: 4px; }
 #set-up li + li { margin-top: 10px; }
-#set-up :is(.planted, .unit, .one, .none) { display: block; }
-#set-up .unit { margin-top: 4px; }
+#set-up :is(.planted, .unit, .one, .short, .none) { display: block; }
+#set-up :is(.unit, .short) { margin-top: 4px; }
+:is(#set-up, #field-table caption) .short .name { margin-right: 0; }
 #set-up :is(.unit, .none) { color: var(--dim); }
 #set-up > p { margin-top: 12px; padding-top: 10px; border-top: 1px dashed var(--line); }
+#set-up-changed { margin-top: 10px; }
+#set-up h3 { font: 500 15px/1.35 var(--label); color: var(--dim); }
 #set-up .name, #field-table caption .name { margin-right: 4px; font-family: var(--label); }
 #field-note { font: 400 15px/1.4 var(--text); }
 #under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 4px var(--edge) 10px; }
@@ -213,7 +219,7 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
 #field-table caption :is(strong, p) { display: block; white-space: normal; max-width: min(620px, calc(100vw - 2 * var(--edge))); color: var(--ink); }
 #field-table caption strong { margin-top: 10px; font: 600 16px/1.4 var(--label); }
 #field-table caption p { margin-bottom: 6px; }
-#field-table caption :is(.planted, .unit, .one, .none) { display: block; }
+#field-table caption :is(.planted, .unit, .one, .short, .none) { display: block; }
 #field-table :is(th, td) { text-align: left; font-weight: 400; padding: 3px 16px 3px 0; }
 #field-table :is(thead th, [scope="rowgroup"]) { padding-top: 8px; border-top: 1px solid var(--line); }
 #field-table .said { white-space: normal; min-width: 420px; }
@@ -239,6 +245,9 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   .lane.focus footer { padding-block: 10px; }
   .lane.focus #caption { padding: 8px var(--edge) 0; border-top: 1px solid var(--line); }
   .focusing #transport { position: fixed; inset: auto 0 0; z-index: 4; height: 56px; }
+  #field-grid { display: flex; flex-direction: column; }
+  #set-up { order: 1; }                     /* seen beside what the scoring says, below; read before the lights and the scores */
+  #field-side { order: 2; }
   #plot { border-top: 1px solid var(--line); }
   .stay { left: 16px; }
   #key #key-line { display: block; }                       /* its text runs on under its mark, which saves a line above the lights */

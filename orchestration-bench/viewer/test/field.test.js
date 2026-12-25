@@ -266,13 +266,27 @@ test('what we set up stands beside the scores where the scoring does not compare
   const pair = (a, b) => ({ a, b, relation: '>' });
   const said = Race.setUp({ planted: ['one', 'two', 'three', 'four'], pairs: [pair(side('b'), side('a')), pair(side('a'), side('b')), pair(side('c'), side('a')), pair(side('c', true), side('c'))] }, f);
   assert.deepEqual(said, [
-    { sentence: 'one', scores: null },                  // b has a verdict, against a and c
-    { sentence: 'two', scores: null },
-    { sentence: 'three', scores: [{ ...side('c'), text: '6.0 (4.0 to 8.0)' }, { ...side('a'), text: '4.3 (3.0 to 6.0)' }] },
-    { sentence: 'four', scores: [{ ...side('c', true), text: '30.0 (9.0 to above 40)' }, { ...side('c'), text: '6.0 (4.0 to 8.0)' }] },
+    { sentence: 'one', compared: true, scores: null, short: null },                  // b has a verdict, against a and c
+    { sentence: 'two', compared: true, scores: null, short: null },
+    { sentence: 'three', compared: false, short: null, scores: [{ ...side('c'), text: '6.0 (4.0 to 8.0)' }, { ...side('a'), text: '4.3 (3.0 to 6.0)' }] },
+    { sentence: 'four', compared: false, short: null, scores: [{ ...side('c', true), text: '30.0 (9.0 to above 40)' }, { ...side('c'), text: '6.0 (4.0 to 8.0)' }] },
   ]);
   // a team's own ceiling has no verdict either, and two teams are not compared with one another
   index.scores['loose|0.50'].verdicts.c = 'as stored';
   const g = Race.fieldLayout(index, 'loose', '0.50', ['a', 'b', 'c'], 700, 300);
   assert.deepEqual(Race.setUp({ planted: ['x', 'y'], pairs: [pair(side('c', true), side('a')), pair(side('b'), side('c'))] }, g).map((x) => x.scores !== null), [true, true]);
+});
+
+test('a sentence about short tasks has the counts of its data, not the scores, which are task lengths', () => {
+  const index = small([half(4.26, 3.04, 5.96, 'on'), half(5, 0, 20, 'on', false)]);
+  index.setups.push({ id: 'c', kind: 'best_of' });
+  index.scores['loose|0.50'].setups.c = { wins: [1, 1, 1], runs: [5, 5, 5], half: half(6, 4, 8, 'on') };
+  const f = Race.fieldLayout(index, 'loose', '0.50', ['a', 'b', 'c'], 700, 300), side = (setup, ceiling = false) => ({ setup, ceiling });
+  const short = { steps: [3, 5, 8], a: { wins: 7, runs: 9 }, b: { wins: 2, runs: 11 } };
+  const [one, two] = Race.setUp({ planted: ['x', 'y'], pairs: [{ a: side('c'), b: side('a'), relation: '> on short tasks', short }, { a: side('b'), b: side('a'), relation: '> on short tasks', short }] }, f);
+  assert.deepEqual(one, { sentence: 'x', compared: false, scores: null, short: { steps: '3, 5 and 8', counts: [{ setup: 'c', wins: 7, runs: 9 }, { setup: 'a', wins: 2, runs: 11 }] } });
+  assert.equal(two.compared, true);                     // so the page does not say that the scoring makes no comparison
+  // the pick of a setup whose ceiling was not measured
+  const [pick] = Race.setUp({ planted: ['z'], pairs: [{ a: side('c', true), b: side('c'), relation: '>' }] }, f);
+  assert.equal(pick.scores[0].text, 'no score');
 });

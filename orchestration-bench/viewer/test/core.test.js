@@ -47,3 +47,7 @@ test('playback takes 30 to 40 seconds, longer for longer runs', () => {
   assert.equal(Race.clock(625), 32.5);
   assert.equal(Race.clock(1e6), 40);
 });
+
+test('a word with a capital letter', () => {
+  assert.deepEqual(['loose', 'a b', ''].map(Race.capital), ['Loose', 'A b', '']);
+});

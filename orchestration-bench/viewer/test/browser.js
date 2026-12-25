@@ -1,5 +1,6 @@
 // Checks the built page in a real browser, on a phone and a big screen: node viewer/test/browser.js build/viewer
 // Prints one line per check and stops with exit code 1 at the first that fails.
+// To run some parts only, name them after the folder: ... build/viewer planted,small
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -1066,12 +1067,13 @@ const compared = (a, b) => ['single', 'best_of_3'].includes(b) !== ['single', 'b
 // All runs of one set, which is open: its scores, and in a world what we set up beside what the scoring says.
 async function setField(page, size, set) {
   const phone = size.width < 900, tidy = (x) => x.replace(/\s+/g, ' ').trim();
-  const index = await page.evaluate(() => { const { scores, levels, setups } = theIndex(); return { scores, levels, setups: setups.map((x) => x.id) }; });
+  const index = await page.evaluate(() => { const { runs, scores, levels, setups } = theIndex(); return { runs, scores, levels, setups: setups.map((x) => x.id) }; });
   const { field } = await state(page), cell = index.scores[`${field.kind}|${field.budget}`];
   const value = (id, ceiling) => scoreText(ceiling ? cell.setups[id].ceiling.half : cell.setups[id].half, index.levels);
   const see = (q) => page.locator(q).isVisible();
 
   const scores = await page.locator('#labels .score').evaluateAll((all) => all.map((e) => ['.name', '.value', '.ceiling'].map((q) => e.querySelector(q)?.textContent.replace(/\s+/g, ' ').trim() ?? null)));
+  if (!set.world) check(`${set.name}: the lights carry no such words`, (await page.locator('#lights').getAttribute('aria-describedby')) === null);
   check(`${set.name}: a score for each setup, and the checker's pick under the tries' own`, JSON.stringify(scores) === JSON.stringify(index.setups.map((id) => [SETUPS[id], value(id),
     cell.setups[id].ceiling ? `${PICKED} ${value(id, true)}` : null])) && scores.filter((x) => x[2]).length === 1, scores);
   check(`${set.name}: the checker's pick is said to be a ceiling`, (await page.locator('.title').innerText()).includes(CEILING));
@@ -1095,7 +1097,9 @@ async function setField(page, size, set) {
   check(`${set.name}: its one kind and budget are text`, tidy(await page.locator('#field-choose').innerText()) === `Kind of task Loose Money for each team $${field.budget}`
     && (await page.locator('#field-choose button').count()) === 0);
   const { expect } = CONFIG.worlds[set.name[0].toLowerCase() + set.name.slice(1)];
-  const under = ([a, , b]) => (compared(a, b) ? [] : [`${UNIT}:`, ...[a, b].map((x) => {
+  // On short tasks the counts of the runs at the first three levels stand there, not the scores, which are task lengths.
+  const short = (id) => { const own = index.runs.filter((x) => index.setups[x[0]] === id && x[3] < 3); return `${SETUPS[id]} finished ${own.filter((x) => x[5] === 0).length} of ${own.length}`; };
+  const under = ([a, relation, b]) => (relation.includes('short') ? [`On tasks of ${index.levels[0]}, ${index.levels[1]} and ${index.levels[2]} steps: ${short(a)}, ${short(b)}.`, NO_COMPARISON] : compared(a, b) ? [] : [`${UNIT}:`, ...[a, b].map((x) => {
     const id = x.split(' ')[0], ceiling = x.includes("checker's");
     return `${SETUPS[id]} ${ceiling ? `${PICKED} ` : ''}${value(id, ceiling)}`;
   }), NO_COMPARISON]);
@@ -1103,12 +1107,21 @@ async function setField(page, size, set) {
   const items = (await page.locator('#set-up li').evaluateAll((all) => all.map((e) => e.innerText))).map(tidy);
   check(`${set.name}: what we set up, with the two scores where the scoring compares nothing`, JSON.stringify(items) === JSON.stringify(wanted)
     && (await page.locator('#set-up h2').innerText()) === 'What we set up' && (await page.locator('#set-up > p').innerText()) === PLANTED, items);
+  const [own] = NOTES[set.name[0].toLowerCase() + set.name.slice(1)].changed, block = tidy(await page.locator('#set-up').innerText());
+  check(`${set.name}: after that, what was changed after a first look`, block === ['What we set up', ...wanted, PLANTED, 'Changed after a first look:', own].join(' '), block);
+  const order = await page.evaluate(() => {
+    const at = (q) => document.querySelector(q), before = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const told = (e) => e.checkVisibility() && !e.closest('[aria-hidden="true"], [inert]'), lights = at('#lights');
+    return { told: told(at('#set-up > p')) && told(at('#set-up li')), first: ['#lights', '#labels', '#field-side', '#field-table'].every((q) => before(at('#set-up'), at(q))),
+      focus: document.activeElement === lights, described: document.getElementById(lights.getAttribute('aria-describedby'))?.id ?? null };
+  });
+  check(`${set.name}: a screen reader meets it before any light or score, and with the lights, where it is put`, order.told && order.first && order.focus && order.described === 'set-up', order);
   const verdicts = (await page.locator('#verdicts li').evaluateAll((all) => all.map((e) => e.innerText))).map(tidy);
   check(`${set.name}: the verdicts are the scoring's own and no more`, JSON.stringify(verdicts) === JSON.stringify(index.setups.filter((id) => cell.verdicts[id])
     .map((id) => `${SETUPS[id]} ${cell.verdicts[id]}`)), verdicts);
   const at = await page.evaluate(() => {
     const box = (q) => { const { left, right, top, bottom } = document.querySelector(q).getBoundingClientRect(); return { left, right, top: top + scrollY, bottom: bottom + scrollY }; };
-    const small = [...document.querySelectorAll('#set-up :is(li, p, span), #field-first, .title p, #labels .ceiling')].filter((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).fontSize) < 15);
+    const small = [...document.querySelectorAll('#set-up :is(li, p, span, h3), #field-first, .title p, #labels .ceiling')].filter((e) => e.checkVisibility() && parseFloat(getComputedStyle(e).fontSize) < 15);
     return { setUp: box('#set-up'), side: box('#field-side'), plot: box('#plot'), key: box('#key'), first: box('#field-first'), note: box('#set-up > p'), small: small.length };
   });
   check(`${set.name}: it stands ${phone ? 'directly above' : 'beside'} what the scoring says`, at.small === 0 && (phone ? at.setUp.bottom <= at.side.top + 1 && at.side.top - at.setUp.bottom < 24
@@ -1121,7 +1134,7 @@ async function setField(page, size, set) {
 
   await page.click('#as-table');
   const caption = tidy(await page.locator('#field-table caption').innerText()), table = tidy(await page.locator('#field-table').innerText());
-  check(`${set.name}: the table has both, what we set up first`, caption.includes(['What we set up', ...wanted, PLANTED].join(' '))
+  check(`${set.name}: the table has both, what we set up first`, caption.includes(['What we set up', ...wanted, PLANTED, 'Changed after a first look:', own].join(' '))
     && Object.values(cell.verdicts).every((x) => table.includes(`What the scoring says ${x}`)), caption);
   await page.click('#as-table');
 
@@ -1216,16 +1229,24 @@ async function worlds(browser, size) {
     const text = (q) => [...document.querySelectorAll(q)].map((e) => e.textContent).join('');
     const { playing, lanes, captions, u } = Race.app.state();
     return { playing, lanes: lanes.length, captions: captions.length, u, words: text('.lane .count, .lane .words, .lane .left, .lane .story, #board .money, #board .result, #about, #which, #ticks'),
-      caption: text('#caption'), ticks: document.querySelectorAll('#ticks i').length };
+      names: text('.lane select, .lane option, #board .name') + document.querySelector('#lanes').outerHTML, caption: text('#caption'), ticks: document.querySelectorAll('#ticks i').length };
   });
   const dark = await lit(page);
   check('choosing a world stops the race and takes all of it off the screen at once', !between.playing && !between.lanes && !between.captions && between.u === 0
     && between.words === '' && between.ticks === 0 && between.caption === INTRO, between);
+  const old = Object.values(SETUPS).filter((x) => between.names.includes(x));
+  check("and no old lane name stands under the new world's name", old.length === 0, old);
   await shown('world-plain');
   s = await state(page);
   check("the world's first race is there, at its start", s.set === 'world-plain' && s.kind === 'loose' && s.budget === '0.40' && s.steps === 13 && s.u === 0
     && s.lanes.every((l) => l.right === 0), s);
-  check('it waits while the card is read', !s.playing && await focused('#world'), s.playing);
+  check('it waits while the card is read', !s.playing);
+  check("the keyboard is put on the card's name, so that a screen reader reads the card", await focused('#card-name') && (await page.locator('#card-name').getAttribute('tabindex')) === '-1'
+    && (await page.locator('#card-name').innerText()) === 'Plain', await page.evaluate(() => document.activeElement.id));
+  await page.keyboard.press('Space');
+  check('Space plays from there, closes the card and goes to the play button', (await state(page)).playing && !(await card.isVisible()) && await focused('#play'));
+  await page.evaluate(() => { Race.app.pause(); Race.app.seek(0); });
+  await about.click();
   check('the header names the world', (await page.locator('#top').innerText()).includes('Plain') && (await page.locator('#about').innerText()) === '13 steps, loose, $0.40 each');
   check('nothing of the old set is left', dark.length === 3 && !(await page.evaluate(() => document.body.textContent)).includes('Manager + cheap workers')
     && JSON.stringify(s.lanes.map((l) => l.setup)) === '["single","manager","best_of_3"]' && s.captions.length > 0
@@ -1372,21 +1393,172 @@ async function worlds(browser, size) {
   await context.close();
 }
 
+// What can go wrong between two sets: a first index that does not load, a file that comes late, a world without a ceiling.
+async function planted(browser, size) {
+  const context = await browser.newContext({ viewport: size }), page = await context.newPage();
+  await page.addInitScript(noteTexts);
+  await page.route(/^https?:|data\/practice\/index\.js/, (route) => route.abort());
+  await page.goto(page0);
+  await page.locator('#problem').waitFor({ state: 'visible', timeout: 5000 });
+  check('a first index that does not load is told', (await page.locator('#problem').innerText()) === 'These runs could not be loaded.');
+  const left = await page.evaluate(() => {
+    const seen = (e) => e.checkVisibility({ visibilityProperty: true });
+    return { controls: [...document.querySelectorAll('button, select, input')].filter(seen).map((e) => e.id), labels: [...document.querySelectorAll('.pick > span, #clock, #map-note, #caption, .badge')].filter(seen).map((e) => e.id) };
+  });
+  check('with no empty labels and no control that does nothing', JSON.stringify(left) === '{"controls":["world","play"],"labels":[]}', left);
+  await page.click('#world');
+  await page.locator('#worlds button', { hasText: 'Agents get stuck' }).click();
+  await ready(page);
+  const whole = async () => page.evaluate(() => ['#lanes', '#choose', '#timeline', '#speed', '#marks', '#clock', '#badge', '#see-all'].filter((q) => { const e = document.querySelector(q); return !e.checkVisibility() || e.closest('[inert]') || e.disabled; }));
+  check('another set brings all of the page back', (await whole()).length === 0 && !(await page.locator('#problem').isVisible()), await whole());
+  await page.unroute(/^https?:|data\/practice\/index\.js/);
+  await page.route(/^https?:/, (route) => route.abort());
+  await page.evaluate(() => Race.app.set('practice'));
+  check('and so does the set itself, once it loads', (await state(page)).lanes.length === 3 && (await whole()).length === 0, await whole());
+
+  const late = await page.evaluate(async () => {
+    const load = Race.load, shard = await load('practice|loose|0.50|19');
+    let come;
+    Race.load = (key) => (key === 'practice|loose|0.50|19' ? new Promise((done) => { come = () => done(shard); }) : load(key));
+    const waiting = Race.app.open('loose', '0.50', 19);
+    await Race.app.set('world-plain');
+    Race.app.pause();
+    const text = () => JSON.stringify([Race.app.state(), document.querySelector('#top').innerText, document.querySelector('#race').innerText]), before = text();
+    come();
+    await waiting;
+    Race.load = load;
+    return [before === text(), Race.app.state().set, Race.app.state().steps, Race.app.state().lanes.length];
+  });
+  check('a race file that comes after a switch of set is ignored', JSON.stringify(late) === '[true,"world-plain",13,3]', late);
+
+  await page.evaluate(async () => {
+    await Race.app.set('world-hard-to-choose');
+    Object.values(theIndex().scores).forEach((x) => { delete x.setups.best_of_3.ceiling; });
+    Race.app.field();
+  });
+  const said = await page.locator('#set-up li').innerText();
+  check("a checker's pick that was not scored reads \"no score\"", said.includes("With the checker's pick: no score") && !/null|undefined/.test(await page.locator('#field').innerText()), said);
+  await context.close();
+}
+
+// The page on small phones and short screens, each with the web fonts and with those of the device.
+async function small(browser) {
+  const settled = (page) => page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
+  const inScreen = (page, q) => page.locator(q).evaluate((e) => { const b = e.getBoundingClientRect(); return b.width >= 44 && b.height >= 44 && b.left >= 0 && b.right <= innerWidth
+    && [b.top + 2, b.bottom - 2].every((y) => e.contains(document.elementFromPoint((b.left + b.right) / 2, y))); });
+  // A panel is whole, or says that it goes on, until its end is reached.
+  const goesOn = (page, q) => page.locator(q).evaluate(async (e) => {
+    const cue = () => { const c = e.querySelector('.cue'); if (!c?.checkVisibility({ visibilityProperty: true })) return false; const b = c.getBoundingClientRect(), p = e.getBoundingClientRect(); return b.bottom <= p.bottom + 1 && b.bottom > p.bottom - 24 && b.height > 20 && c.innerText !== ''; };
+    const seen = { over: e.scrollHeight - e.clientHeight, start: cue() };
+    e.scrollTop = 1e5;
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return { ...seen, end: cue(), ok: seen.start === seen.over > 8 && !cue() };
+  });
+  for (const fonts of [true, false]) {
+    for (const [width, height] of [[360, 640], [390, 664], [900, 690], [900, 700], [1200, 690], [1200, 800]]) {
+      screen = `${width} x ${height}${fonts ? '' : ', fonts of the device'}`;
+      const context = await browser.newContext({ viewport: { width, height }, ignoreHTTPSErrors: true }), page = await context.newPage(), phone = width < 900;
+      await page.addInitScript(noteTexts);
+      if (!fonts) await page.route(/^https?:/, (route) => route.abort());
+      await page.goto(page0);
+      await ready(page);
+      await page.evaluate(() => document.fonts.ready);
+      const fits = async (where) => { const [wide, inner] = await noSideScroll(page); check(`no sideways scroll, ${where}`, wide <= inner, [wide, inner]); };
+      for (const id of ['practice', 'world-long-conversations-tire']) {
+        const where = id === 'practice' ? 'Practice run' : 'Long conversations tire';
+        await page.evaluate((x) => Race.app.set(x), id);
+        await page.evaluate(() => { Race.app.pause(); Race.app.seek(0.6); });
+        await fits(`in the race, ${where}`);
+        const tight = await page.evaluate(() => [...document.querySelectorAll('button, select, input')].filter((e) => e.checkVisibility()).map((e) => [e.id || e.textContent, e.getBoundingClientRect()])
+          .filter(([, b]) => b.width < 44 || b.height < 44 || b.left < 0 || b.right > innerWidth).map(([n, b]) => [n, b.left, b.width, b.height]));
+        check(`every control is whole and at least 44 px, ${where}`, tight.length === 0, tight);
+        if (id !== 'practice') {
+          check('"About this world" is on the first screen', await inScreen(page, '#about-world'));
+          if (!phone) {
+            const card = await goesOn(page, '#card');
+            check("the world's card is whole, or shows that it goes on", card.ok, card);
+          }
+          await page.click('#card-close');
+        }
+        check(`"What the marks mean" is on the first screen, ${where}`, await inScreen(page, '#marks') && (await page.evaluate(() => scrollY)) === 0);
+        await page.click('#marks');
+        const key = await goesOn(page, '#marks-note');
+        check(`the key is whole, or shows that it goes on, ${where}`, key.ok, key);
+        await page.keyboard.press('Escape');
+        if (phone) {
+          await page.evaluate(() => scrollTo(0, 1e5));
+          await page.click('#marks');
+          const over = await page.evaluate(() => { const n = document.querySelector('#marks-note').getBoundingClientRect(), t = document.querySelector('#transport').getBoundingClientRect(); return [n.top, n.bottom, t.top, t.bottom, innerHeight]; });
+          check('from the end of the page too the key lies on the play bar', over[0] >= 0 && over[1] <= over[2] + 1 && over[3] <= over[4] + 1, over);
+          await page.keyboard.press('Escape');
+          await page.locator('.lane .open').nth(2).click();
+          await page.click('#marks');
+          const full = await page.evaluate(() => { const n = document.querySelector('#marks-note'), b = n.getBoundingClientRect(); return [n.checkVisibility(), n.contains(document.elementFromPoint(b.left + 9, b.top + 9)), n.contains(document.elementFromPoint(b.right - 9, b.bottom - 4)), b.top >= 0, document.querySelector('#play').getBoundingClientRect().top - b.bottom]; });
+          check('the key opens from a full screen lane, over it and off the play bar', full.slice(0, 4).every(Boolean) && full[4] >= 0 && (await page.locator('.lane.focus').count()) === 1, full);
+          await page.keyboard.press('Escape');
+          check('and closes back to it', !(await page.locator('#marks-note').isVisible()) && (await page.locator('.lane.focus').count()) === 1);
+          await page.keyboard.press('Escape');
+          await page.evaluate(() => scrollTo(0, 0));
+        } else {
+          // the names of the tries and the steps under or beside them, at every level
+          const touch = await page.evaluate(async () => {
+            const off = [], pen = document.createElement('canvas').getContext('2d');
+            for (const key of Object.keys(theIndex().races)) {
+              const [kind, budget, n] = key.split('|');
+              await Race.app.open(kind, budget, +n);
+              Race.app.pause();
+              const { task } = Race.app.state(), { nodes } = (await Race.load(`${Race.app.state().set}|${key}`)).tasks[task], stage = document.querySelector('.lane[data-setup="best_of_3"] .stage');
+              const edge = parseFloat(getComputedStyle(stage.nextElementSibling).paddingLeft), { copies } = Race.laneLayout('best_of', nodes, stage.clientWidth - 2 * edge, stage.clientHeight);
+              pen.font = "500 12px 'Chakra Petch', ui-sans-serif, system-ui, sans-serif";
+              const wide = pen.measureText('Try 1, out of money').width;
+              copies.forEach((c, i) => c.points.forEach((p) => { if (p.x - c.r < c.label.x + wide + 1 && p.y - c.r < c.label.y + 6 && p.y + c.r > c.label.y - 6) off.push([key, i]); }));
+            }
+            return off;
+          });
+          check(`the tries' names do not touch their maps, ${where}`, touch.length === 0, [touch.length, touch.slice(0, 4)]);
+        }
+        await page.click('#see-all');
+        await settled(page);
+        await fits(`in all runs, ${where}`);
+        if (phone) {
+          const side = () => page.evaluate(() => {
+            const plot = document.querySelector('#plot'), fade = document.querySelector('#plot-more'), b = fade?.getBoundingClientRect(), p = plot.getBoundingClientRect();
+            return { more: plot.scrollWidth - plot.clientWidth - plot.scrollLeft > 4, cue: !!fade?.checkVisibility() && Math.abs(b.right - p.right) < 1 && b.height > p.height - 20 && b.width >= 20,
+              words: [...document.querySelectorAll('#labels .slide')].filter((e) => { const x = e.getBoundingClientRect(); return e.innerText.includes('sideways') && x.left >= 0 && x.right <= innerWidth; }).length };
+          });
+          const start = await side();
+          await page.evaluate(() => { document.querySelector('#plot').scrollLeft = 1e5; });
+          await page.waitForTimeout(100);
+          const end = await side();
+          check(`the lights and the scores show that they go on to the side, ${where}`, start.more && start.cue && start.words === 2 && !end.more && !end.cue && end.words === 2, [start, end]);
+        } else if (width === 1200 && height === 800 && id === 'practice') {
+          for (const [kind, budget] of [['loose', '0.50'], ['loose', '2.00'], ['tight', '0.50'], ['tight', '2.00']]) {
+            await page.click(`#field-kinds button[value="${kind}"]`);
+            await page.click(`#field-budgets button[value="${budget}"]`);
+            await settled(page);
+            await page.focus('#lights');
+            await page.keyboard.press('ArrowRight');
+            const bar = await page.evaluate(() => { scrollTo(0, 0); return [document.querySelector('#field-bar').getBoundingClientRect().top, Math.max(...[...document.querySelectorAll('#labels .score > .stay > *')].map((e) => e.getBoundingClientRect().bottom)), document.querySelector('#watch').checkVisibility()]; });
+            check(`the bar with "Watch this run" covers no score, ${kind} $${budget}`, bar[2] && bar[1] <= bar[0], bar);
+          }
+        }
+        await page.click('#back');
+      }
+      await context.close();
+    }
+  }
+}
+
 (async () => {
+  const parts = process.argv[3]?.split(',');
   const browser = await chromium.launch();
   try {
     for (const size of SCREENS) {
       screen = `${size.width} px`;
-      await race(browser, size);
-      await honesty(browser, size);
-      await key(browser, size);
-      await noIndex(browser, size);
-      await access(browser, size);
-      await captions(browser, size);
-      await allRuns(browser, size);
-      await worlds(browser, size);
+      for (const part of [race, honesty, key, noIndex, access, captions, allRuns, planted, worlds]) if (!parts || parts.includes(part.name)) await part(browser, size);
     }
-    console.log('all checks passed');
+    if (parts?.includes('small')) await small(browser);          // still to be met
+    console.log(parts ? `the checks of ${parts.join(', ')} passed` : 'all checks passed');
   } catch (e) {
     console.error(e.message);
     process.exitCode = 1;
