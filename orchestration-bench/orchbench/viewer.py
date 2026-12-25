@@ -245,7 +245,8 @@ def scores_of(cell: dict, levels: list[int]) -> dict:
 
     return {"setups": {s: scored(x) for s, x in cell["setups"].items()},
             "verdicts": {s: v["text"] for s, v in cell["verdicts"].items()},
-            "notes": {s: x["notes"] for s, x in cell["setups"].items()}}
+            "notes": {s: x["notes"] for s, x in cell["setups"].items()},
+            "tasks": {k: cell["tasks"][k] for k in ("state", "why")}}      # whether the tasks are sound
 
 
 def planted(a: str, relation: str, b: str) -> str:
@@ -313,15 +314,17 @@ def words(items: list, last: str) -> str:
 
 
 def info_of(name: str, index: dict) -> dict:
-    """What the page says of a set of runs on real tasks: our notes, with the facts counted from its index."""
-    told = json.loads(SET_NOTES.read_text())
+    """What the page says of a set of runs on real tasks: our notes, with the facts counted from its index. `about` leads
+    on its card, `more` comes after a press, and `over_scores`, a sentence or None, stands over the scores."""
+    told = json.loads(SET_NOTES.read_text())[name]
     each = Counter(tuple(r[:4]) for r in index["runs"]).values()         # runs of a setup, kind, budget and length
     least, most, setups = min(each), max(each), len({r[0] for r in index["runs"]})
     facts = {"steps": words([index["levels"][i] for i in sorted({r[3] for r in index["runs"]})], "or"),
              "budgets": words([f"${x}" for x in index["budgets"]], "and"),
              "runs": f"{least} to {most} runs" if least < most else f"{most} run{'s' * (most > 1)}",
              "all": len(index["runs"]), "setups": f"the {COUNTS.get(setups, setups)} setups" if setups > 1 else "one setup"}
-    return {"about": [x.format(**facts) for x in told[name]], "made": MADE}
+    return {**{part: [x.format(**facts) for x in told[part]] for part in ("about", "more")}, "made": MADE,
+            "over_scores": told["over_scores"]}
 
 
 def real_of(folder: Path) -> str | None:

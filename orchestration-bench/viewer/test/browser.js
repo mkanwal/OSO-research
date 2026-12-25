@@ -1048,7 +1048,7 @@ async function allRuns(browser, size) {
     && JSON.stringify(scale.numbers) === JSON.stringify(scale.top) && JSON.stringify(scale.numbers.map((n) => +n[0])) === JSON.stringify(index.levels), scale);
   check('and touch neither the words over them nor the names and bars under them', scale.over <= scale.from + 1 && scale.to <= scale.under + 1, scale);
   check('a selection is told once: in the live line, not in the name of the lights too',
-    (await page.locator('#lights').getAttribute('aria-describedby')) === null && (await page.locator('[aria-live] #which-run').count()) === 1);
+    (await page.locator('#lights').getAttribute('aria-describedby')) === 'tasks-sound' && (await page.locator('[aria-live] #which-run').count()) === 1);
   const scored = await page.locator('.score .value').allTextContents();
   check('a wide range stands alone', JSON.stringify(scored)
     === JSON.stringify(['10.0 to 25.5', '10.6 to 25.7', '8.8 (7.5 to 10.8)', 'below 3 to 8.3']), scored);
@@ -1185,6 +1185,44 @@ const besides = (name) => { const own = NOTES[name[0].toLowerCase() + name.slice
 // The pairs of the config's `expect` that the scoring has a verdict on: a team against a baseline.
 const compared = (a, b) => ['single', 'best_of_3'].includes(b) !== ['single', 'best_of_3'].includes(a) && ![a, b].some((x) => x.includes("checker's"));
 
+// What the scoring says of the tasks of a cell, read from the run folder by this script and written as the report writes it.
+const SOUND = 'Are the tasks sound?';
+const RUNS = path.join(__dirname, '../../runs');
+const scoredIn = new Map();
+function soundOf({ id }, { kind, budget }) {
+  if (!scoredIn.has(id)) {
+    const folder = path.join(RUNS, id === 'practice' ? 'practice-toy' : id.startsWith('world-') ? id : `practice-${id}`);
+    const read = (name) => fs.readFileSync(path.join(folder, name), 'utf8');
+    scoredIn.set(id, { reveal: JSON.parse(read('experiment.json')).settings.reveal, cells: JSON.parse(read('scores.json')).cells, report: read('report.md') });
+  }
+  const { reveal, cells, report } = scoredIn.get(id), { tasks } = cells.find((c) => c.ladder.endsWith(` ${kind}`) && c.budget_usd === budget && c.reveal === reveal);
+  const line = `${tasks.state}: ${tasks.why}.`;
+  if (!report.includes(`**${SOUND}** ${line}`)) throw new Error(`${id}: the report does not say "${line}"`);
+  return line;
+}
+
+// In all runs, over the scores and the verdicts: whether the tasks are sound, and of runs with the steps given what they are for.
+async function beforeScores(page, size, set) {
+  const { field } = await state(page), where = `${set.name}, ${field.kind} $${field.budget}`;
+  const seen = await page.evaluate(() => {
+    const at = (q) => document.querySelector(q), top = (e) => e.getBoundingClientRect().top + scrollY;
+    const look = (e) => {
+      const css = getComputedStyle(e);
+      let solid = 1;
+      for (let x = e; x; x = x.parentElement) solid *= +getComputedStyle(x).opacity;
+      return [parseFloat(css.fontSize), css.color, css.fontWeight, solid];
+    };
+    const said = (q) => { const e = at(q); return e.checkVisibility() ? e.innerText.replace(/\s+/g, ' ').trim() : null; };
+    const line = at('#tasks-sound'), over = at('#over-scores'), verdict = at('#verdicts .verdict');
+    return { line: said('#tasks-sound'), over: said('#over-scores'), looks: [line, line.lastElementChild, over].filter((e) => e.checkVisibility()).map(look), verdict: verdict && look(verdict),
+      bottom: line.getBoundingClientRect().bottom + scrollY, below: Math.min(...['#labels .score', '#field-side h2'].map((q) => top(at(q)))) };
+  });
+  check(`${where}: whether the tasks are sound is said word for word as in the report, before the scores and the verdicts, on the first screen`, seen.line === `${SOUND} ${soundOf(set, field)}` && seen.bottom <= seen.below && seen.bottom < size.height, seen);
+  check(`${where}: as large, as bright and as heavy as the verdicts`, seen.looks.every((x) => JSON.stringify(x) === JSON.stringify(seen.verdict ?? [15, 'rgb(232, 238, 252)', '400', 1])), seen);
+  const diagnosis = set.info?.about.find((x) => x.includes('for diagnosis only')) ?? null;
+  check(`${where}: ${diagnosis ? 'and that these runs are for diagnosis, in the words of the card, with nothing opened' : 'nothing is said of diagnosis'}`, seen.over === diagnosis && !!diagnosis === set.name.endsWith('steps given'), seen.over);
+}
+
 // All runs of one set, which is open: its scores, and in a world what we set up beside what the scoring says.
 async function setField(page, size, set) {
   const phone = size.width < 900, tidy = (x) => x.replace(/\s+/g, ' ').trim();
@@ -1194,7 +1232,8 @@ async function setField(page, size, set) {
   const see = (q) => page.locator(q).isVisible();
 
   const scores = await page.locator('#labels .score').evaluateAll((all) => all.map((e) => ['.name', '.value', '.ceiling'].map((q) => e.querySelector(q)?.textContent.replace(/\s+/g, ' ').trim() ?? null)));
-  if (!set.world) check(`${set.name}: the lights carry no such words`, (await page.locator('#lights').getAttribute('aria-describedby')) === null);
+  if (!set.world) check(`${set.name}: the lights carry only how far to trust the scores`, (await page.locator('#lights').getAttribute('aria-describedby')) === `${set.info?.over_scores ? 'over-scores ' : ''}tasks-sound`);
+  await beforeScores(page, size, set);
   check(`${set.name}: a score for each setup, and the checker's pick under the tries' own`, JSON.stringify(scores) === JSON.stringify(index.setups.map((id) => [SETUPS[id], value(id),
     cell.setups[id].ceiling ? `${PICKED} ${value(id, true)}` : null])) && scores.filter((x) => x[2]).length === 1, scores);
   check(`${set.name}: the checker's pick is said to be a ceiling`, (await page.locator('.title').innerText()).includes(CEILING));
@@ -1214,9 +1253,18 @@ async function setField(page, size, set) {
     check(`${set.name}: nothing is said to be set up`, !(await see('#set-up')) && !(await see('#field-first')) && (await see('#about-world')) === !!set.info
       && tidy(await page.locator('#title').innerText()) === title && !words.includes('We set this') && !words.includes('What we set up'), title);
     if (!set.info) return;
-    const said = (await page.locator('#verdicts li').evaluateAll((all) => all.map((e) => e.innerText))).map(tidy);
-    check(`${set.name}: the verdicts and notes are the scoring's own, or it says that there are none`, JSON.stringify(said) === JSON.stringify(index.setups.filter((id) => cell.verdicts[id] || cell.notes[id].length)
-      .map((id) => [SETUPS[id], cell.verdicts[id], cell.notes[id].length && `The scoring's note: ${cell.notes[id].join('; ')}.`].filter(Boolean).join(' '))) && await see('#no-verdicts') === !Object.keys(cell.verdicts).length, said);
+    for (const [i, kind] of ['loose', 'tight'].entries()) for (const [j, budget] of ['0.15', '0.50'].entries()) {
+      await page.click(`#field-kinds button[value="${kind}"]`);
+      await page.click(`#field-budgets button[value="${budget}"]`);
+      await page.waitForFunction(() => Race.app.state().field.settled, null, { timeout: 5000 });
+      const now = (await state(page)).field, own = index.scores[`${kind}|${budget}`], where = `${set.name}, ${kind} $${budget}`;
+      check(`${where}: it is what all runs shows`, now.kind === kind && now.budget === budget && now.lights === index.runs.filter((r) => r[1] === i && r[2] === j).length, now);
+      const said = (await page.locator('#verdicts li').evaluateAll((all) => all.map((e) => e.innerText))).map(tidy), some = Object.keys(own.verdicts).length > 0;
+      check(`${where}: the verdicts and notes are the scoring's own, or it says that there are none`, JSON.stringify(said) === JSON.stringify(index.setups.filter((id) => own.verdicts[id] || own.notes[id].length)
+        .map((id) => [SETUPS[id], own.verdicts[id], own.notes[id].length && `The scoring's note: ${own.notes[id].join('; ')}.`].filter(Boolean).join(' '))) && await see('#no-verdicts') === !some, said);
+      check(`${where}: what "not resolved" means is said only where there are verdicts`, await see('#not-resolved') === some);
+      await beforeScores(page, size, set);
+    }
     check(`${set.name}: the words under the lights are true of the number of runs`, (await page.locator('#field-note').innerText()) === 'Each light is one recorded run of a simulated agent team. Every level has 5 runs of each setup.'
       && cell.setups.single.runs.every((n) => n === 5), await page.locator('#field-note').innerText());
     const [w0, i0] = await noSideScroll(page);
@@ -1250,8 +1298,8 @@ async function setField(page, size, set) {
     return { told: told(at('#set-up > p')) && told(at('#set-up li')), first: ['#lights', '#labels', '#field-side', '#field-table'].every((q) => before(at('#set-up'), at(q))),
       focus: document.activeElement === lights, described: tidyWords((lights.getAttribute('aria-describedby') ?? '').split(' ').map((id) => document.getElementById(id)?.textContent ?? `no #${id}`).join(' ')) };
   });
-  check(`${set.name}: a screen reader meets it before any light or score, and hears with the lights, where it is put, that we set it up and what was changed`,
-    order.told && order.first && order.focus && order.described.replace('look:', 'look: ').replace(/ +/g, ' ') === `${PLANTED} Changed after a first look: ${own}`, order);
+  check(`${set.name}: a screen reader meets it before any light or score, and hears with the lights, where it is put, that we set it up, what was changed and whether the tasks are sound`,
+    order.told && order.first && order.focus && order.described.replace('look:', 'look: ').replace(/ +/g, ' ') === `${PLANTED} Changed after a first look: ${own} ${SOUND} ${soundOf(set, field)}`, order);
   const verdicts = (await page.locator('#verdicts li').evaluateAll((all) => all.map((e) => e.innerText))).map(tidy);
   check(`${set.name}: the verdicts are the scoring's own and no more`, JSON.stringify(verdicts) === JSON.stringify(index.setups.filter((id) => cell.verdicts[id])
     .map((id) => `${SETUPS[id]} ${cell.verdicts[id]}`)), verdicts);
@@ -1547,7 +1595,6 @@ async function worlds(browser, size) {
 }
 
 const MADE = "No model wrote this. A simulated agent hands in the task's own answer for a step, or one of the wrong versions made with the task.";
-const OPENS_WITH = 4;                       // sentences of `about` that the card shows before the rest
 
 // The sets of runs on real tasks: how each opens, its card, and a race of every kind, budget and length played to its end.
 async function realTasks(browser, size) {
@@ -1563,7 +1610,7 @@ async function realTasks(browser, size) {
   const sets = (await page.evaluate(() => Race.get('sets'))).filter((s) => s.info);
   check('there are four sets of runs on real tasks, by name', JSON.stringify(sets.map((s) => s.name)) === JSON.stringify(REAL), sets.map((s) => s.name));
   const code = ['index.html', 'js/core.js', 'js/app.js', 'js/state.js', 'js/draw.js', 'js/field.js', 'js/captions.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join();
-  const copied = sets.flatMap((s) => [s.name, s.info.made, ...s.info.about]).filter((x) => code.includes(x));
+  const copied = sets.flatMap((s) => [s.name, s.info.made, ...s.info.about, ...s.info.more]).filter((x) => code.includes(x));
   check("nothing about them is written into the page's code", copied.length === 0, copied);
 
   for (const set of sets) {
@@ -1572,10 +1619,17 @@ async function realTasks(browser, size) {
     check(`${set.name}: it opens with its card, and the race waits at its start`, await card.isVisible() && s.set === set.id && !s.playing && s.u === 0 && s.lanes.length === 3);
     check(`${set.name}: the keyboard is on the card's name`, await focused('#card-name') && (await page.locator('#card-name').innerText()) === set.name);
     check(`${set.name}: its button is "About these runs", at least 44 px`, (await about.innerText()) === 'About these runs' && (await about.getAttribute('aria-expanded')) === 'true' && (await about.boundingBox()).height >= 44);
-    const first = (await lines('#card')).filter((x) => x !== 'More below'), lead = set.info.about.slice(0, OPENS_WITH);
+    const first = (await lines('#card')).filter((x) => x !== 'More below'), lead = set.info.about;
     check(`${set.name}: the card says what the tasks are, then who made the texts, word for word`, set.info.made === MADE
       && JSON.stringify(first) === JSON.stringify([set.name, 'Close', ...lead, MADE, 'Watch the race', 'More about these runs']), first);
     check(`${set.name}: and at once that tasks and checkers are real and the agents are not`, lead.some((x) => /^The tasks and the checkers? are real; the agents are simulated/.test(x)), lead);
+    const inView = await page.evaluate(() => [...document.querySelectorAll('#card-about p')].filter((e) => {
+      const b = e.getBoundingClientRect();
+      return e.checkVisibility() && [[b.left + 2, b.top + 3], [b.left + 2, b.bottom - 3]].every(([x, y]) => e.contains(document.elementFromPoint(x, y)));
+    }).map((e) => e.innerText));
+    const given = ['The agents were told the steps: ', 'so these runs are for diagnosis only.'].map((x) => inView.some((y) => y.includes(x)));
+    check(`${set.name}: ${set.name.endsWith('steps given') ? 'that the agents were told the steps, and that it is for diagnosis, is in view as the card opens' : 'it does not say that the agents were told the steps'}`,
+      given.every((x) => x === set.name.endsWith('steps given')) && !set.info.more.some((x) => /told the steps|diagnosis/.test(x)), inView);
     const at = await page.evaluate(() => {
       const made = document.querySelector('#card-made'), b = made.getBoundingClientRect(), css = getComputedStyle(made);
       return { y: scrollY, dashed: css.borderTopStyle, size: parseFloat(css.fontSize), top: b.top, bottom: b.bottom,
@@ -1589,7 +1643,7 @@ async function realTasks(browser, size) {
     check(`${set.name}: Tab goes through the card`, way.join(' ') === 'card-close card-watch more-about', way);
     await page.keyboard.press('Enter');
     check(`${set.name}: "More about these runs" opens the other sentences`, (await page.locator('#more-about').getAttribute('aria-expanded')) === 'true'
-      && JSON.stringify(await lines('#card-rest')) === JSON.stringify(set.info.about.slice(OPENS_WITH)), await lines('#card-rest'));
+      && JSON.stringify(await lines('#card-rest')) === JSON.stringify(set.info.more), await lines('#card-rest'));
     const [wide, inner] = await noSideScroll(page);
     check(`${set.name}: no sideways scroll`, wide <= inner, [wide, inner]);
     await page.click('#card-close');
@@ -1632,6 +1686,14 @@ async function realTasks(browser, size) {
   await page.click('#card-watch');
   check('"Watch the race" closes it and plays', !(await card.isVisible()) && (await state(page)).playing && await focused('#play'));
   if (phone) check('with the lanes in view', await page.evaluate(() => document.querySelector('#lanes').getBoundingClientRect().top < innerHeight / 3));
+  if (!phone) {
+    await page.setViewportSize({ width: 950, height: 800 });
+    const look = () => page.evaluate(() => [getComputedStyle(document.querySelector('#world')).fontSize, getComputedStyle(document.querySelector('#about-world')).paddingLeft]);
+    const of = await look();
+    await choose('Plain');
+    check('at 950 px only these sets have a smaller name and a tighter button, not the worlds', JSON.stringify([of, await look()]) === '[["16px","8px"],["17px","10px"]]', [of, await look()]);
+    await page.setViewportSize(size);
+  }
   await choose('Practice run');
   check('the practice run still has no card', !(await card.isVisible()) && !(await about.isVisible()));
   check('no errors in these sets', errors.length === 0, errors);

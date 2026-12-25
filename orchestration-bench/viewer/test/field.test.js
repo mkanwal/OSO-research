@@ -291,6 +291,14 @@ test('a sentence about short tasks has the counts of its data, not the scores, w
   assert.equal(pick.scores[0].text, 'no score');
 });
 
+test('whether the tasks are sound is told in the words of the data, and not at all where it has none', () => {
+  const index = small(), said = () => Race.fieldLayout(index, 'loose', '0.50', ['a', 'b'], 700, 300).tasks;
+  assert.equal(said(), null);
+  index.scores['loose|0.50'].tasks = { state: 'one state', why: 'do not trust: as stored (twice)' };
+  assert.equal(said(), 'one state: do not trust: as stored (twice).');
+  assert.equal(Race.fieldLayout(index, 'tight', '0.50', ['a', 'b'], 700, 300).tasks, null);
+});
+
 test('the number of runs of a level is told as the runs have it', () => {
   const of = (runs) => ({ setups: ['a', 'b'], kinds: ['loose'], budgets: ['1'], levels: [3, 4], runs });
   const even = [[0, 0, 0, 0], [0, 0, 0, 1], [1, 0, 0, 0], [1, 0, 0, 1]];

@@ -112,6 +112,7 @@
         for (const l of lights) n[Math.min(l.outcome, 3)] += 1;
         return n;
       })),
+      tasks: scored?.tasks ? `${scored.tasks.state}: ${scored.tasks.why}.` : null,           // whether they are sound, as the report writes it
       verdicts: setups.map((id) => scored?.verdicts[id] ?? null),
       notes: setups.map((id) => (scored?.notes[id]?.length ? `The scoring's note: ${scored.notes[id].join('; ')}.` : '')),
     };
@@ -310,7 +311,8 @@
 
   // options: names (setup id -> label), teams (setup id -> colour), outcomes (words by code),
   // calm and phone (media queries), honest (the sentence that says what a world is), watch(run), back().
-  // `use(index, world)` gives it the set of runs to show, before `show`; `world` is null where nothing was set up.
+  // `use(index, world, info)` gives it the set of runs to show, before `show`; `world` is null where nothing was set up,
+  // `info` where the runs are not on real tasks.
   Race.fieldView = ({ names, teams, outcomes, calm, phone, honest, watch, back }) => {
     const $ = (id) => document.getElementById(id);
     const make = (tag, props = {}, ...children) => {
@@ -318,7 +320,7 @@
       e.append(...children);
       return e;
     };
-    let index = null, world = null, setups = [];
+    let index = null, world = null, info = null, setups = [];
     const plot = $('plot'), sheet = $('sheet'), canvas = $('lights');
     let kind = '', budget = '', f = null, size = { w: 0, h: 0 }, bars = { top: 0, title: 0, marks: [], end: 0 }, axis = 0;
     let from = [], landed = new Set();        // the runs of the race that was open
@@ -429,15 +431,22 @@
       const [changed = ''] = world?.changed ?? [], heading = $('set-up-changed').firstElementChild.textContent;
       $('set-up-changed').hidden = !changed;
       $('set-up-changed').lastElementChild.textContent = changed;
-      // the keyboard is put on the lights, past the block, so the lights carry what it must not miss: that we set
-      // the world up, and what was changed. Not the whole block, which is long to listen to each time
-      if (world) canvas.setAttribute('aria-describedby', changed ? 'set-up-honest set-up-changed' : 'set-up-honest'); else canvas.removeAttribute('aria-describedby');
+      $('over-scores').textContent = info?.over_scores ?? '';
+      $('over-scores').hidden = !info?.over_scores;
+      $('tasks-sound').lastElementChild.textContent = f.tasks ?? '';
+      $('tasks-sound').hidden = !f.tasks;
+      $('before-scores').hidden = !info?.over_scores && !f.tasks;
+      // the keyboard is put on the lights, past all this, so the lights carry what it must not miss: that we set the
+      // world up, what was changed, and how far to trust the scores. Not the whole block, which is long to listen to each time
+      const described = [world && 'set-up-honest', changed && 'set-up-changed', info?.over_scores && 'over-scores', f.tasks && 'tasks-sound'].filter(Boolean);
+      if (described.length) canvas.setAttribute('aria-describedby', described.join(' ')); else canvas.removeAttribute('aria-describedby');
 
       // of each setup, what the scoring says: the verdict, then its note, which belongs to the verdict
       const said = f.verdicts.map((text, i) => [['verdict', text], ['note', f.notes[i]]].filter(([, words]) => words));
       $('verdicts').replaceChildren(...said.flatMap((parts, i) => (!parts.length ? []
         : [make('li', {}, called(setups[i]), ...parts.map(([className, textContent]) => make('span', { className, textContent })))])));
       $('no-verdicts').hidden = f.verdicts.some((v) => v !== null);
+      $('not-resolved').hidden = !$('no-verdicts').hidden;
       const other = f.endings.some((byLevel) => byLevel.some((n) => n[3] > 0)), endings = [FINISHED, WRONG, MONEY, ...(other ? [3] : [])];
       $('key-other').hidden = !other;
       const table = make('table', {},
@@ -659,8 +668,8 @@
     }
 
     return {
-      use(value, of) {
-        [index, world] = [value, of];
+      use(value, of, about) {
+        [index, world, info] = [value, of, about];
         setups = index.setups.map((s) => s.id);
         f = null;                           // laid out anew by `show`
         Race.choices($('field-kinds'), index.kinds, 'kind', Race.capital);

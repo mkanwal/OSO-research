@@ -13,7 +13,6 @@
   const SPILL = 48;                         // a lane's canvas reaches this far above and below its box, for the glow
   const RETELL = 1000;                      // ms between the texts a screen reader finds in a lane, while playing
   const CUE = 42;                           // px at the lower edge of a panel that its cue takes, as in style.css
-  const LEAD = 4;                           // sentences about a set of runs that its card shows before the rest: what, and that real and simulated are told apart
   const REMEMBERED = 'race-captions';       // where this browser keeps whether captions are off
   // shown until the first caption of a race
   const INTRO = "Each moving light is an agent at work. A hollow light is an answer being checked. The burning line is the team's money.";
@@ -335,7 +334,7 @@
     Race.choices($('budgets'), index.budgets, 'budget', (b) => `$${b}`);
     $('field-note').textContent = `Each light is one recorded run of ${index.simulated ? 'a simulated' : 'an'} agent team. ${Race.spread(index)}`;
     $('map-note').textContent = index.reveal === 'hidden' ? 'Agents are not shown these steps.' : '';
-    all.use(index, shown().world);
+    all.use(index, shown().world, shown().info);
     $('see-all').disabled = false;
     $('lanes').inert = $('choose').inert = false;
     document.body.classList.remove('no-set');
@@ -374,9 +373,9 @@
     $('card-made').textContent = info?.made ?? '';
     $('card-setup').hidden = !of;
     if (info) {
-      $('card-about').replaceChildren(...sentences(info.about.slice(0, LEAD)));
+      $('card-about').replaceChildren(...sentences(info.about));
       $('card-changed').hidden = true;
-      $('card-rest').replaceChildren(...sentences(info.about.slice(LEAD)));
+      $('card-rest').replaceChildren(...sentences(info.more));
     } else fillWorld(of);
     $('more-about').hidden = !$('card-rest').children.length;
     showRest(false);
@@ -453,6 +452,7 @@
       $('world').lastElementChild.textContent = chosen.name;
       for (const b of $('worlds').querySelectorAll('button')) b.setAttribute('aria-current', String(b.value === id));
       $('about-world').hidden = !hasCard(chosen);
+      document.body.classList.toggle('real-tasks', !!chosen.info);
       if (hasCard(chosen)) fillCard(chosen);
       showCard(hasCard(chosen) && !met.has(id));
       met.add(id);

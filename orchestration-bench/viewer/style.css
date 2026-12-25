@@ -205,6 +205,9 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
 #field-first, #set-up { border: 1px dashed var(--dim); border-radius: 4px; background: var(--bg); }
 #field-first, #set-up :is(li, p) { font: 400 15px/1.4 var(--text); }
 #field-first { margin: 8px var(--edge); padding: 8px 12px; }
+#before-scores { padding: 4px var(--edge) 8px; font: 400 15px/1.4 var(--text); }      /* as the verdicts are, as it says how far to trust them */
+#before-scores strong { font-weight: 600; }
+#before-scores p + p { margin-top: 4px; }
 #field #field-first, #set-up > p { font-weight: 500; }
 #set-up { margin: 10px var(--edge) 14px; padding: 12px 14px; }
 #set-up ul { list-style: none; padding: 0; margin-top: 4px; }
@@ -337,8 +340,8 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
     #top { gap: 0 10px; }
     #top .badge { padding: 0 10px; }
     #top #now { font-size: 22px; }
-    #top:has(#about-world:not([hidden])) #world { font-size: 16px; }       /* so that the longest names leave the clock its place */
-    #top #about-world { padding: 0 8px; }
+    .real-tasks #top #world { font-size: 16px; }       /* so that the longest names leave the clock its place */
+    .real-tasks #top #about-world { padding: 0 8px; }
   }
   #race {
     flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 296px; grid-template-rows: minmax(0, 1fr) auto auto;
@@ -390,14 +393,16 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #field { flex: 1; display: flex; flex-direction: column; }
   #field-first { display: none; }           /* the whole block is above the lights here */
   #field-grid {
-    flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 296px; grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: 'plot key' 'plot side';
+    flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 296px; grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: 'plot before' 'plot key' 'plot side';
   }
   /* A world: what we set up beside what the scoring says, both over the lights. */
   #field-grid:has(#set-up:not([hidden])) {
-    grid-template-columns: minmax(0, 1fr) 11vw 296px; grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas: 'setup side side' 'plot plot key';
+    grid-template-columns: minmax(0, 1fr) 11vw 296px; grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas: 'before before before' 'setup side side' 'plot plot key';
   }
+  #before-scores { grid-area: before; }
+  #before-scores:has(~ #set-up[hidden]) { border-top: 1px solid var(--line); border-left: 1px solid var(--line); padding: 8px var(--edge) 8px 22px; }     /* no world: beside the scores, as a row of its own would push the last of them under the bar */
   #set-up { grid-area: setup; margin: 4px 22px 14px var(--edge); }
   #set-up:not([hidden]) ~ #field-side { border-left: 0; padding: 16px var(--edge) 12px 0; }
   #set-up:not([hidden]) ~ #field-side h2 { margin-top: 0; }
@@ -418,6 +423,7 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #under { flex-wrap: nowrap; padding-block: 0 8px; }
   #key { grid-area: key; border-left: 1px solid var(--line); padding: 14px var(--edge) 0 22px; display: grid; align-content: start; gap: 2px; }
   #key li { gap: 8px; }
+  #set-up[hidden] ~ #key { padding-top: 8px; }
   #field-side { grid-area: side; border-top: 0; border-left: 1px solid var(--line); padding: 2px var(--edge) 12px 22px; display: flex; flex-direction: column; }
   #field-side h2 { margin-top: 24px; }
   #field-bar { position: sticky; bottom: 0; z-index: 2; background: var(--bg); display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 0 32px; padding: 6px var(--edge) 8px; border-top: 1px solid var(--line); }

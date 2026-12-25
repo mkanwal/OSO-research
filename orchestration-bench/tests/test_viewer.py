@@ -327,6 +327,7 @@ def test_scores_are_copied_not_recomputed(folder, tmp_path):
             own = {k: x for k, x in got["setups"][s].items() if k != "ceiling"}
             assert own == {"wins": scored["wins"], "runs": scored["runs"], "half": half}
         assert got["verdicts"] == {s: v["text"] for s, v in cell["verdicts"].items()} and got["verdicts"]
+        assert got["tasks"] == cell["tasks"] and list(got["tasks"]) == ["state", "why"] and all(got["tasks"].values())
         assert got["notes"] == {s: x["notes"] for s, x in cell["setups"].items()}
     assert index["scores"]["loose|0.50"]["notes"] == {
         "single": [], "best_of_3": [],
@@ -360,7 +361,7 @@ def test_the_checkers_pick_is_copied_for_a_best_of_setup_alone(folder, tmp_path)
 def test_a_middle_is_marked_only_where_the_report_gives_one(lo, hi, middle):
     levels = [3, 4, 6, 9, 13, 19, 28, 40]
     half = {"q": 0.5, "steps": (lo + hi) / 2, "lo": lo, "hi": hi, "state": "on"}
-    cell = {"steps": levels, "verdicts": {},
+    cell = {"steps": levels, "verdicts": {}, "tasks": {"state": "falls", "why": "as stored"},
             "setups": {"single": {"wins": [5] * 8, "runs": [10] * 8, "fit": {"half": half}, "notes": []}}}
     got = viewer.scores_of(cell, levels)["setups"]["single"]["half"]
     assert got["middle"] is middle and ("middle" in report._steps(half, levels)) is middle
@@ -879,7 +880,7 @@ def test_each_kind_of_folder_is_a_set_with_its_name_and_group(folder, experiment
         ("lean-given", "Lean proofs, steps given", "runs", True, False),
         ("world-plain", "Plain", "worlds", False, True)]
     for s in sets[1:5]:
-        assert set(s["info"]) == {"about", "made"} and s["info"]["made"] == MADE and len(s["info"]["about"]) >= 5
+        assert set(s["info"]) == {"about", "more", "made", "over_scores"} and s["info"]["made"] == MADE
 
 
 EXPECTED = {                             # by hand from the logs above: of each try, of each step, what stood from when
@@ -972,11 +973,27 @@ def test_the_facts_in_a_sets_sentences_come_from_its_runs(work):
     for domain in ("code", "lean"):
         for reveal in ("hidden", "given"):
             one, _, _ = shown(work, recorded(work, domain, reveal))
-            about = one["info"]["about"]
-            assert not any(c in x for x in about for c in "{}") and all(x.endswith(".") for x in about)
-            assert any("3 steps" in x for x in about)
-            assert any("1 run " in x and "$0.50" in x and "3 runs in all, over the three setups" in x for x in about)
-            assert any("diagnosis" in x for x in about) is (reveal == "given")
+            info, own = one["info"], notes[one["id"]]
+            assert list(info) == ["about", "more", "made", "over_scores"]
+            assert [len(info["about"]), len(info["more"])] == [len(own["about"]), len(own["more"])] and info["more"]
+            both = info["about"] + info["more"]
+            assert not any(c in x for x in both for c in "{}") and all(x.endswith(".") for x in both)
+            assert any("3 steps" in x for x in both)
+            assert any("1 run " in x and "$0.50" in x and "3 runs in all, over the three setups" in x for x in both)
+
+
+def test_a_set_with_its_steps_given_says_so_first_and_over_the_scores(work):
+    """That the agents were told the steps, and that such a set is for diagnosis, lead on its card; the second stands
+    over its scores too, in the same words. With the steps hidden neither is said."""
+    for domain in ("code", "lean"):
+        for reveal in ("hidden", "given"):
+            info = shown(work, recorded(work, domain, reveal))[0]["info"]
+            diagnosis = [x for x in info["about"] if "for diagnosis only" in x]
+            told = [x for x in info["about"] if x.startswith("The agents were told the steps: ")]
+            assert len(diagnosis) == len(told) == (reveal == "given")
+            assert info["over_scores"] == (diagnosis[0] if reveal == "given" else None)
+            assert not any("diagnosis" in x or "were told the steps" in x for x in info["more"])
+            assert any("are real; the agents are simulated" in x for x in info["about"])
 
 
 def test_the_real_set_notes_say_what_the_real_folders_hold():
@@ -984,7 +1001,8 @@ def test_the_real_set_notes_say_what_the_real_folders_hold():
              "runs": [[s, k, b, n, i] for s in range(3) for k in range(2) for b in range(2) for n in range(4)
                       for i in range(5)]}
     for name in ("code", "code-given", "lean", "lean-given"):
-        about = " ".join(viewer.info_of(name, index)["about"])
+        info = viewer.info_of(name, index)
+        about = " ".join(info["about"] + info["more"])
         assert "3, 4, 6 or 9 steps" in about and "5 runs" in about and "240 runs in all, over the three setups" in about
         assert "$0.15" in about and "$0.50" in about
 
