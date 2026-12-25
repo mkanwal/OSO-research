@@ -1,9 +1,12 @@
 """The export for the race page: scored run folders -> the data files the page loads, and the page beside them.
 
-Each folder is one set of the page: the practice run, or a practice world (then the folder holds `world.json`)."""
+Each folder is one set of the page: the practice run, runs on real tasks (code or Lean), whose texts it can show, or a
+practice world (then the folder holds `world.json`)."""
+import hashlib
 import json
 import re
 import shutil
+from collections import Counter
 from fractions import Fraction
 from pathlib import Path
 
@@ -15,6 +18,12 @@ from orchbench.run import read_log
 
 HERE = Path(__file__).parent.parent
 NOTES = HERE / "configs" / "world-notes.json"             # what we say of each practice world
+SET_NOTES = HERE / "configs" / "set-notes.json"           # what we say of each set of runs on real tasks
+SETS = {"code": "Coding tasks", "code-given": "Coding tasks, steps given",       # those sets, in showing order
+        "lean": "Lean proofs", "lean-given": "Lean proofs, steps given"}
+MADE = ("No model wrote this. A simulated agent hands in the task's own answer for a step, or one of the wrong "
+        "versions made with the task.")
+KEY = 12                                                  # hex digits of a text's hash that name it on the page
 LARGE = 1_000_000                                         # bytes; a data file above it is named
 FIRST = ("single", "manager", "best_of_3")                # shown in this order, before a set's other setups
 RACERS = ("single", "manager", "best_of")                 # the kinds that race; of each, the first setup
@@ -56,8 +65,9 @@ def agents_of(log: list[dict], setup_args: dict) -> list[dict]:
 
 def targets_of(log: list[dict], steps: dict[str, int]) -> dict[int, list[int]]:
     """Call number -> the steps it was working towards. A worker's name says it; otherwise they are the steps whose
-    pieces differ in the next check or proposal of the same context."""
-    targets, waiting, held = {}, {}, {}
+    pieces differ in the next check or proposal of the same context. With the steps given, a check names its step: then
+    they are the steps of all checks up to the context's next call, changed or not."""
+    targets, waiting, held, answered = {}, {}, {}, set()        # answered: contexts whose waiting calls have a step
     for e in log:
         if e["e"] == "call":
             targets[e["call"]] = []
@@ -67,15 +77,24 @@ def targets_of(log: list[dict], steps: dict[str, int]) -> dict[int, list[int]]:
             if named and named[1] in steps:
                 targets[e["call"]] = [steps[named[1]]]
             else:
-                waiting.setdefault(e["agent"].rsplit("/", 1)[0], []).append(e["call"])
+                context = e["agent"].rsplit("/", 1)[0]
+                if context in answered:
+                    answered.remove(context)
+                    del waiting[context]
+                waiting.setdefault(context, []).append(e["call"])
         elif e["e"] == "propose" or e["e"] == "check" and e["level"] == "visible":
             context = e["ctx"] if e["e"] == "propose" else e["by"].rsplit("/", 1)[0]
             pieces = {n: v if e["e"] == "propose" else v[0] for n, v in e["pieces"].items()}
             before = held.setdefault(context, {})
             changed = sorted(steps[n] for n, sha in pieces.items() if n in steps and before.get(n) != sha)
             before.update(pieces)
-            for call in waiting.pop(context, []):
-                targets[call] = changed
+            if e["e"] == "check" and e.get("goal") in steps and context in waiting:
+                answered.add(context)
+                for call in waiting[context]:
+                    targets[call] = sorted({*targets[call], steps[e["goal"]]})
+            elif context not in answered:
+                for call in waiting.pop(context, []):
+                    targets[call] = changed
     return targets
 
 
@@ -96,8 +115,10 @@ def fuses_of(budget: str, setup_args: dict) -> list[float]:
     return [int(cap * (1 - Fraction(setup_args["pick_reserve"])) // k) / 1e12] * k
 
 
-def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args: dict) -> dict:
-    """A run's log, with the steps of its task and the arguments of its setup -> what the page replays."""
+def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args: dict,
+             answers: dict[str, str] | None = None) -> dict:
+    """A run's log, with the steps of its task and the arguments of its setup -> what the page replays. `answers`: step
+    -> hash of the task's own text for it, in a set that shows texts; the timeline then has `texts` and `asked`."""
     start, end = events[0], events[-1]
     steps = {name: i for i, (name, _) in enumerate(nodes)}
     agents = agents_of(events, setup_args)
@@ -105,6 +126,20 @@ def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args:
     targets = targets_of(events, steps)
     handed = handed_of(events, setup_args)
     states, unplaced, passed, ev = {}, set(), set(), []
+    fuses = fuses_of(start["spec"]["budget_usd"], setup_args)
+    texts = [[[] for _ in steps] for _ in fuses]              # of each try, of each step: [from when, hash]
+
+    def stand(scope: int, t: float, pieces: dict[str, str]) -> None:
+        for step, sha in pieces.items():
+            stood = texts[scope][steps[step]]
+            if not stood or stood[-1][1] != sha:
+                stood.append([t, sha])
+
+    def right(name: str, sha: str, e: dict) -> bool:
+        """Whether a piece that a check called `ok` is right. The checks an agent can see need not say in `matched`
+        what they know of it: there a piece is right if it is the task's own, as the toy checker has it."""
+        return name in e["matched"] or bool(answers) and e["level"] == "visible" and answers[name] == sha
+
     for e in events:
         if e["e"] == "call":
             ev.append(["c", e["t0"], e["t1"], agent[e["agent"]], e["cost"] / 1e12, targets[e["call"]]])
@@ -113,11 +148,13 @@ def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args:
             ev.append(["r", e["t"], agent[e["agent"]], left])
         elif e["e"] == "propose":
             unplaced |= e["pieces"].keys() - steps.keys()
+            if e["ctx"] != "root" or setup_args["kind"] != "best_of":        # that root only chooses among its tries
+                stand(try_of(e["ctx"], setup_args) or 0, e["t"], {n: x for n, x in e["pieces"].items() if n in steps})
         elif e["e"] == "check":
             unplaced |= e["pieces"].keys() - steps.keys()
             by, final, own = e["by"], e["level"] == "final", try_of(e["by"], setup_args)
-            found = {steps[n]: WRONG if status != "ok" else RIGHT if n in e["matched"] else LOOKS_RIGHT
-                     for n, (_, status) in e["pieces"].items() if n in steps}
+            found = {steps[n]: WRONG if status != "ok" else RIGHT if right(n, sha, e) else LOOKS_RIGHT
+                     for n, (sha, status) in e["pieces"].items() if n in steps}
             scopes = [own or 0]
             if by == "root" and setup_args["kind"] == "best_of":      # of the answer handed in
                 scopes = handed or [0]
@@ -128,18 +165,21 @@ def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args:
                 state = states.setdefault(scope, {})
                 changed = [[node, s] for node, s in sorted(found.items()) if state.get(node) != s]
                 state.update(found)
+                stand(scope, e["t"], {n: sha for n, (sha, _) in e["pieces"].items() if steps.get(n) in found})
                 ev.append(["k", e["t"], agent[by], scope, final, e["ok"], changed])
                 if final and e["ok"] and (own is not None or scope in handed):
                     passed.add(scope)
+    first = min((e for e in events if e["e"] == "call"), key=lambda e: e["call"], default={"prompt_sha": None})
+    shown = {} if answers is None else {"texts": texts, "asked": first["prompt_sha"]}
     return {
         "run": start["spec"]["run_id"], "cap": dollars(start["spec"]["budget_usd"]) / 1e12,
         "spent": end["spent"] / 1e12, "wall": end["wall_s"],
         "outcome": 0 if end["status"] == "finished" else ENDINGS.get((end["status"], end["stop"]), 3),
         "status": end["status"], "stop": end["stop"], "standing": end["steps_standing"],
-        "unplaced": len(unplaced), "agents": agents, "fuses": fuses_of(start["spec"]["budget_usd"], setup_args),
+        "unplaced": len(unplaced), "agents": agents, "fuses": fuses,
         # where the answer handed in passed, its own try: the checker would not have picked another
         "handed": handed, "checker": min(passed & set(handed) or passed, default=None),
-        "ev": sorted(ev, key=lambda x: x[1]),
+        "ev": sorted(ev, key=lambda x: x[1]), **shown,
     }
 
 
@@ -155,8 +195,29 @@ def rounded(tl: dict) -> dict:
             return ["r", round(e[1], 2), e[2], money(e[3])]
         return ["k", round(e[1], 2), *e[2:]]
 
-    return {**tl, "cap": money(tl["cap"]), "spent": money(tl["spent"]), "wall": round(tl["wall"], 2),
-            "fuses": [money(x) for x in tl["fuses"]], "ev": [event(e) for e in tl["ev"]]}
+    out = {**tl, "cap": money(tl["cap"]), "spent": money(tl["spent"]), "wall": round(tl["wall"], 2),
+           "fuses": [money(x) for x in tl["fuses"]], "ev": [event(e) for e in tl["ev"]]}
+    if "texts" in tl:
+        out["texts"] = [[[[round(t, 2), sha] for t, sha in step] for step in scope] for scope in tl["texts"]]
+    return out
+
+
+def sha_of(text: str) -> str:
+    """As a run's log names a text."""
+    return hashlib.sha256(text.encode(errors="surrogatepass")).hexdigest()
+
+
+def named(tl: dict, folder: Path, texts: dict[str, str]) -> dict:
+    """A timeline with its texts named by their keys, the first digits of their hashes. Adds each to `texts`: key ->
+    text."""
+    def key(sha):
+        text = (folder / "texts" / sha).read_bytes().decode(errors="surrogatepass")
+        if texts.setdefault(sha[:KEY], text) != text:
+            raise ValueError(f"{folder}: two different texts of one file share the key {sha[:KEY]!r}")
+        return sha[:KEY]
+
+    return {**tl, "texts": [[[[t, key(sha)] for t, sha in step] for step in scope] for scope in tl["texts"]],
+            "asked": tl["asked"] and key(tl["asked"])}
 
 
 def scores_of(cell: dict, levels: list[int]) -> dict:
@@ -238,12 +299,42 @@ def card_of(world: dict, notes: dict) -> dict:
             "changed": told.get("changed"), "note": world["note"], "pairs": [pair_of(*x) for x in world["expect"]]}
 
 
+def words(items: list, last: str) -> str:
+    """"3, 4 or 6", with `last` before the last one."""
+    items = [str(x) for x in items]
+    return f" {last} ".join(filter(None, (", ".join(items[:-1]), items[-1])))
+
+
+def info_of(name: str, index: dict) -> dict:
+    """What the page says of a set of runs on real tasks: our notes, with the facts counted from its index."""
+    told = json.loads(SET_NOTES.read_text())
+    each = Counter(tuple(r[:4]) for r in index["runs"]).values()         # runs of a setup, kind, budget and length
+    least, most = min(each), max(each)
+    facts = {"steps": words([index["levels"][i] for i in sorted({r[3] for r in index["runs"]})], "or"),
+             "budgets": words([f"${x}" for x in index["budgets"]], "and"),
+             "runs": f"{least} to {most} runs" if least < most else f"{most} run{'s' * (most > 1)}",
+             "all": len(index["runs"])}
+    return {"about": [x.format(**facts) for x in told[name]], "made": MADE}
+
+
+def real_of(folder: Path) -> str | None:
+    """The id of a set of runs on real tasks, or None for any other folder."""
+    exp = json.loads((folder / "experiment.json").read_text())
+    domain, reveal = load_ladder(exp["ladders"][0]).domain, exp["settings"]["reveal"]
+    if domain not in ("code", "lean"):
+        return None
+    name = domain if reveal == "hidden" else f"{domain}-{reveal}"
+    if name not in SETS:
+        raise ValueError(f"{folder}: the page has no set for runs on {domain} tasks with the steps {reveal}")
+    return name
+
+
 def cells_of(folder: Path) -> list[dict]:
     return json.loads((folder / "scores.json").read_text())["cells"]
 
 
-def set_of(folder: Path) -> tuple[dict, dict[tuple, dict]]:
-    """A run folder -> its index, and its shards by (kind, budget, steps)."""
+def set_of(folder: Path, shows: bool = False) -> tuple[dict, dict[tuple, dict], dict[tuple, dict]]:
+    """A run folder -> its index, and by (kind, budget, steps) its shards and, if it `shows` them, their texts."""
     exp = json.loads((folder / "experiment.json").read_text())
     ladders = {Path(p): load_ladder(p) for p in exp["ladders"]}
     if len({x.domain for x in ladders.values()}) > 1:
@@ -257,16 +348,22 @@ def set_of(folder: Path) -> tuple[dict, dict[tuple, dict]]:
     last = {(r["setup"], r["budget_usd"], r["task_id"]): r for r in read_log(folder / "results.jsonl")}
     marks = False                           # whether a check an agent can see ever called a single step wrong
     runs, cells = [], {}                    # cells: (kind, budget, level) -> task number -> its shard entry
+    texts, answers = {}, {}                 # by cell: key -> text; by task: step -> hash of the task's own text
     for r in last.values():
         number = int(r["task_id"].rsplit("-", 1)[1])
-        tasks = cells.setdefault((r["kind"], r["budget_usd"], r["steps"]), {})
+        cell = r["kind"], r["budget_usd"], r["steps"]
+        tasks = cells.setdefault(cell, {})
         if number not in tasks:
             task = json.loads((store.TASKS / stems[r["kind"]] / f"{r['task_id']}.json").read_text())
             tasks[number] = {"nodes": nodes_of(task), "runs": {}}
+            if shows:
+                answers[r["task_id"]] = {n: sha_of(x) for n, x in task["reference"].items()}
         log = read_log(folder / "logs" / f"{r['run_id']}.jsonl")
         marks = marks or any(status != "ok" for e in log if e["e"] == "check" and e["level"] == "visible"
                              for _, status in e["pieces"].values())
-        tl = rounded(timeline(log, tasks[number]["nodes"], exp["setups"][r["setup"]]))
+        tl = rounded(timeline(log, tasks[number]["nodes"], exp["setups"][r["setup"]], answers.get(r["task_id"])))
+        if shows:
+            tl = named(tl, folder, texts.setdefault(cell, {}))
         tasks[number]["runs"][r["setup"]] = tl
         runs.append([setups.index(r["setup"]), kinds.index(r["kind"]), budgets.index(r["budget_usd"]),
                      levels.index(r["steps"]), number, tl["outcome"], tl["standing"], tl["spent"], tl["wall"]])
@@ -292,7 +389,7 @@ def set_of(folder: Path) -> tuple[dict, dict[tuple, dict]]:
                   for cell, shard in shards.items()},
         "scores": {f"{c['ladder'].split()[1]}|{c['budget_usd']}": scores_of(c, levels)
                    for c in scored if c["reveal"] == reveal},
-    }, shards
+    }, shards, texts
 
 
 def put(path: Path, key: str, data: dict | list) -> Path:
@@ -305,8 +402,8 @@ def put(path: Path, key: str, data: dict | list) -> Path:
 def clear(data: Path) -> None:
     """Removes what an earlier export wrote: some of it may have no successor. Its first layout had one set, in
     `data` itself."""
-    for folder in (data, data / "practice", *data.glob("world-*")):
-        for old in (folder / "index.js", *folder.glob("race-*.js")):
+    for folder in (data, *(data / name for name in ("practice", *SETS)), *data.glob("world-*")):
+        for old in (folder / "index.js", *folder.glob("race-*.js"), *folder.glob("texts-*.js")):
             old.unlink(missing_ok=True)
         if folder != data and folder.is_dir() and not any(folder.iterdir()):
             folder.rmdir()
@@ -314,22 +411,27 @@ def clear(data: Path) -> None:
 
 def export(folders: Path | list[Path], out: Path, page: Path = HERE / "viewer", notes: Path = NOTES) -> dict:
     """Writes `out`/data from scored run folders, a set for each, and copies the page to `out` if there is one. The
-    ladders and tasks are found as for a run, from the working folder. The practice run comes first, then the worlds
-    in the order of `notes`. -> how many runs, and files and bytes written, in all and per set, and the large files"""
+    ladders and tasks are found as for a run, from the working folder. The practice run comes first, then the
+    runs on real tasks, then the worlds in the order of `notes`. -> how many runs, and files and bytes written, in all
+    and per set, and the large files"""
     folders = [folders] if isinstance(folders, (str, Path)) else folders
     if not folders:
         raise ValueError("no run folder to export")
     out, page, told = Path(out), Path(page), json.loads(Path(notes).read_text())
-    sets, content = [], {}                  # content: a set's id -> its index and shards
+    sets, content = [], {}                  # content: a set's id -> its index, shards and texts
     for folder in map(Path, folders):
         about = folder / "world.json"
         world = json.loads(about.read_text()) if about.exists() else None
+        real = None if world else real_of(folder)
         one = ({"id": world["id"], "name": world["name"], "world": card_of(world, told)} if world else
-               {"id": "practice", "name": "Practice run", "world": None})
+               {"id": real or "practice", "name": SETS.get(real, "Practice run"), "world": None})
+        one |= {"group": "worlds" if world else "runs", "info": None}
         if one["id"] in content:
             raise ValueError(f"{folder}: a second set {one['id']}")
         sets.append(one)
-        content[one["id"]] = set_of(folder)
+        content[one["id"]] = set_of(folder, shows=bool(real))
+        if real:
+            one["info"] = info_of(real, content[real][0])
         if world:
             index = content[one["id"]][0]
             ran = {s["id"] for s in index["setups"]}
@@ -341,18 +443,21 @@ def export(folders: Path | list[Path], out: Path, page: Path = HERE / "viewer", 
                 pair["compared"] = compared(pair, scored)
                 if pair["relation"] == "> on short tasks":
                     pair["short"] = short_of(pair, index)
-    order = list(told)
-    sets.sort(key=lambda x: order.index(x["name"].lower()) if x["world"] else -1)
+    order = ["practice", *SETS, *told]
+    sets.sort(key=lambda x: order.index(x["name"].lower() if x["world"] else x["id"]))
 
     data = out / "data"
     clear(data)
     written, wrote = [put(data / "sets.js", "sets", sets)], {}
     for one in (x["id"] for x in sets):
-        index, shards = content[one]
+        index, shards, texts = content[one]
         files = [put(data / one / "index.js", f"{one}|index", index)]
         for cell, shard in shards.items():
             path = data / one / f"race-{'-'.join(map(str, cell))}.js"
             files.append(put(path, "|".join(map(str, (one, *cell))), shard))
+        for cell, found in texts.items():
+            path = data / one / f"texts-{'-'.join(map(str, cell))}.js"
+            files.append(put(path, "|".join(map(str, (one, "texts", *cell))), dict(sorted(found.items()))))
         wrote[one] = {"runs": len(index["runs"]), **size_of(files)}
         written += files
     large = {p.relative_to(out).as_posix(): p.stat().st_size for p in written if p.stat().st_size > LARGE}

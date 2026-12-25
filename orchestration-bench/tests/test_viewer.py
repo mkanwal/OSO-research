@@ -1,4 +1,5 @@
 """The export for the race page: one run's timeline, on toy runs, and the data files of a whole experiment."""
+import hashlib
 import json
 import re
 import shutil
@@ -702,3 +703,279 @@ def test_old_set_folders_are_cleared(folder, notes, tmp_path):
     left = {p for p in out.rglob("*") if p.is_file()}
     assert left == {*kept, data / "sets.js", *(data / "practice").iterdir()}
     assert not (data / "world-hard-to-choose").exists()
+
+
+# ---- sets with texts: real tasks and checkers -------------------------------------------------
+
+MADE = ("No model wrote this. A simulated agent hands in the task's own answer for a step, or one of the wrong "
+        "versions made with the task.")
+STEPS = ("n01", "n02", "target")
+RIGHT = {n: f"the answer to {n}: é ∀ </script>\r\n\tlast line\n" for n in STEPS}
+BAD, SLIP = "a wrong n01", "a wrong n02 that passes"
+
+
+def sha(text):
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def key(text):
+    return sha(text)[:12]
+
+
+def called(number, agent, t0, t1, kind="solve", prompt="go on"):
+    role = {"boss": "manager", "solver": "solver", "worker": "worker", "picker": "picker"}[agent.split("/")[-1]]
+    return {"e": "call", "t": t1, "call": number, "agent": agent, "role": role, "kind": kind, "t0": t0, "t1": t1,
+            "cost": 10**10, "prompt_sha": prompt, "reply_sha": "said"}
+
+
+def checked(by, t, pieces, goal="*", level="visible", ok=False, matched=()):
+    """`pieces`: step -> its text, or (text, status) where the status is not `ok`"""
+    pieces = {n: [x, "ok"] if isinstance(x, str) else list(x) for n, x in pieces.items()}
+    return {"e": "check", "t": t, "by": by, "goal": goal, "level": level, "ok": ok, "pieces": pieces,
+            "matched": {n: n for n in matched}}
+
+
+def proposed(ctx, t, pieces):
+    return {"e": "propose", "t": t, "ctx": ctx, "pieces": pieces}
+
+
+def ended(t, status="failed", stop="money", standing=0):
+    return {"e": "end", "t": t, "status": status, "stop": stop, "spent": 10**10, "wall_s": t,
+            "steps_standing": standing}
+
+
+R1, R2, R3 = (RIGHT[n] for n in STEPS)
+HIDDEN = {                               # the steps hidden: every check is of the whole answer
+    "single": [
+        called(1, "root/solver", 0, 5, prompt="ask single"),
+        checked("root/solver", 6.004, {"n01": BAD}), proposed("root", 6.004, {"n01": BAD}),
+        called(2, "root/solver", 6.004, 9), checked("root/solver", 10, {"n01": BAD, "n02": SLIP}),
+        proposed("root", 10, {"n01": BAD, "n02": SLIP}),
+        called(3, "root/solver", 10, 12), checked("root/solver", 13, {"n01": R1, "n02": SLIP}),
+        proposed("root", 13, {"n01": R1, "n02": SLIP}),
+        called(4, "root/solver", 13, 15), checked("root/solver", 16, {"n01": (BAD, "error: line 1"), "n02": SLIP}),
+        checked("root", 16, {"n01": R1, "n02": SLIP}, level="final", matched=["n01"]), ended(16, standing=1)],
+    "manager": [
+        called(1, "root/boss", 0, 4, "plan", "ask boss"),
+        called(3, "root/r1-n02/worker", 4, 6, prompt="ask worker"), checked("root/r1-n02/worker", 7, {"n02": R2}),
+        called(2, "root/r1-n01/worker", 4, 8, prompt="ask worker"), checked("root/r1-n01/worker", 9, {"n01": R1}),
+        proposed("root/r1-target", 10, {"n01": R1, "n02": R2, "target": SLIP}),
+        proposed("root", 11, {"n01": R1, "n02": R2, "target": R3}),
+        checked("root/boss", 12, {"n01": R1, "n02": R2, "target": R3}, ok=True),
+        checked("root", 12, {"n01": R1, "n02": R2, "target": R3}, level="final", ok=True, matched=STEPS),
+        checked("root/r1-target", 12, {"n01": R1, "n02": R2, "target": SLIP}, level="final"),
+        ended(12, "finished", "done", 3)],
+    "best_of_3": [
+        called(2, "root/try2/solver", 0, 2, prompt="ask try"), checked("root/try2/solver", 3, {"n01": R1}),
+        proposed("root/try2", 3, {"n01": R1}),
+        called(1, "root/try1/solver", 0, 3, prompt="ask try"), checked("root/try1/solver", 4, {"n01": BAD}),
+        proposed("root/try1", 4, {"n01": BAD}),
+        proposed("root", 5, {"n01": BAD}), called(4, "root/picker", 5, 6, "pick", "choose"),
+        proposed("root", 6, {"n01": R1}),
+        checked("root", 6, {"n01": R1}, level="final", matched=["n01"]), ended(6, standing=1)]}
+GIVEN = {                                # the steps given: a check of a step names it
+    "single": [
+        called(1, "root/solver", 0, 5, prompt="ask single"),            # one reply with two pieces, checked one by one
+        checked("root/solver", 6, {"n01": (BAD, "wrong")}, "n01"),
+        checked("root/solver", 7, {"n02": SLIP}, "n02", ok=True),
+        proposed("root", 7, {"n01": BAD, "n02": SLIP}),
+        called(2, "root/solver", 7, 9), checked("root/solver", 10, {"n01": R1}, "n01", ok=True),
+        proposed("root", 10, {"n01": R1, "n02": SLIP}),
+        called(3, "root/solver", 10, 12), checked("root/solver", 13, {"target": R3}, "target", ok=True),
+        checked("root/solver", 14, {"n01": R1, "n02": SLIP, "target": R3}),
+        proposed("root", 14, {"n01": R1, "n02": SLIP, "target": R3}),
+        called(4, "root/solver", 14, 16), checked("root/solver", 17, {"n02": SLIP}, "n02", ok=True),       # as before
+        checked("root/solver", 18, {"n01": R1, "n02": SLIP, "target": R3}),
+        called(5, "root/solver", 18, 20),                               # cut: no piece, so nothing is checked
+        called(6, "root/solver", 20, 22), checked("root/solver", 23, {"n01": R1}, "n01", ok=True),
+        checked("root", 23, {"n01": R1, "n02": SLIP, "target": R3}, level="final", matched=["n01"]),
+        ended(23, standing=1)],
+    "manager": [
+        called(1, "root/boss", 0, 4, "plan", "ask boss"),
+        called(3, "root/r1-n02/worker", 4, 6), checked("root/r1-n02/worker", 7, {"n02": R2}, "n02", ok=True),
+        called(2, "root/r1-n01/worker", 4, 8), checked("root/r1-n01/worker", 9, {"n01": (BAD, "wrong")}, "n01"),
+        proposed("root", 9, {"n02": R2}), checked("root", 9, {"n02": R2}, level="final", matched=["n02"]),
+        ended(9, standing=1)],
+    "best_of_3": [
+        called(1, "root/try1/solver", 0, 3, prompt="ask try"),
+        checked("root/try1/solver", 4, {"n01": R1}, "n01", ok=True), proposed("root/try1", 4, {"n01": R1}),
+        proposed("root", 4, {"n01": R1}), checked("root", 4, {"n01": R1}, level="final", matched=["n01"]),
+        ended(4, standing=1)]}
+
+
+def recorded(work, domain="code", reveal="hidden", logs=None, name=None):
+    """A run folder written by hand, of one task of 3 steps, whose logs name their texts by hash as real ones do."""
+    logs = logs or (GIVEN if reveal == "given" else HIDDEN)
+    for link in ("configs", "ladders", "prices"):
+        if not (work / link).exists():
+            (work / link).symlink_to(HERE / link)
+    folder, task_id = work / "runs" / (name or f"{domain}-{reveal}"), f"{domain}-loose-003-0000"
+    tasks = work / "tasks" / f"{domain}-loose"
+    for where in (folder / "logs", folder / "texts", tasks):
+        where.mkdir(parents=True, exist_ok=True)
+    (tasks / f"{task_id}.json").write_text(json.dumps({"reference": RIGHT, "nodes": [
+        {"name": n, "deps": list(STEPS[:i])} for i, n in enumerate(STEPS)]}))
+
+    def kept(text):
+        (folder / "texts" / sha(text)).write_bytes(text.encode())
+        return sha(text)
+
+    rows = []
+    for setup, events in logs.items():
+        run_id, events = f"{setup}__0.50__{task_id}", json.loads(json.dumps(events))
+        for e in events:
+            if e["e"] == "call":
+                e |= {k: kept(e[k]) for k in ("prompt_sha", "reply_sha")}
+            elif e["e"] == "propose":
+                e["pieces"] = {n: kept(x) for n, x in e["pieces"].items()}
+            elif e["e"] == "check":
+                e["pieces"] = {n: [kept(x), said] for n, (x, said) in e["pieces"].items()}
+        start = {"e": "start", "t": 0, "spec": {"run_id": run_id, "budget_usd": "0.50"}}
+        (folder / "logs" / f"{run_id}.jsonl").write_text("".join(json.dumps(e) + "\n" for e in [start, *events]))
+        rows.append({"run_id": run_id, "setup": setup, "budget_usd": "0.50", "task_id": task_id, "kind": "loose",
+                     "steps": 3})
+    (folder / "results.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (folder / "experiment.json").write_text(json.dumps({
+        "name": folder.name, "client": {"kind": "sim"}, "settings": {"reveal": reveal}, "budgets_usd": ["0.50"],
+        "ladders": [f"ladders/{domain}-loose.json"],
+        "setups": {"single": SINGLE, "manager": MANAGER, "best_of_3": BEST}}))
+    (folder / "scores.json").write_text(json.dumps({"cells": []}))
+    return folder
+
+
+@pytest.fixture
+def work(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+def shown(work, folder):
+    """Exports one hand-made folder -> its entry in sets.js, its timelines by setup, and its texts by key"""
+    viewer.export(folder, work / "out", work / "no-page")
+    (one,), files = read_data(work / "out" / "data" / "sets.js")[1], work / "out" / "data"
+    name, texts = read_data(files / one["id"] / "texts-loose-0.50-3.js")
+    assert name == f"{one['id']}|texts|loose|0.50|3"
+    name, shard = read_data(files / one["id"] / "race-loose-0.50-3.js")
+    assert name == f"{one['id']}|loose|0.50|3"
+    return one, shard["tasks"]["0"]["runs"], texts
+
+
+def keyed(*steps):
+    """[(t, text), ...] of each step -> as the page gets them"""
+    return [[[t, key(text)] for t, text in step] for step in steps]
+
+
+def test_each_kind_of_folder_is_a_set_with_its_name_and_group(folder, experiment, work):
+    folders = [recorded(work, d, r) for d in ("lean", "code") for r in ("given", "hidden")]
+    for ladder in ("smoke-toy-loose", "smoke-toy-tight"):
+        shutil.copytree(experiment / "tasks" / ladder, work / "tasks" / ladder)
+    viewer.export([world(folder), *folders, folder], work / "out", work / "no-page")
+    sets = read_data(work / "out" / "data" / "sets.js")[1]
+    assert [(s["id"], s["name"], s["group"], s["world"] is None, s["info"] is None) for s in sets] == [
+        ("practice", "Practice run", "runs", True, True),
+        ("code", "Coding tasks", "runs", True, False),
+        ("code-given", "Coding tasks, steps given", "runs", True, False),
+        ("lean", "Lean proofs", "runs", True, False),
+        ("lean-given", "Lean proofs, steps given", "runs", True, False),
+        ("world-plain", "Plain", "worlds", False, True)]
+    for s in sets[1:5]:
+        assert set(s["info"]) == {"about", "made"} and s["info"]["made"] == MADE and len(s["info"]["about"]) >= 5
+
+
+EXPECTED = {                             # by hand from the logs above: of each try, of each step, what stood from when
+    "hidden": {"single": [keyed([(6, BAD), (13, R1), (16, BAD), (16, R1)], [(10, SLIP)], [])],
+               "manager": [keyed([(9, R1)], [(7, R2)], [(10, SLIP), (11, R3)])],
+               "best_of_3": [keyed([(4, BAD)], [], []), keyed([(3, R1)], [], []), keyed([], [], [])]},
+    "given": {"single": [keyed([(6, BAD), (10, R1)], [(7, SLIP)], [(13, R3)])],
+              "manager": [keyed([(9, BAD)], [(7, R2)], [])],
+              "best_of_3": [keyed([(4, R1)], [], []), keyed([], [], []), keyed([], [], [])]}}
+
+
+@pytest.mark.parametrize("domain", ["code", "lean"])
+@pytest.mark.parametrize("reveal", ["hidden", "given"])
+def test_the_texts_of_each_step_and_when_they_stood(work, domain, reveal):
+    """Of the root of the tries, only its answer counts: what it held before is no try's. A final check of a worker's
+    own answer changes nothing."""
+    folder = recorded(work, domain, reveal)
+    _, runs, texts = shown(work, folder)
+    assert {setup: tl["texts"] for setup, tl in runs.items()} == EXPECTED[reveal]
+    assert {setup: tl["asked"] for setup, tl in runs.items()} == {
+        "single": key("ask single"), "manager": key("ask boss"), "best_of_3": key("ask try")}
+    named = {k for tl in runs.values() for scope in tl["texts"] for step in scope for _, k in step}
+    assert texts.keys() == named | {tl["asked"] for tl in runs.values()}
+    stored = {p.name[:12]: p.read_bytes() for p in (folder / "texts").iterdir()}
+    assert {k: x.encode() for k, x in texts.items()} == {k: stored[k] for k in texts}
+    assert key("said") in stored and key("said") not in texts          # nothing the page cannot show
+
+
+def test_two_texts_with_one_key_fail_the_export(work, monkeypatch):
+    folder = recorded(work)
+    monkeypatch.setattr(viewer, "KEY", 0)
+    with pytest.raises(ValueError, match="two different texts .* share the key"):
+        viewer.export(folder, work / "out", work / "no-page")
+    assert not (work / "out").exists()
+
+
+def test_with_the_steps_given_calls_and_checks_are_on_the_step_the_log_names(work):
+    _, runs, _ = shown(work, recorded(work, reveal="given"))
+    # a reply with two pieces, one, the last step, a piece handed in unchanged, a cut reply, which waits for the next
+    assert [e[5] for e in calls(runs["single"])] == [[0, 1], [0], [2], [1], [0], [0]]
+    assert {runs["manager"]["agents"][e[3]]["id"]: e[5] for e in calls(runs["manager"])} == {
+        "root/boss": [], "root/r1-n01/worker": [0], "root/r1-n02/worker": [1]}
+    assert [e[6] for e in checks(runs["single"])] == [
+        [[0, 3]], [[1, 2]], [[0, 1]], [[2, 1]], [], [], [], [], [[2, 2]]]
+    assert [e[6] for e in checks(runs["manager"])] == [[[1, 1]], [[0, 3]], []]
+
+
+def test_a_right_piece_is_right_though_the_visible_check_does_not_say_so(work):
+    """The checkers of code, and of Lean with the steps hidden, leave `matched` empty until the final check. The toy
+    checker fills it in every check, with the pieces that are the task's own."""
+    _, runs, _ = shown(work, recorded(work))
+    assert [e[6] for e in checks(runs["single"])] == [[[0, 2]], [[1, 2]], [[0, 1]], [[0, 3]], [[0, 1]]]
+    assert [e[6] for e in checks(runs["manager"])] == [[[1, 1]], [[0, 1]], [[2, 1]], [], []]
+    assert [e[3:7] for e in checks(runs["best_of_3"])] == [
+        [1, False, False, [[0, 1]]], [0, False, False, [[0, 2]]], [1, True, False, []]]
+
+
+def test_the_facts_in_a_sets_sentences_come_from_its_runs(work):
+    """How long the tasks are, how many runs there are and the money are filled in from the folder, not written down."""
+    notes = json.loads(viewer.SET_NOTES.read_text())
+    assert list(notes) == ["code", "code-given", "lean", "lean-given"]
+    for domain in ("code", "lean"):
+        for reveal in ("hidden", "given"):
+            one, _, _ = shown(work, recorded(work, domain, reveal))
+            about = one["info"]["about"]
+            assert not any(c in x for x in about for c in "{}") and all(x.endswith(".") for x in about)
+            assert any("3 steps" in x for x in about)
+            assert any("1 run " in x and "$0.50" in x and "3 runs in all" in x for x in about)
+            assert any("diagnosis" in x for x in about) is (reveal == "given")
+
+
+def test_the_real_set_notes_say_what_the_real_folders_hold():
+    index = {"levels": [3, 4, 6, 9], "budgets": ["0.15", "0.50"], "kinds": ["loose", "tight"], "setups": [0, 1, 2],
+             "runs": [[s, k, b, n, i] for s in range(3) for k in range(2) for b in range(2) for n in range(4)
+                      for i in range(5)]}
+    for name in ("code", "code-given", "lean", "lean-given"):
+        about = " ".join(viewer.info_of(name, index)["about"])
+        assert "3, 4, 6 or 9 steps" in about and "5 runs" in about and "240 runs in all" in about
+        assert "$0.15" in about and "$0.50" in about
+
+
+def test_a_set_without_texts_has_no_trace_of_them(folder, notes, tmp_path):
+    out = tmp_path / "out"
+    viewer.export([folder, world(folder)], out, tmp_path / "no-page", notes)
+    assert not list(out.rglob("texts-*"))
+    for s in read_data(out / "data" / "sets.js")[1]:
+        assert list(s) == ["id", "name", "world", "group", "info"] and s["info"] is None
+        for shard in read_set(out, s["id"])[1].values():
+            assert not any({"texts", "asked"} & tl.keys() for t in shard["tasks"].values() for tl in t["runs"].values())
+
+
+def test_old_texts_are_cleared(folder, work, experiment, monkeypatch):
+    made = recorded(work)
+    viewer.export(made, work / "out", work / "no-page")
+    data = work / "out" / "data"
+    assert (data / "code" / "texts-loose-0.50-3.js").exists()
+    monkeypatch.chdir(experiment)
+    viewer.export(folder, work / "out", work / "no-page")
+    assert sorted(p.name for p in data.iterdir()) == ["practice", "sets.js"]

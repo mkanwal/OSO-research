@@ -42,6 +42,22 @@ A **set** is one run folder on the page: `Practice run` (stage 1's runs), or a p
 - **Dashes mean "made by us":** the badge, the card's frame and the block share them.
 - Pictures: `docs/race/world-card-wide.png`, `world-card-phone.png`, `world-all-runs-wide.png`, `world-all-runs-phone.png`, all of Long conversations tire.
 
+### Texts (stage 3, the data)
+
+Four more sets, of runs on real tasks with real checkers, carry the texts of their pieces: `code`, `code-given`, `lean`, `lean-given`, from `runs/practice-<id>`. Written by `orchbench/viewer.py`; the page does not show them yet.
+
+- **`data/sets.js`.** Every set is `{id, name, world, group, info}`. `group` is `"runs"` (`practice` and the four) or `"worlds"`. `info` is null but for the four: `{about: [sentence, …], made: sentence}`. `about` comes from `configs/set-notes.json`; the exporter fills in the task lengths, the number of runs and the budgets, counted from the run folder. `made` is the fixed sentence on who wrote the texts (`MADE` in the exporter). The order is `practice`, `code`, `code-given`, `lean`, `lean-given`, then the worlds.
+- **A TIMELINE of the four sets has two more fields,** at `tasks[<task>].runs[<setup>]` of the race file:
+  - `texts[scope][step] = [[t, key], …]`: which text stood for the step from which moment on, in time order. `scope` is the same number as in the timeline's `k` events: one per entry of `fuses`, so the try, or 0. `step` is the index in `nodes`. An empty list: nothing was ever handed in for it.
+  - `asked`: the key of the text the lane's first call was asked with, or null for a run without a call. The three tries are asked the same.
+  - Example, `lean/race-loose-0.15-4.js`, task 1, `best_of_3`, first try: `[[[6.92, "1877ccc71ff8"]], [[15.02, "a96b8277f7cc"], [23.35, "42ef61f59908"]], [[31.62, "7d55a9fd3965"]], []]`, and `"asked": "d5289a7b9478"`.
+- **`data/<id>/texts-<kind>-<budget>-<steps>.js`** calls `Race.put('<id>|texts|<kind>|<budget>|<steps>', {key: text, …})`, for example `lean|texts|loose|0.15|4` with `"1877ccc71ff8": "theorem uv : ∀ n, T.u4 n = T.v4 n := by\n  intro n; …"`. It holds the texts its race file names and no others. A key is the first 12 hex digits of the text's sha256, the name of its file in the run's `texts/`; the export fails if two texts of one file share a key.
+- **What "stands" means.** The last text for the step in a `check` or `propose` event of that try. The state of the step comes from the checks; in these runs no `propose` names a text that the step's last check did not, so the text shown and the state shown belong together. A text that a check turned down stands until the log names another. A text that comes back is listed again. Two entries may have the same `t` (a visible check, then the final one): the last holds. Not counted: a final check of a worker's own answer, and what the root of the tries held before it chose.
+- **When a step is right (state 1).** The checkers of code never say before the final check which pieces are the right ones (`matched` is empty), nor does Lean's with the steps hidden, except for the last step. Taken as stage 1 does, right pieces would have been called wrong 14,982 times in checks an agent can see. In these sets a piece that such a check calls `ok` is therefore right if its text is the task's own answer, which is what the toy checker's `matched` means. The final check still speaks for itself: it matches a piece only if what it builds on is right too, so at the end of a race a right text over a wrong one gets a cross, and the number of right steps can fall to the scoring's own (in `code` 74 of 240 runs, `code-given` 38, `lean-given` 12, `lean` none).
+- **Steps given.** A check names its step, so a call is drawn on the steps of all checks between it and the same agent's next call, also where the text did not change. A call cut short by the money, with no check after it, names no step. The `ok` of a visible `k` event there may be of one step, not of the whole answer.
+- `marks` is false in `code` (its checks call every piece `ok` and tell only whether the whole passes) and true in the other three.
+- A set without texts has no such fields and no such files.
+
 ### What each mark means
 
 | Mark | Meaning |
