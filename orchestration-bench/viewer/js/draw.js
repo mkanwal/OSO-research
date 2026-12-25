@@ -534,7 +534,7 @@
     ['Second ring around the last step', 'the last step, which is the whole answer', step(0, 0)],
     ['Bright light, with a ring that closes', 'an agent at work; its ring closes as it works', agent(0, false)],
     ['Hollow light', 'an answer being checked', agent(0, true)],
-    ['Bright light without a ring', 'an agent whose call named no step', agent(null, false)],
+    ['Bright light without a ring', 'an agent on its way, or with no step', agent(null, false)],
     ['Ring beside the map', 'the manager', (ctx, [, team]) => drawManager(ctx, SPOT.points[0], [], team, STILL, NOTED())],
     ['Burning line', "the team's money; each try has its own", (ctx, [team]) => drawFuse(ctx, { x: -18, y: 0, w: 36 }, 0.62, false, false, false, team, STILL, 0, NOTED())],
     ['Outline around a try', 'the try the checker would have picked', (ctx, [, , team]) => {

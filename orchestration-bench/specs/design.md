@@ -28,7 +28,7 @@ In the lane of the three tries each try's name is over its own map. On a phone i
 | Second ring around the last step | the last step is the whole answer |
 | Bright light, with a ring that closes | an agent at work on that step; the ring is how far its call has come |
 | Hollow light | its answer is being checked |
-| Bright light without a ring | a call that named no step |
+| Bright light without a ring | an agent on its way to the step its call named (the first part of the call, drawn with a tail), or a call that named no step |
 | Ring beside the map | the manager |
 | Burning line | the money left; the tries have one each. It flickers when a call is refused for lack of money |
 | Outline around a try | the try the checker would have picked, when another was handed in |
@@ -41,7 +41,7 @@ The race has a key to these marks: the button `What the marks mean`, beside the 
 
 The log holds a call's cost once, at its end. While a call is running, the dollars shown, in the lane, in the list and as the burning line, are that cost spread evenly over the call.
 
-"Out of money" with money left: a call is refused when the money left could not pay for its question and the shortest reply a call must allow for, so a little usually remains. In the three tries the rest is the 5% kept for picking a try, plus what each try had left. Of the 94 such runs in `runs/practice-toy`, all hold the 5% untouched ($0.025 of $0.50, $0.10 of $2.00) and between $0.004 and $0.020 more, so the lane does not say that all of it was kept for the pick.
+"Out of money" with money left: a call is refused when the money left could not pay for its question and the shortest reply a call must allow for, so a little usually remains. In the three tries the rest is the 5% kept for picking a try, plus what each try had left. Of the 94 such runs in `runs/practice-toy`, all hold the 5% untouched ($0.025 of $0.50, $0.10 of $2.00) and up to $0.020 more, so the lane does not say that all of it was kept for the pick.
 
 ### Fixed words
 
