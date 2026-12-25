@@ -33,6 +33,13 @@ var Race = globalThis.Race || (globalThis.Race = {});
 
   Race.clamp = (x, low, high) => Math.min(high, Math.max(low, x));
 
+  // A time as m:ss, rounded down: the one way the page writes a time. The slack is for a share of a run times its
+  // length, which can fall a hair short of the second it stands for.
+  Race.mmss = (seconds) => {
+    const s = Math.floor(seconds + 1e-6);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+
   // Seconds a race takes to play at 1x, from the wall time of its longest run.
   Race.clock = (wallMax) => Race.clamp(20 + 0.5 * Math.sqrt(wallMax), 30, 40);
 })();

@@ -378,7 +378,19 @@ async function captions(browser, size) {
     Race.load = load;
   });
   check('with no race yet, the line says what is on the screen', (await caption.textContent()) === INTRO);
-  await page.evaluate(async () => { await Race.app.open('loose', '0.50', 13, 0); Race.app.seek(1); });
+  // The manager's lane of this race ends at 113.68 s: the clock, the caption and its sentence write that moment alike.
+  const at = await page.evaluate(async () => {
+    await Race.app.open('loose', '0.50', 13, 0);
+    const { captions: list } = Race.app.state();
+    const done = list.find((c) => c.key === 'done' && c.lane === 1);
+    Race.app.seek(done.u);
+    const { u } = Race.app.state();
+    return [document.querySelector('#now').textContent, document.querySelector('#caption').textContent,
+      document.querySelectorAll('.lane .words')[1].textContent, done.t, u];
+  });
+  check('one way to write a time', at[3] === 113.68 && at[0] === '1:53'
+    && at[1].includes(' in 1:53 ') && at[2].includes(' in 1:53 '), at);
+  await page.evaluate(() => Race.app.seek(1));
   check('the caption at the end is not empty', (await caption.textContent()) === all.at(-1).text && await caption.isVisible());
   const marks = await page.locator('#ticks i').evaluateAll((ticks) => ticks.map((t) => parseFloat(t.style.left) / 100));
   check('one mark on the timeline for each caption',

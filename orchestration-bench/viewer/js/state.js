@@ -11,14 +11,9 @@
   // The fuse an agent draws on, or null: best_of's picker and root draw on no try's share.
   const fuseOf = (timeline, agent) => (timeline.fuses.length > 1 ? agent.try : 0);
 
-  function clockText(seconds) {
-    const s = Math.round(seconds);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  }
-
   function outcomeWords(timeline, nodeCount) {
     const { outcome, wall, spent, standing, status, stop } = timeline;
-    if (outcome === FINISHED) return `Finished in ${clockText(wall)} for $${spent.toFixed(2)}`;
+    if (outcome === FINISHED) return `Finished in ${Race.mmss(wall)} for $${spent.toFixed(2)}`;
     if (outcome === WRONG_ANSWER) return `Handed in a wrong answer: ${standing} of ${nodeCount} steps right`;
     if (outcome === OUT_OF_MONEY) return `Out of money at ${standing} of ${nodeCount} steps`;
     return `Ended: ${status}, ${stop}`;

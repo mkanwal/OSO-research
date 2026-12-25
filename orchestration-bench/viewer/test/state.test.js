@@ -187,7 +187,10 @@ test('the tries picked and the checker show only once over', () => {
 
 test('each outcome has its words', () => {
   const words = (more) => at(200, { ...timeline(), ...more }).words;
-  assert.equal(words({ outcome: 0, wall: 191.6, spent: 0.308123 }), 'Finished in 3:12 for $0.31');
+  assert.equal(words({ outcome: 0, wall: 191.6, spent: 0.308123 }), 'Finished in 3:11 for $0.31');
+  // the clock at the end of a lane reads the same as its sentence
+  assert.equal(words({ outcome: 0, wall: 113.68, spent: 0.331769 }), `Finished in ${Race.mmss(113.68)} for $0.33`);
+  assert.equal(Race.mmss(113.68), '1:53');
   assert.equal(words({}), 'Handed in a wrong answer: 1 of 3 steps right');
   assert.equal(words({ outcome: 2 }), 'Out of money at 1 of 3 steps');
 });

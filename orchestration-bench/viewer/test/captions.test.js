@@ -73,44 +73,54 @@ test('looks: the first step that only looks right, not by the hidden check', () 
 test('money: the last refusal of a lane that ran out of money', () => {
   const ev = [refused(50, 0), refused(60, 0), refused(70, 0, null)];
   assert.deepStrictEqual(only(timeline({ outcome: 2, standing: 6, agents: solver, ev }), 'money'), [
-    { t: 60, lane: 0, key: 'money', text: 'Single agent is out of money at 6 of 13 steps.' }]);
+    { t: 60, lane: 0, key: 'money', text: 'Single agent: out of money at 6 of 13 steps.' }]);
   assert.deepStrictEqual(only(timeline({ outcome: 0, agents: solver, ev }), 'money'), []);
   assert.deepStrictEqual(only(timeline({ outcome: 2, agents: solver, ev: [] }), 'money'), []);
 });
 
 test('wrong and done: at the end of the lane, by its outcome', () => {
   assert.deepStrictEqual(run(timeline({ outcome: 1 })), [
-    { t: 100, lane: 0, key: 'wrong', text: 'Single agent handed in an answer. It failed the hidden check.' }]);
+    { t: 100, lane: 0, key: 'wrong', text: 'Single agent: handed in an answer. It failed the hidden check.' }]);
   assert.deepStrictEqual(run(timeline({ outcome: 0, wall: 134.62, spent: 0.3 })), [
-    { t: 134.62, lane: 0, key: 'done', text: 'Single agent finished in 2:15 for $0.30.' }]);
+    { t: 134.62, lane: 0, key: 'done', text: 'Single agent: finished in 2:14 for $0.30.' }]);
   assert.deepStrictEqual(run(timeline({ outcome: 3 })), []);
 });
 
-// The tries end at 50 s in a race of 100 s, so that the lane's end has room for what follows it.
-const bestOf = (over, ev = []) => Race.captions([
-  lane(timeline({ wall: 50, agents: tries, handed: [0], checker: 0, ev, ...over }), 'Three separate tries', 'best_of_3'),
-  lane(timeline({ wall: 100 })),
-], 13).filter((c) => c.key === 'pick');
+const ending = (over, ev = []) => run(timeline({ outcome: 0, agents: tries, handed: [0], checker: 0, ev, ...over }),
+  'Three separate tries').map((c) => [c.key, c.text]);
+const DONE = 'Three separate tries: finished in 1:40 for $0.31.';
+// What the ending says after its own sentence.
+const after = (over, ev) => ending(over, ev)[0][1].slice(DONE.length);
 const picked = [call(40, 45, 2)];
 
-test('pick: a pick call was made', () => {
-  assert.deepStrictEqual(bestOf({ handed: [0] }, picked), [
-    { t: 50, lane: 0, key: 'pick', text: 'The tries picked one of their answers to hand in.' }]);
-  assert.strictEqual(bestOf({ handed: [0, 2] }, picked)[0].text, 'The tries picked an answer that 2 of them shared.');
-  assert.strictEqual(bestOf({ handed: [1], checker: 0 }, picked)[0].text,
-    'The tries picked one of their answers to hand in. The checker would have picked another.');
-  assert.strictEqual(bestOf({ handed: [1, 2], checker: 0 }, picked)[0].text,
-    'The tries picked an answer that 2 of them shared. The checker would have picked another.');
-  assert.strictEqual(bestOf({ handed: [1], checker: null }, picked)[0].text, 'The tries picked one of their answers to hand in.');
+test('pick: a pick call was made, and the tries\' ending says so', () => {
+  assert.deepStrictEqual(ending({ handed: [0] }, picked), [['done', `${DONE} The tries picked one of their answers to hand in.`]]);
+  assert.strictEqual(after({ handed: [0, 2] }, picked), ' The tries picked an answer that 2 of them shared.');
+  assert.strictEqual(after({ handed: [1], checker: 0 }, picked),
+    ' The tries picked one of their answers to hand in. The checker would have picked another.');
+  assert.strictEqual(after({ handed: [1, 2], checker: 0 }, picked),
+    ' The tries picked an answer that 2 of them shared. The checker would have picked another.');
+  assert.strictEqual(after({ handed: [1], checker: null }, picked), ' The tries picked one of their answers to hand in.');
 });
 
 test('pick: without a pick call, only tries that ended alike have something to say', () => {
-  assert.strictEqual(bestOf({ handed: [0, 1, 2] })[0].text,
-    '3 tries ended with the same answer, so there was nothing to pick.');
-  assert.deepStrictEqual(bestOf({ handed: [1], checker: 1 }), []);
-  assert.deepStrictEqual(bestOf({ handed: [] }), []);
-  assert.deepStrictEqual(bestOf({ handed: [] }, picked), []);
-  assert.deepStrictEqual(only(timeline({ outcome: 0, handed: [] }), 'pick'), []);
+  assert.strictEqual(after({ handed: [0, 1, 2] }), ' 3 tries ended with the same answer, so there was nothing to pick.');
+  assert.strictEqual(after({ handed: [1], checker: 1 }), '');
+  assert.strictEqual(after({ handed: [] }), '');
+  assert.strictEqual(after({ handed: [] }, picked), '');
+});
+
+test('pick: said with every kind of ending, and never on its own', () => {
+  const alike = ' 2 tries ended with the same answer, so there was nothing to pick.';
+  assert.deepStrictEqual(ending({ outcome: 1, handed: [0, 1] }),
+    [['wrong', `Three separate tries: handed in an answer. It failed the hidden check.${alike}`]]);
+  assert.deepStrictEqual(ending({ outcome: 2, standing: 6, handed: [0, 1] }, [refused(60, 0)]),
+    [['money', `Three separate tries: out of money at 6 of 13 steps.${alike}`]]);
+  assert.deepStrictEqual(ending({ outcome: 3, handed: [0, 1] }, picked), []);
+});
+
+test('a time is rounded down, as on the clock', () => {
+  assert.strictEqual(run(timeline({ outcome: 0, wall: 113.68 }))[0].text, 'Single agent: finished in 1:53 for $0.31.');
 });
 
 test('a lane without a run, and a run without events, say nothing and do not throw', () => {
@@ -232,8 +242,16 @@ test('on the real races no caption is shown outside its window', { skip: !fs.exi
         } else {
           assert.ok(c.t >= tl.wall, where);
         }
+        // the ending of the tries says what there is to say about the pick
+        if (c.lane === 2 && ['money', 'wrong', 'done'].includes(c.key)) {
+          const k = tl.handed.length;
+          const has = k > 1 || k === 1 && tl.ev.some((e) => e[0] === 'c' && role(e) === 'picker');
+          assert.strictEqual(/\. (The tries picked|\d tries ended)/.test(c.text), has, `${where}: ${c.text}`);
+          if (has) counts.picks = (counts.picks ?? 0) + 1;
+        }
       });
     }
   }
-  assert.strictEqual(Object.keys(counts).length, 8, JSON.stringify(counts));
+  assert.deepStrictEqual(Object.keys(counts).sort(),
+    ['caught', 'done', 'looks', 'money', 'parallel', 'picks', 'plan', 'wrong']);
 });

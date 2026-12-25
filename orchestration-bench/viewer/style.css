@@ -56,7 +56,7 @@ h1 { font-size: 20px; font-weight: 600; }
 .nearest, #more button { border: 1px solid var(--line); background: var(--bg); }
 
 #side { border-top: 1px solid var(--line); padding: 8px var(--edge) 4px; }
-#caption { font: 400 16px/1.4 var(--text); min-height: 67px; }   /* three lines, so that nothing below moves */
+#caption { font: 400 16px/1.4 var(--text); min-height: 90px; }   /* four lines, the longest ending, so that nothing below moves */
 #board { display: none; list-style: none; padding: 0; }
 #map-note { font: 400 15px/1.4 var(--text); color: var(--dim); }
 

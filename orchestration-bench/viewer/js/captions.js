@@ -1,16 +1,11 @@
 // The captions of a race: one line at key moments, each tied to events of the lanes' timelines.
 (() => {
   const APART = 0.08;                       // of the race's time: no two captions are closer than this
-  const ORDER = ['money', 'wrong', 'done', 'looks', 'caught', 'pick', 'parallel', 'plan'];    // who keeps a moment
+  const ORDER = ['money', 'wrong', 'done', 'looks', 'caught', 'parallel', 'plan'];    // who keeps a moment
   const FINISHED = 0, WRONG_ANSWER = 1, OUT_OF_MONEY = 2;        // outcome codes
   const LOOKS_RIGHT = 2, WRONG = 3;                              // the state of a step
   const HANDS_IN = /^root(\/try\d+)?$/;                          // whose final check judges an answer handed in
   const JUST_BEFORE = 1e-6;                                      // seconds: the last moment before something is over
-
-  const minutes = (seconds) => {
-    const s = Math.round(seconds);
-    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-  };
 
   const calls = (timeline, role) => timeline.ev.filter((e) => e[0] === 'c' && timeline.agents[e[3]].role === role);
 
@@ -81,14 +76,13 @@
       say(looks[1], (looksUntil(timeline, looks) ?? Infinity) - JUST_BEFORE, 'looks',
         () => `${team}: this step passed the checks the agent can see, but it is wrong. The agent does not know.`);
     }
-    const refusal = timeline.ev.findLast((e) => e[0] === 'r' && e[3] !== null);
-    if (outcome === OUT_OF_MONEY && refusal) {
-      say(refusal[1], end, 'money', () => `${team} is out of money at ${standing} of ${nodeCount} steps.`);
-    }
-    if (outcome === WRONG_ANSWER) say(wall, end, 'wrong', () => `${team} handed in an answer. It failed the hidden check.`);
-    if (outcome === FINISHED) say(wall, end, 'done', () => `${team} finished in ${minutes(wall)} for $${spent.toFixed(2)}.`);
+    // how a lane ended, followed by what there is to say about the pick of the tries
     const pick = pickText(timeline);
-    if (pick) say(wall, end, 'pick', () => pick);
+    const ending = (t, key, what) => say(t, end, key, () => [`${team}: ${what}`, pick].filter(Boolean).join(' '));
+    const refusal = timeline.ev.findLast((e) => e[0] === 'r' && e[3] !== null);
+    if (outcome === OUT_OF_MONEY && refusal) ending(refusal[1], 'money', `out of money at ${standing} of ${nodeCount} steps.`);
+    if (outcome === WRONG_ANSWER) ending(wall, 'wrong', 'handed in an answer. It failed the hidden check.');
+    if (outcome === FINISHED) ending(wall, 'done', `finished in ${Race.mmss(wall)} for $${spent.toFixed(2)}.`);
     return found;
   }
 

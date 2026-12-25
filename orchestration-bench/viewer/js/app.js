@@ -20,8 +20,6 @@
     e.append(...children);
     return e;
   };
-  const clockText = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-  const total = (s) => clockText(Math.round(s));      // a whole run's time, rounded as in its outcome
   const key = () => `${now.kind}|${now.budget}|${now.steps}`;
 
   const now = { kind: '', budget: '', steps: 0, task: null, u: 0, playing: false, speed: 1 };
@@ -207,7 +205,7 @@
     const left = timeline ? `$${Math.max(0, timeline.cap - state.spentAll).toFixed(2)} left` : '';
     set(lane.left, left);
     set(lane.row.result, state.missing ? 'Did not run this task' : !state.over ? 'Working' : RESULT[state.outcome] ?? state.words);
-    set(lane.row.money, timeline ? `$${state.spentAll.toFixed(2)} in ${state.over ? total(timeline.wall) : clockText(t)}` : '');
+    set(lane.row.money, timeline ? `$${state.spentAll.toFixed(2)} in ${state.over ? Race.mmss(timeline.wall) : Race.mmss(t)}` : '');
     lane.row.result.classList.toggle('bad', bad);
   }
 
@@ -224,12 +222,12 @@
     lanes.forEach(race ? drawLane : clear);
     set($('caption'), (race && latest()?.text) || INTRO);
     const at = !race ? 0 : now.u;
-    set($('now'), at < 1 ? clockText(at * wall) : total(wall));
-    set($('whole'), race ? `of ${total(wall)}` : '');
+    set($('now'), at < 1 ? Race.mmss(at * wall) : Race.mmss(wall));
+    set($('whole'), race ? `of ${Race.mmss(wall)}` : '');
     const bar = $('timeline');
     bar.value = String(Math.round(now.u * 1000));
     bar.style.setProperty('--u', now.u);
-    bar.setAttribute('aria-valuetext', race ? `${$('now').textContent} of ${total(wall)}` : 'No race');
+    bar.setAttribute('aria-valuetext', race ? `${$('now').textContent} of ${Race.mmss(wall)}` : 'No race');
     const ended = now.u >= 1 && !now.playing;
     $('play').dataset.shows = now.playing ? 'pause' : ended ? 'again' : 'play';
     $('play').setAttribute('aria-label', now.playing ? 'Pause' : ended ? 'Play again' : 'Play');
