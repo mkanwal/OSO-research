@@ -2,7 +2,7 @@
 :root {
   color-scheme: dark;
   --bg: #070b16; --line: #243049; --ink: #e8eefc; --dim: #7d8aa8; --bad: #ff5c5c;
-  --t1: #5ad1ff; --t2: #ffb347; --t3: #ff6fae; --t4: #9be37a;
+  --t1: #5ad1ff; --t2: #ffb347; --t3: #ff6fae; --t4: #a78bfa;
   --label: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
   --text: 'IBM Plex Sans', system-ui, sans-serif;
   --edge: 16px;

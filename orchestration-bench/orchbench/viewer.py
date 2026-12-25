@@ -197,17 +197,24 @@ def export(folder: Path, out: Path, page: Path = HERE / "viewer") -> dict:
     racers = {firsts[k] for k in RACERS if k in firsts}
     keys = {cell: "|".join(map(str, cell)) for cell in
             sorted(cells, key=lambda c: (kinds.index(c[0]), budgets.index(c[1]), c[2]))}
+    reveal = exp["settings"]["reveal"]      # "hidden" or "given": whether agents see the steps
     scored = json.loads((folder / "scores.json").read_text())["cells"]
+    for c in scored:
+        if c["reveal"] != reveal:
+            print(f"scores left out of the page: {c['ladder']}, ${c['budget_usd']}, steps {c['reveal']} "
+                  f"(the runs have their steps {reveal})")
     index = {
         "name": exp["name"], "simulated": exp["client"]["kind"] == "sim",
-        "reveal": exp["settings"]["reveal"],            # "hidden" or "given": whether agents see the steps
+        "reveal": reveal,
         "setups": [{"id": s, "kind": args["kind"]} for s, args in exp["setups"].items()],
         "levels": levels, "kinds": kinds, "budgets": budgets, "runs": runs,
         "races": {key: sorted(n for n, t in cells[cell].items() if racers <= t["runs"].keys())
                   for cell, key in keys.items()},
         "scores": {f"{c['ladder'].split()[1]}|{c['budget_usd']}": scores_of(c, levels)
-                   for c in scored if c["reveal"] == exp["settings"]["reveal"]},
+                   for c in scored if c["reveal"] == reveal},
     }
+    for old in (out / "data").glob("race-*.js"):            # of an earlier export: some may have no successor
+        old.unlink()
     written = [out / "data" / "index.js"]
     put(written[0], "index", index)
     for cell, key in keys.items():

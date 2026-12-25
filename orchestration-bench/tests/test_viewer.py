@@ -315,6 +315,27 @@ def test_the_page_is_copied_beside_the_data_when_there_is_one(folder, tmp_path):
     assert not (out / "test").exists() and wrote["files"] == 8
 
 
+def test_a_new_export_leaves_no_old_race_files(folder, tmp_path):
+    out = tmp_path / "out"
+    viewer.export(folder, out, page=tmp_path / "no-page")
+    fresh = sorted(p.name for p in (out / "data").iterdir())
+    for name in ("race-loose-9.99-99.js", "race-tight-0.50-3.js", "notes.txt"):
+        (out / "data" / name).write_text("old")
+    viewer.export(folder, out, page=tmp_path / "no-page")
+    assert sorted(p.name for p in (out / "data").iterdir()) == sorted([*fresh, "notes.txt"])
+    assert read_data(out / "data" / "race-tight-0.50-3.js")[0] == "tight|0.50|3"
+
+
+def test_scores_left_out_for_their_reveal_are_named(folder, tmp_path, capsys):
+    viewer.export(folder, tmp_path / "out", page=tmp_path / "no-page")
+    assert capsys.readouterr().out == ""
+    edit_scores(folder, lambda scores: scores["cells"].append({**scores["cells"][1], "reveal": "given"}))
+    index, _ = exported(folder, tmp_path / "out")
+    assert capsys.readouterr().out == ("scores left out of the page: toy tight, $0.50, steps given "
+                                       "(the runs have their steps hidden)\n")
+    assert list(index["scores"]) == ["loose|0.50", "tight|0.50"]
+
+
 def test_the_command_prints_what_it_wrote(folder, tmp_path, capsys):
     out = tmp_path / "out"
     assert main(["viewer", str(folder), "--out", str(out)]) == 0
