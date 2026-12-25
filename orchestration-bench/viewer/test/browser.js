@@ -563,7 +563,7 @@ async function access(browser, size) {
   const nameless = () => page.evaluate(() => [...document.querySelectorAll('button, select, input, [tabindex="0"]')].filter((e) => e.checkVisibility())
     .filter((e) => !(e.getAttribute('aria-label') || e.textContent).trim()).map((e) => e.outerHTML.slice(0, 80)));
   // Steps through the page with Tab: every control that can be reached shows a ring on it.
-  const ringless = async () => {
+  const ringless = async (inPanel) => {
     await page.evaluate(() => { document.activeElement.blur(); getSelection().removeAllRanges(); });
     const seen = [], none = [];
     for (let i = 0; i < 80; i++) {
@@ -582,13 +582,16 @@ async function access(browser, size) {
       if (!at.ring) none.push(at.what);
     }
     const all = await page.evaluate(() => { const n = [...document.querySelectorAll('button, select, input, [tabindex="0"]')].filter((e) => e.checkVisibility() && !e.disabled && !e.closest('[inert]') && !tabbed.has(e)).map((e) => e.id || e.textContent); tabbed.clear(); return n; });
-    return { reached: seen.length, none, missed: all };
+    return { reached: seen.length, none, missed: [...all, ...inPanel.filter((x) => !seen.includes(x))] };
   };
-  const look = async (where) => {
+  // `panel` is one that is open: Tab goes through it first, and it closes when the way leads under it, so what is in it is noted before.
+  const look = async (where, panel) => {
+    const inPanel = panel ? await page.locator(`${panel} button`).evaluateAll((all) => all.map((e) => e.id || e.textContent)) : [];
+    if (panel) check(`there are controls in it, ${where}`, inPanel.length > 0);
     const texts = await faint(), low = texts.filter(([, r]) => r < 4.5);
     check(`every text has a contrast of at least 4.5, ${where} (${texts.length} texts, least ${Math.min(...texts.map((x) => x[1])).toFixed(1)})`, texts.length > 8 && low.length === 0, low);
     check(`every control has a name, ${where}`, (await nameless()).length === 0, await nameless());
-    const rings = await ringless();
+    const rings = await ringless(inPanel);
     check(`Tab reaches every control and each shows a ring, ${where}`, rings.reached > 5 && !rings.none.length && !rings.missed.length, rings);
   };
 
@@ -596,14 +599,16 @@ async function access(browser, size) {
   await look('in a race');
   await page.evaluate(() => Race.app.seek(1));
   await page.click('#badge');
-  await look('at its end, with the note open');
-  await page.click('#badge-close');
+  await look('at its end, with the note open', '#badge-note');
+  await page.keyboard.press('Escape');
+  check('the note is closed', !(await page.locator('#badge-note').isVisible()));
   await page.click('#marks');
-  await look('at its end, with the key open');
-  await page.click('#marks-close');
+  await look('at its end, with the key open', '#marks-note');
+  await page.keyboard.press('Escape');
+  check('the key is closed', !(await page.locator('#marks-note').isVisible()));
 
   await page.click('#world');
-  await look('with the choice of worlds open');
+  await look('with the choice of worlds open', '#worlds');
   await page.keyboard.press('Escape');
   for (const { id, name, world } of await page.evaluate(() => Race.get('sets'))) {
     if (!world) continue;
