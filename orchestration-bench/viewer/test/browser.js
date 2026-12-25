@@ -602,21 +602,26 @@ async function access(browser, size) {
   await look('at its end, with the key open');
   await page.click('#marks-close');
 
-  await page.evaluate(() => Race.app.set('world-long-conversations-tire'));
-  await page.click('#more-about');
-  await look("with a world's card open");
   await page.click('#world');
   await look('with the choice of worlds open');
   await page.keyboard.press('Escape');
-  await page.evaluate(() => Race.app.set('world-hard-to-choose'));
-  await page.click('#see-all');
-  await page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
-  await page.click('#as-table');
-  await page.click('#about-world');
-  await look('in all runs of a world, with its table and card');
+  for (const { id, name, world } of await page.evaluate(() => Race.get('sets'))) {
+    if (!world) continue;
+    await page.evaluate((x) => Race.app.set(x), id);
+    await page.click('#more-about');
+    await look(`${name}, its card open to the end`);
+    await page.click('#card-close');
+    await page.evaluate(() => { const other = theIndex().setups[3]?.id, all = document.querySelectorAll('.lane select')[1]; if (other) { all.value = other; all.dispatchEvent(new Event('change')); } Race.app.seek(1); });
+    await look(`${name}, at the end of a race`);
+    await page.click('#see-all');
+    await page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
+    if (await page.locator('#field-table').isHidden()) await page.click('#as-table');
+    await page.click('#about-world');
+    await look(`${name}, all runs, with the table and the card`);
+  }
   await page.evaluate(() => Race.app.set('practice'));
 
-  // Every text drawn in a canvas, on --bg: before, half way and at the end of a race of every kind, budget and level.
+  // Every text drawn in a canvas, on --bg: before, half way and at the end of a race of every kind, budget and level, in every set.
   const drawnTexts = async (where, texts) => {
     const seen = new Map();
     for (const { text, colour, solid } of texts) {
@@ -631,8 +636,10 @@ async function access(browser, size) {
   };
   const written = await page.evaluate(async () => {
     const found = [], ends = { finished: 0, not: 0 };
-    for (const key of Object.keys(theIndex().races)) {
-      const [kind, budget, n] = key.split('|');
+    const races = [];
+    for (const { id } of Race.get('sets')) races.push(...Object.keys((await Race.load(`${id}|index`)).races).map((key) => [id, ...key.split('|')]));
+    for (const [id, kind, budget, n] of races) {
+      if (Race.app.state().set !== id) await Race.app.set(id);
       await Race.app.open(kind, budget, +n);
       Race.app.pause();
       for (const u of [0, 0.5, 1]) {
@@ -644,9 +651,10 @@ async function access(browser, size) {
       if (window.written.some((w) => w.setup === 'manager')) ends[manager.words.startsWith('Finished') ? 'finished' : 'not'] += 1;
     }
     window.written = null;
+    await Race.app.set('practice');
     return { found, ends };
   });
-  const kinds = await drawnTexts('in the races', written.found);
+  const kinds = await drawnTexts('in the races of every set', written.found);
   check('among them the word manager at the end of finished and of unfinished lanes, and the words of the tries',
     written.ends.finished > 0 && written.ends.not > 0 && ['manager', 'Try 1', 'Try 1, handed in', 'Try 1, out of money'].every((t) => kinds.has(t)), [written.ends, [...kinds]]);
 
@@ -681,22 +689,22 @@ async function access(browser, size) {
 
   // Each lane in words, for the steps, the red ring and the outcome that its canvas shows.
   const stories = () => page.locator('.lane .story').allTextContents();
-  const label = { single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries' };
   const count = (steps, x) => steps.filter((v) => v === x).length;
   let rings = 0, crosses = 0;
-  for (let i = 0; i <= 40; i++) {
-    await page.evaluate((u) => Race.app.seek(u), i / 40);
+  const tell = async (moments) => { for (let i = 0; i <= moments; i++) {
+    await page.evaluate((u) => Race.app.seek(u), i / moments);
     const told = await stories(), { lanes } = await state(page);
     const wrong = lanes.filter((l, n) => {
       const text = told[n], looks = l.steps.map((s) => count(s, 2)), broke = l.steps.map((s) => count(s, 4));
       rings += looks.some(Boolean); crosses += broke.some(Boolean);
-      return !(text.startsWith(`${label[l.setup]}. `) && text.includes(`${l.right} of 13 steps`) && text.includes(l.words)
+      return !(text.startsWith(`${SETUPS[l.setup]}. `) && text.includes(`${l.right} of 13 steps`) && text.includes(l.words)
         && l.steps.every((s, k) => l.steps.length < 2 || text.includes(`Try ${k + 1}: ${count(s, 1)} step`))
         && looks.concat(broke).every((n1) => !n1 || text.includes(`${n1} step`))
         && looks.some(Boolean) === /looks? right but (is|are) wrong/.test(text) && broke.some(Boolean) === text.includes('broke at the final check'));
     });
     if (wrong.length) check('each lane is told in words', false, [told, wrong]);
-  }
+  } };
+  await tell(40);
   check('each lane is told in words: team, steps, each try, red rings, outcome', rings > 0, [rings, crosses]);
   check('they can be reached by a screen reader and are not read out by themselves', await page.evaluate(() => [...document.querySelectorAll('.story')].every((e) =>
     e.checkVisibility() && !e.closest('[aria-hidden="true"], [aria-live], [inert]'))));
@@ -719,6 +727,25 @@ async function access(browser, size) {
   const moments = paced.before.filter((t, i) => !i || t - paced.before[i - 1] > 20);
   check('while playing they change at most about once a second, and at once on a pause', moments.length >= 1 && moments.length <= 4
     && moments.every((t, i) => !i || t - moments[i - 1] > 900) && paced.now, paced);
+
+  // The same in every world, with the setup that only one of them has in the second lane.
+  rings = crosses = 0;
+  const own = [];
+  for (const { id, name, world } of await page.evaluate(() => Race.get('sets'))) {
+    if (!world) continue;
+    own.push(...await page.evaluate(async (x) => {
+      await Race.app.set(x);
+      const { kinds, budgets, setups } = theIndex(), other = setups[3]?.id, second = document.querySelectorAll('.lane select')[1];
+      await Race.app.open(kinds[0], budgets[0], 13);
+      Race.app.pause();
+      if (other) { second.value = other; second.dispatchEvent(new Event('change')); }
+      return other ? [other] : [];
+    }, id));
+    await tell(20);
+    check(`${name}: each lane is told in words`, true);
+  }
+  check('with the fourth setup, and with steps that only look right, among them', JSON.stringify(own) === '["single_clears_memory"]' && rings > 0 && crosses > 0, [own, rings, crosses]);
+  await page.evaluate(async () => { await Race.app.set('practice'); Race.app.pause(); });
 
   if (phone) {
     await page.locator('.lane .open').first().click();
@@ -1393,6 +1420,69 @@ async function worlds(browser, size) {
   await context.close();
 }
 
+// The way of the keyboard through what a world adds: the choice, the card, the key; and a world with reduced motion.
+async function keyboard(browser, size) {
+  const { page, errors, context } = await open(browser, size, { reducedMotion: 'reduce' });
+  const phone = size.width < 900;
+  const walk = async (stops) => {
+    const seen = [];
+    for (let i = 0; i < stops; i++) {
+      await page.keyboard.press('Tab');
+      seen.push(await page.evaluate(() => { const e = document.activeElement; return e.id || e.value || e.className; }));
+    }
+    return seen.join(' ');
+  };
+  const lanes = phone ? 'single open manager open best_of_3 open' : 'single manager best_of_3', play = 'play timeline speed', levels = '3 4 6 9 13 19 28 40';
+  const same = async (what, expected) => { const seen = await walk(expected.split(' ').length); check(what, seen === expected, seen); };
+
+  const start = 'badge world';
+  await page.evaluate(() => document.activeElement.blur());
+  await same('Tab goes from the badge to the choice of worlds and on to the lanes', `${start} ${phone ? 'single open' : 'single'}`);
+  await page.focus('#world');
+  await page.keyboard.press('Enter');
+  await same('from the open choice through the seven sets', 'practice world-plain world-long-conversations-tire world-agents-get-stuck world-shared-blind-spots world-hard-to-choose world-slips-add-up');
+  await page.focus('#worlds button[value="world-long-conversations-tire"]');
+  await page.keyboard.press('Enter');
+  const shown = () => page.waitForFunction(() => Race.app.state().set === 'world-long-conversations-tire' && Race.app.state().lanes.length === 3, null, { timeout: 5000 });
+  await shown();
+
+  // With reduced motion a world comes as it is, and stands still, whether its card opens or not.
+  const still = () => page.evaluate(async () => {
+    const look = () => [...document.querySelectorAll('.lane canvas')].map((c) => c.toDataURL()).join(), before = look();
+    const moving = document.getAnimations().length;
+    await new Promise((done) => { setTimeout(done, 600); });
+    const { u, playing, lanes } = Race.app.state();
+    return { same: before === look(), moving: moving + document.getAnimations().length, u, playing, effects: lanes.flatMap((l) => l.drawn.effects) };
+  });
+  const quiet = (s) => s.same && !s.moving && s.u === 0 && !s.playing && !s.effects.length;
+  let s = await still();
+  check('with reduced motion a world just chosen stands still', quiet(s) && await page.locator('#card').isVisible(), s);
+
+  await same("from the card's name through the card, then the lanes, in the order they are read", phone
+    ? `card-close card-watch more-about ${lanes} ${play} marks ${levels} another` : `card-close card-watch more-about ${lanes} marks ${play} ${levels} another`);
+  await page.focus('#about-world');
+  await same('the button of the card comes right before it', 'card-close');
+  await page.keyboard.press('Enter');
+  await page.focus('#marks');
+  await page.keyboard.press('Enter');
+  await same('the key to the marks comes right after its button, in a world too', phone ? 'marks-close 3' : 'marks-close play');
+  await page.keyboard.press('Escape');
+  await page.click('#world');
+  await page.click('#worlds button[value="world-long-conversations-tire"]');
+  await shown();
+  s = await still();
+  check('and so does one chosen again, whose card stays closed', quiet(s) && !(await page.locator('#card').isVisible()), s);
+  const effects = await page.evaluate(() => { const seen = new Set(); for (let i = 0; i <= 60; i++) { Race.app.seek(i / 60); Race.app.state().lanes.forEach((l) => l.drawn.effects.forEach((x) => seen.add(x))); } return [...seen]; });
+  check('a race of a world has no moving effects then', effects.length === 0, effects);
+
+  await page.click('#see-all');
+  s = await page.evaluate(() => ({ settled: Race.app.state().field.settled, flight: !!document.querySelector('#flight'), on: document.activeElement.id }));
+  check('all runs of a world is there at once, with the keyboard on its lights', s.settled && !s.flight && s.on === 'lights', s);
+  await same('and Tab goes on to its table and back to the race', 'as-table back');
+  check('no errors on the way of the keyboard', errors.length === 0, errors);
+  await context.close();
+}
+
 // What can go wrong between two sets: a first index that does not load, a file that comes late, a world without a ceiling.
 async function planted(browser, size) {
   const context = await browser.newContext({ viewport: size }), page = await context.newPage();
@@ -1557,7 +1647,7 @@ async function small(browser) {
   try {
     for (const size of SCREENS) {
       screen = `${size.width} px`;
-      for (const part of [race, honesty, key, noIndex, access, captions, allRuns, planted, worlds]) if (!parts || parts.includes(part.name)) await part(browser, size);
+      for (const part of [race, honesty, key, noIndex, access, captions, allRuns, planted, worlds, keyboard]) if (!parts || parts.includes(part.name)) await part(browser, size);
     }
     if (!parts || parts.includes('small')) await small(browser);
     console.log(parts ? `the checks of ${parts.join(', ')} passed` : 'all checks passed');
