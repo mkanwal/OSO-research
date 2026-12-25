@@ -34,3 +34,4 @@ The PM adds one line per role run, newest last. It records what finished work to
 | 2026-12-25 | UI/UX Engineer (builder) | Race front end task 4 fix round 1 (11 review points, then one follow-up) | 206,277 | 39 | 8 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Auditor (task reviewer) | Race front end task 4 fix re-review | 118,174 | 5 | under 1 min (as reported by the tool) | none (no record) | 0 |
 | 2026-12-25 | Storyteller (builder) | Race front end task 5: captions, with three rounds of rulings | 227,771 | 76 | 10 min (as reported by the tool) | none (no record) | 0 |
+| 2026-12-25 | Auditor (task reviewer) | Race front end task 5 review (captions) | 111,132 | 4 | under 1 min (as reported by the tool) | none (no record) | 0 |

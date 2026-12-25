@@ -95,7 +95,7 @@ One line at a time, under the lanes, tied to recorded events. Each trigger has o
 7. the tries picking their best, and whether the checker agreed; when no pick was needed (one answer, or all alike), it says that instead
 8. the race over: who finished, in what time, for how much
 
-The Storyteller writes them; the Lead checks each against the log fields it uses. A caption never says a setup "is better": only the scoring's verdict may, in the field (5.3).
+The Storyteller writes them; the Lead checks each against the log fields it uses. Each caption is a dated record: it shows the clock time of its event and is written in the past tense, so it stays true while it is on screen (amended 2026-12-25 after review). A caption never says a setup "is better": only the scoring's verdict may, in the field (5.3).
 
 ### 5.3 The zoom-out: all runs
 

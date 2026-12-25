@@ -220,20 +220,20 @@ test('layout: a dependency is never drawn to the right of its dependant on the s
 - Test: `viewer/test/captions.test.js`
 
 **Interfaces:**
-- Produces: `Race.captions(lanes, nodeCount) -> [{t, lane, key, text}]`, `lanes` = `[{setup, label, timeline}]`. Keys and wording (numbers filled from the events; `{team}` is the setup label):
+- Produces: `Race.captions(lanes, nodeCount) -> [{t, at, lane, key, text}]`, `lanes` = `[{setup, label, timeline}]`. A caption is a dated record of something that happened (amended 2026-12-25, twice, after the build and its review showed captions that were no longer true while on screen): `at` is the event's time, `t` the moment it is shown (`t >= at`); the page shows `Race.mmss(at)` as a small stamp before the sentence, which is in the past tense, and the caption stays until the next one. `{team}` is the setup label.
 
-| key | when | text |
+| key | event (`at`) | text |
 |---|---|---|
-| `plan` | the manager's first call | `{team}: the manager reads the task and splits it into pieces.` |
-| `parallel` | first time 2+ worker calls overlap | `{team}: {n} workers are on different steps at once.` |
-| `caught` | first state-3 delta in a lane | `{team}: a check caught a wrong answer. It costs another call.` |
-| `looks` | first state-2 delta in a lane | `{team}: this step passed the checks the agent can see, but it is wrong. The agent does not know.` |
-| `money` | a lane's last `"r"` when outcome is 2 | `{team}: out of money at {r} of {n} steps.` |
-| `wrong` | end, outcome 1 | `{team}: handed in an answer. It failed the hidden check.` |
-| `done` | end, outcome 0 | `{team}: finished in {m:ss} for ${x}.` |
-| (pick) | appended after one space to the tries lane's own ending caption; there is no separate pick caption | with a pick call: `The tries picked one of their answers to hand in.` (one try holds the handed-in answer) or `The tries picked an answer that {k} of them shared.` ({k} ≥ 2), each plus ` The checker would have picked another.` when `checker` is not null and not in `handed`; with no pick call and {k} ≥ 2: `{k} tries ended with the same answer, so there was nothing to pick.`; with no pick call and at most one handed try: no caption |
+| `plan` | the end of the manager's first call | `{team}: the manager read the task and split it into pieces.` |
+| `parallel` | the first moment two or more workers are on different steps ({n} counted then) | `{team}: {n} workers were on different steps at once.` |
+| `caught` | the first wrong answer in a lane that is followed by a call | `{team}: a check caught a wrong answer. It cost another call.` |
+| `looks` | the first step in a lane set to state 2 | `{team}: an answer passed the checks the agent can see, but it was wrong. The agent could not tell.` |
+| `money` | the lane's end, outcome 2 | `{team}: ran out of money at {r} of {n} steps.` |
+| `wrong` | the lane's end, outcome 1 | `{team}: handed in an answer. It failed the hidden check.` |
+| `done` | the lane's end, outcome 0 | `{team}: finished in {m:ss} for ${x}.` |
+| (pick) | appended after one space to the tries lane's ending caption; no separate caption | with a pick call: `The tries picked one of their answers to hand in.` (one try holds the handed-in answer) or `The tries picked an answer that {k} of them shared.` ({k} ≥ 2), each plus ` The checker would have picked another.` when `checker` is not null and not in `handed`; with no pick call and {k} ≥ 2: `{k} tries ended with the same answer, so there was nothing to pick.`; otherwise nothing |
 
-  A caption is shown only while it is true (amended 2026-12-25 after the first build showed captions long after their moment). Windows: `plan` the span of the manager's first call; `parallel` the unbroken stretch from the first overlap during which two or more worker calls overlap ({n} counted when shown); `caught` its event to 8% of the race later; `looks` its event until that step leaves state 2; `money`, `wrong`, `done`, `pick` their event to the end of the race. Captions are placed in time order, each at the earliest free moment in its window at least 8% of the race from those already placed, else dropped. Times are written by one helper, `Race.mmss(seconds)`, which rounds down, in the clock, the captions and the outcome sentences alike. Priority (`money`, `wrong`, `done`, `looks`, `caught`, `parallel`, `plan`) only evicts: a caption that cannot be placed because a lower one blocks it replaces that one.
+  Placement: `plan`, `parallel`, `caught`, `looks` are shown between `at` and 8% of the race after `at`; endings between `at` and the end of the race. Captions are placed in time order, each at the earliest free moment at least 8% of the race from those already placed, else dropped. Priority (`money`, `wrong`, `done`, `looks`, `caught`, `parallel`, `plan`) only evicts: a caption that cannot be placed because a lower one blocks it replaces that one. Times are written by one helper, `Race.mmss(seconds)`, which rounds down, in the clock, the captions and the outcome sentences alike.
 
 - [ ] **Step 1: Failing tests:** each key fires on a hand-made timeline that should trigger it and not on one that should not; no two captions closer than 8% of the wall; no text contains `better`, `wins` or `beats`; texts hold no `undefined` or `NaN`.
 - [ ] **Step 2 to 4: Run, implement, run.** Wire: `#caption` shows the latest caption at or before the current time (`aria-live="polite"`); `#captions-toggle` hides it and is remembered in `localStorage` (guarded with try/catch); ticks on `#timeline` at caption times. Add to `browser.js`: after `seek(1)` `#caption` is not empty; after the toggle it is hidden.
