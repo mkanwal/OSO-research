@@ -11,8 +11,9 @@
   const firstCheck = (timeline, state, more = () => true) => timeline.ev.find(
     (e) => e[0] === 'k' && !e[4] && e[6].some(([, s]) => s === state) && more(e));
 
-  // Whether work went on after a check: a call by the agent checked, or by one of its try on a step it got wrong.
-  const costsACall = ({ agents, ev }) => ([, t, agent, , , , changed]) => ev.some((e) => e[0] === 'c' && e[1] >= t
+  // The call a check cost, if work went on after it: the first by the agent checked, or by one of its try on a step
+  // it got wrong.
+  const costsACall = ({ agents, ev }) => ([, t, agent, , , , changed]) => ev.find((e) => e[0] === 'c' && e[1] >= t
     && (e[3] === agent || agents[e[3]].try === agents[agent].try
       && changed.some(([node, s]) => s === WRONG && e[5].includes(node))));
 
@@ -52,7 +53,8 @@
     const together = parallel(timeline);
     if (together) moment(together.t, 'parallel', `${together.n} workers were on different steps at once.`);
     const caught = firstCheck(timeline, WRONG, costsACall(timeline));
-    if (caught) moment(caught[1], 'caught', 'a check caught a wrong answer. It cost another call.');
+    // dated when that call starts: until then the check had cost nothing
+    if (caught) moment(costsACall(timeline)(caught)[1], 'caught', 'a check caught a wrong answer. It cost another call.');
     const looks = firstCheck(timeline, LOOKS_RIGHT);
     if (looks) {
       moment(looks[1], 'looks', 'an answer passed the checks the agent can see, but it was wrong. The agent could not tell.');

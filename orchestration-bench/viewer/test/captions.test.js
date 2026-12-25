@@ -40,6 +40,16 @@ test('parallel: not for one worker after another, the same step, or solvers', ()
   assert.deepStrictEqual(only(timeline({ agents: tries, ev: [call(10, 30, 0, 0), call(12, 20, 1, 1)] }), 'parallel'), []);
 });
 
+// Whether the events up to a `caught` caption's time make it true: a check had called a step wrong, and `at` is the
+// start of a later call by the agent checked, or by one of its try on a step the check called wrong.
+function assertCaught({ agents, ev }, { at }, where) {
+  const until = ev.filter((e) => e[1] <= at);
+  const follows = ([, t, agent, , , , changed], c) => c[0] === 'c' && c[1] >= t && (c[3] === agent
+    || agents[c[3]].try === agents[agent].try && changed.some(([node, s]) => s === 3 && c[5].includes(node)));
+  assert.ok(until.some((k) => k[0] === 'k' && !k[4] && k[6].some(([, s]) => s === 3)
+    && until.some((c) => c[1] === at && follows(k, c))), `no follow-up call has started by ${at}, ${where}`);
+}
+
 test('caught: the first step a check calls wrong, with another call after it', () => {
   const tl = timeline({
     agents: solver,
@@ -47,6 +57,14 @@ test('caught: the first step a check calls wrong, with another call after it', (
   });
   assert.deepStrictEqual(only(tl, 'caught'), [
     { t: 6, at: 6, lane: 0, key: 'caught', text: 'Single agent: a check caught a wrong answer. It cost another call.' }]);
+  assertCaught(tl, only(tl, 'caught')[0], 'hand-made');
+});
+
+test('caught: dated at the start of the call it cost, not at the check', () => {
+  const tl = timeline({ agents: solver, ev: [call(0, 5, 0, 0), check(6, 0, [[0, 3]]), call(9, 12, 0, 0), call(20, 25, 0, 0)] });
+  const [caption] = only(tl, 'caught');
+  assert.deepStrictEqual([caption.at, caption.t], [9, 9]);
+  assertCaught(tl, caption, 'hand-made');
 });
 
 test('caught: not for a right answer, the hidden check, or a wrong answer no call follows', () => {
@@ -57,7 +75,9 @@ test('caught: not for a right answer, the hidden check, or a wrong answer no cal
 
 test('caught: the call that follows may be another agent\'s, on the same step', () => {
   const ev = (step) => [call(10, 20, 1, 0), check(21, 1, [[0, 3]]), call(25, 30, 2, step)];
-  assert.strictEqual(only(timeline({ agents: team, ev: ev(0) }), 'caught').length, 1);
+  const tl = timeline({ agents: team, ev: ev(0) });
+  assert.deepStrictEqual(only(tl, 'caught').map((c) => [c.at, c.t]), [[25, 25]]);
+  assertCaught(tl, only(tl, 'caught')[0], 'hand-made');
   assert.strictEqual(only(timeline({ agents: team, ev: ev(5) }), 'caught').length, 0);
 });
 
@@ -131,7 +151,7 @@ test('a lane without a run, and a run without events, say nothing and do not thr
 // What one lane says, as [key, time of its event, time shown]. The race is 100 s, so captions are 8 s apart.
 const said = (ev, over = {}, agents = team) => run(timeline({ agents, ev, ...over })).map((c) => [c.key, c.at, c.t]);
 const alike = (n, ev) => Race.captions(Array(n).fill(lane(timeline({ agents: team, ev }))), 13).map((c) => [c.lane, c.at, c.t]);
-const caught = [check(6, 1, [[1, 3]]), call(7, 8, 1, 1)];
+const caught = [check(6, 1, [[1, 3]]), call(6, 8, 1, 1)];
 
 test('a moment caption waits for room, up to 8% of the race after its event', () => {
   assert.deepStrictEqual(said([call(0, 4, 0), check(6, 1, [[0, 2]])]), [['plan', 4, 4], ['looks', 6, 12]]);
@@ -229,8 +249,7 @@ test('on the real races every caption is true of the events up to its time', { s
           assert.ok(workers(c.at) >= 2 && until.every((e) => e[1] === c.at || workers(e[1]) < 2), where);
           assert.match(c.text, new RegExp(`: ${workers(c.at)} workers were `), where);
         } else if (c.key === 'caught') {
-          const found = checks(3).find((e) => e[1] === c.at);
-          assert.ok(found && tl.ev.some((e) => e[0] === 'c' && e[1] >= c.at), where);
+          assertCaught(tl, c, where);
         } else if (c.key === 'looks') {
           const found = checks(2).find((e) => e[1] === c.at);
           const [node] = found[6].find(([, s]) => s === 2);
