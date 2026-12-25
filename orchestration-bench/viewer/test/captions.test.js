@@ -1,5 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
+const path = require('node:path');
 require('../js/core.js');
 const Race = require('../js/captions.js');
 
@@ -91,18 +93,23 @@ const bestOf = (over, ev = []) => Race.captions([
 ], 13).filter((c) => c.key === 'pick');
 const picked = [call(40, 45, 2)];
 
-test('pick: how many tries the kept answer is from, and whether the checker agreed', () => {
-  assert.deepStrictEqual(bestOf({ handed: [0, 2] }, picked), [
-    { t: 50, lane: 0, key: 'pick', text: 'The tries kept the answer of 2 of them.' }]);
+test('pick: a pick call was made', () => {
+  assert.deepStrictEqual(bestOf({ handed: [0] }, picked), [
+    { t: 50, lane: 0, key: 'pick', text: 'The tries picked one of their answers to hand in.' }]);
+  assert.strictEqual(bestOf({ handed: [0, 2] }, picked)[0].text, 'The tries picked an answer that 2 of them shared.');
   assert.strictEqual(bestOf({ handed: [1], checker: 0 }, picked)[0].text,
-    'The tries kept the answer of 1 of them. The checker would have picked another.');
-  assert.strictEqual(bestOf({ handed: [1], checker: null }, picked)[0].text, 'The tries kept the answer of 1 of them.');
-  assert.strictEqual(bestOf({ handed: [0, 1, 2] })[0].text, 'The tries kept the answer of 3 of them.');
+    'The tries picked one of their answers to hand in. The checker would have picked another.');
+  assert.strictEqual(bestOf({ handed: [1, 2], checker: 0 }, picked)[0].text,
+    'The tries picked an answer that 2 of them shared. The checker would have picked another.');
+  assert.strictEqual(bestOf({ handed: [1], checker: null }, picked)[0].text, 'The tries picked one of their answers to hand in.');
 });
 
-test('pick: no pick was needed, and nothing for a lane that is not of tries or handed nothing in', () => {
-  assert.strictEqual(bestOf({ handed: [1], checker: 1 })[0].text, 'Only one answer was left, so there was nothing to pick.');
+test('pick: without a pick call, only tries that ended alike have something to say', () => {
+  assert.strictEqual(bestOf({ handed: [0, 1, 2] })[0].text,
+    '3 tries ended with the same answer, so there was nothing to pick.');
+  assert.deepStrictEqual(bestOf({ handed: [1], checker: 1 }), []);
   assert.deepStrictEqual(bestOf({ handed: [] }), []);
+  assert.deepStrictEqual(bestOf({ handed: [] }, picked), []);
   assert.deepStrictEqual(only(timeline({ outcome: 0, handed: [] }), 'pick'), []);
 });
 
@@ -111,18 +118,55 @@ test('a lane without a run, and a run without events, say nothing and do not thr
   assert.deepStrictEqual(Race.captions([lane(timeline({ wall: 0 }))], 13), []);
 });
 
-test('captions that collide: the higher one stays, the other moves to the next free slot', () => {
-  // looks at 10 s comes before caught at 12 s, and before the manager's plan at 9 s
-  const tl = timeline({
-    agents: team,
-    ev: [call(9, 10, 0), check(10, 1, [[0, 2]]), check(12, 1, [[1, 3]]), call(13, 14, 1, 1)],
-  });
-  assert.deepStrictEqual(run(tl).map((c) => [c.key, c.t]), [['looks', 10], ['caught', 18], ['plan', 26]]);
+// What one lane says, as [key, time]. The race is 100 s, so captions are 8 s apart.
+const said = (ev, over = {}, agents = team) => run(timeline({ agents, ev, ...over })).map((c) => [c.key, c.t]);
+
+test('the plan at the start stays when what is higher can be said later', () => {
+  assert.deepStrictEqual(said([call(0, 4, 0), check(6, 1, [[0, 2]])]), [['plan', 0], ['looks', 8]]);
 });
 
-test('captions that find no slot before the end are dropped', () => {
-  const tl = timeline({ outcome: 1, agents: team, ev: [call(95, 99, 0)] });
-  assert.deepStrictEqual(run(tl).map((c) => c.key), ['wrong']);
+test('a higher caption with no room in its window evicts a lower one', () => {
+  // the step looks right only from 10 to 12 s
+  assert.deepStrictEqual(said([call(9, 11, 0), check(10, 1, [[0, 2]]), check(12, 1, [[0, 1]])]), [['looks', 10]]);
+});
+
+test('a lower caption never evicts a higher one', () => {
+  assert.deepStrictEqual(said([check(6, 1, [[0, 2]]), call(9, 12, 0)]), [['looks', 6]]);
+});
+
+test('caught: said within 8% of its event, or not at all', () => {
+  const caught = [check(6, 1, [[1, 3]]), call(7, 8, 1, 1)];
+  assert.deepStrictEqual(said([call(0, 1, 0), ...caught]), [['plan', 0], ['caught', 8]]);
+  // the step looks right only from 9 to 11 s: looks is the higher of the two and takes the moment
+  assert.deepStrictEqual(said([...caught, check(9, 2, [[0, 2]]), check(11, 2, [[0, 1]])]), [['looks', 9]]);
+  const alike = lane(timeline({ agents: team, ev: caught }));
+  assert.deepStrictEqual(Race.captions([alike, alike, alike], 13).map((c) => [c.lane, c.t]), [[0, 6], [1, 14]]);
+});
+
+test('looks: said only while the step still looks right in its scope', () => {
+  const later = (...ev) => said([call(0, 1, 0), check(2, 1, [[0, 2]]), ...ev]).map(([key]) => key);
+  assert.deepStrictEqual(later(), ['plan', 'looks']);
+  assert.deepStrictEqual(later(check(7, 1, [[0, 1]])), ['looks']);             // the plan gives way: no room after it
+  assert.deepStrictEqual(later(check(9, 1, [[0, 1]])), ['plan', 'looks']);
+  assert.deepStrictEqual(later(['k', 7, 1, 1, false, true, [[0, 1]]]), ['plan', 'looks']);    // another scope
+  // a failed check of the answer handed in breaks the step, whether or not it names it
+  const boss = [...team, agent('root', 'ctx')];
+  assert.deepStrictEqual(said([call(0, 1, 0), check(2, 1, [[0, 2]]), ['k', 7, 3, 0, true, false, []]], {}, boss)
+    .map(([key]) => key), ['looks']);
+});
+
+test('parallel: said only while workers overlap, with the number at that moment', () => {
+  const three = [...team, agent('root/r1-c', 'worker')];
+  const overlap = (end) => [check(10, 1, [[5, 2]]), call(12, end, 1, 0), call(12, end, 2, 1), call(12, 17, 3, 2)];
+  const shown = run(timeline({ agents: three, ev: overlap(30) })).find((c) => c.key === 'parallel');
+  assert.deepStrictEqual([shown.t, shown.text], [18, 'Single agent: 2 workers are on different steps at once.']);
+  assert.deepStrictEqual(said(overlap(18), {}, three), [['looks', 10]]);
+  // workers who overlap again later do not count: the first stretch is over
+  assert.deepStrictEqual(said([...overlap(18), call(40, 60, 1, 3), call(40, 60, 2, 4)], {}, three), [['looks', 10]]);
+});
+
+test('captions that find no room before the end are dropped', () => {
+  assert.deepStrictEqual(said([call(95, 99, 0)], { outcome: 1 }), [['wrong', 100]]);
 });
 
 test('order, spacing and wording over a crowded race', () => {
@@ -134,10 +178,62 @@ test('order, spacing and wording over a crowded race', () => {
     lane(crowded(0), 'Manager + workers', 'manager'), lane(crowded(2), 'Manager + cheap workers', 'manager_cheap_workers'),
     lane(timeline({ outcome: 1, agents: tries, handed: [1], checker: 0, ev: picked }), 'Three separate tries', 'best_of_3'),
   ], 13);
-  assert.ok(captions.length > 5);
+  assert.ok(captions.length > 4);
   captions.slice(1).forEach((c, i) => assert.ok(c.t - captions[i].t >= 8 - 1e-6, `${captions[i].t} then ${c.t}`));
   for (const c of captions) {
     assert.ok(c.t >= 0 && c.t <= 100);
     assert.doesNotMatch(c.text, /better|wins|beats|undefined|NaN|null/i);
   }
+});
+
+// Every race of the built data, when there is a build: each caption is still true when it is shown.
+const built = path.join(__dirname, '../../build/viewer/data');
+
+test('on the real races no caption is shown outside its window', { skip: !fs.existsSync(built) && 'no build/viewer' }, () => {
+  require('../js/state.js');
+  const data = {};
+  const put = Race.put;
+  Race.put = (key, value) => { data[key] = value; };
+  for (const file of fs.readdirSync(built)) require(path.join(built, file));
+  Race.put = put;
+  const counts = {};
+  for (const [key, shard] of Object.entries(data)) {
+    if (key === 'index') continue;
+    for (const [task, { nodes, runs }] of Object.entries(shard.tasks)) {
+      const lanes = ['single', 'manager', 'best_of_3'].map((setup) => lane(runs[setup] ?? null, setup, setup));
+      const end = Math.max(...lanes.map((l) => l.timeline?.wall ?? 0));
+      const captions = Race.captions(lanes, nodes.length);
+      captions.forEach((c, i) => {
+        const where = `${key} task ${task}: ${c.key} at ${c.t}`;
+        const { timeline: tl } = lanes[c.lane];
+        counts[c.key] = (counts[c.key] ?? 0) + 1;
+        if (i) assert.ok(c.t - captions[i - 1].t >= 0.08 * end - 1e-6, `too close, ${where}`);
+        assert.ok(c.t <= end, where);
+        const role = (e) => tl.agents[e[3]].role;
+        const workers = (t) => new Set(tl.ev.filter((e) => e[0] === 'c' && role(e) === 'worker' && e[1] <= t && t < e[2])
+          .map((e) => e[5][0]).filter((n) => n !== undefined)).size;
+        const checks = (state) => tl.ev.filter((e) => e[0] === 'k' && !e[4] && e[6].some(([, s]) => s === state));
+        if (c.key === 'plan') {
+          const first = tl.ev.find((e) => e[0] === 'c' && role(e) === 'manager');
+          assert.ok(first[1] <= c.t && c.t <= first[2], where);
+        } else if (c.key === 'parallel') {
+          const moments = tl.ev.filter((e) => e[0] === 'c').flatMap((e) => [e[1], e[2]]).sort((a, b) => a - b);
+          const start = moments.find((t) => workers(t) >= 2);
+          assert.ok(start <= c.t && [...moments.filter((t) => t >= start && t <= c.t), c.t].every((t) => workers(t) >= 2), where);
+          assert.match(c.text, new RegExp(`: ${workers(c.t)} workers `), where);
+        } else if (c.key === 'caught') {
+          assert.ok(checks(3).some((e) => e[1] <= c.t && c.t <= e[1] + 0.08 * end + 1e-6), where);
+        } else if (c.key === 'looks') {
+          const first = checks(2)[0];
+          const [node] = first[6].find(([, s]) => s === 2);
+          assert.ok(first[1] <= c.t && Race.stateAt(tl, nodes.length, c.t).steps[first[3]][node] === 2, where);
+        } else if (c.key === 'money') {
+          assert.ok(tl.outcome === 2 && tl.ev.some((e) => e[0] === 'r' && e[1] <= c.t), where);
+        } else {
+          assert.ok(c.t >= tl.wall, where);
+        }
+      });
+    }
+  }
+  assert.strictEqual(Object.keys(counts).length, 8, JSON.stringify(counts));
 });
