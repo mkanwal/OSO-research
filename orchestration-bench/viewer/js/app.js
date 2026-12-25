@@ -56,10 +56,10 @@
       const show = make('button', { type: 'button', className: 'nearest', textContent: 'Show a task all three ran' });
       const lane = {
         setup: setup.id, choice, close, canvas, open, show,
-        // the count and the outcome are part of `story`, the lane in words for a screen reader
+        // the count, the outcome and the warning are part of `story`, the lane in words for a screen reader
         count: make('p', { className: 'count', ariaHidden: 'true' }), words: make('p', { className: 'words', ariaHidden: 'true' }),
         story: make('p', { className: 'spoken story' }), left: make('p', { className: 'left' }),
-        layout: null, drawn: null, w: 0, h: 0,
+        layout: null, drawn: null, fx: null, w: 0, h: 0,
       };
       lane.missing = make('div', { className: 'missing', hidden: true }, make('p', { ariaHidden: 'true', textContent: 'This setup did not run this task' }), show);
       lane.stage = make('div', { className: 'stage' }, open, lane.missing);
@@ -209,6 +209,7 @@
       lane.drawn = Race.drawLane(fitCanvas(lane), box, race.nodes, lane.layout,
         { ...state, fuses: timeline?.fuses ?? [], fx }, lane.team);
     }
+    lane.fx = fx;
     write(lane, state, timeline, fx, t);
   }
 
@@ -221,8 +222,7 @@
     lane.missing.hidden = !state.missing;
     lane.show.hidden = nearest() === null || nearest() === now.task;
     set(lane.count, state.missing ? '' : `${tries && !state.over ? 'Best try: ' : ''}${state.right} of ${steps}${tries && !state.over ? '' : ' steps'}`);
-    const warning = fx.warned && `${fx.warned.try === null ? 'Too' : `Try ${fx.warned.try + 1}: too`} little left for the next call`;
-    set(lane.words, state.missing ? '' : state.words || warning || '');
+    set(lane.words, state.missing ? '' : state.words || Race.warning(fx));
     const left = timeline ? `$${Math.max(0, timeline.cap - state.spentAll).toFixed(2)} left` : '';
     set(lane.left, left);
     set(lane.row.result, state.missing ? 'Did not run this task' : !state.over ? 'Working' : RESULT[state.outcome] ?? state.words);
@@ -235,7 +235,7 @@
     const time = performance.now();
     if (now.playing && time - told < RETELL) return;
     told = time;
-    for (const lane of lanes) set(lane.story, race ? Race.laneText(NAMES[lane.setup] ?? lane.setup, stateOf(lane), race.nodes.length) : '');
+    for (const lane of lanes) set(lane.story, race ? Race.laneText(NAMES[lane.setup] ?? lane.setup, stateOf(lane), race.nodes.length, lane.fx) : '');
     $('timeline').setAttribute('aria-valuetext', race ? `${$('now').textContent} of ${Race.mmss(wall)}` : 'No race');
   }
 

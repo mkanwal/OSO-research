@@ -105,8 +105,11 @@
 
   const number = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-  // A lane in words, for those who cannot see its map: `state` is what Race.stateAt gave.
-  Race.laneText = (label, state, nodeCount) => {
+  // The warning under a lane's map just after a call was refused for lack of money, or ''. `fx` is from Race.effects.
+  Race.warning = ({ warned }) => (warned ? `${warned.try === null ? 'Too' : `Try ${warned.try + 1}: too`} little left for the next call` : '');
+
+  // A lane in words, for those who cannot see its map: `state` is what Race.stateAt gave, `fx` what Race.effects gave.
+  Race.laneText = (label, state, nodeCount, fx) => {
     if (state.missing) return `${label}. ${state.words}.`;
     const several = state.steps.length > 1;
     const marks = (steps) => {                                  // what a red ring and a cross say on the map
@@ -121,12 +124,14 @@
     if (several) {
       state.steps.forEach((steps, i) => {
         const right = steps.reduce((n, s) => n + (s === RIGHT), 0);
-        say.push(`Try ${i + 1}: ${[`${number(right, 'step')} right`, ...marks(steps)].join(', ')}`);
+        const stopped = fx.tries[i].ended && fx.tries[i].refused;
+        say.push(`Try ${i + 1}: ${[`${number(right, 'step')} right`, ...marks(steps), stopped && 'out of money'].filter(Boolean).join(', ')}`);
       });
       const handed = state.picked.map((i) => `try ${i + 1}`);
       if (handed.length) say.push(`Handed in: ${handed.join(' and ')}${handed.length > 1 ? ', the same answer' : ''}`);
       if (state.checker !== null && !state.picked.includes(state.checker)) say.push(`The checker's pick: try ${state.checker + 1}`);
     } else say.push(...marks(state.steps[0]));
+    if (fx.warned) say.push(Race.warning(fx));
     return `${say.join('. ')}.`;
   };
 })();

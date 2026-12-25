@@ -407,7 +407,10 @@
     ctx.fillStyle = DIM;
     ctx.font = '500 12px "Chakra Petch", ui-sans-serif, system-ui, sans-serif';
     ctx.textAlign = 'center';
+    const keep = ctx.globalAlpha;
+    ctx.globalAlpha = 1;                                    // words do not dim with the lane, so they stay readable
     ctx.fillText('manager', home.x + 2, home.y + 31);
+    ctx.globalAlpha = keep;
   }
 
   const chance = (n) => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); };

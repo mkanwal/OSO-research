@@ -1,6 +1,6 @@
 // The Lead's number check: what the built page shows against the run folder it was made from.
 //   node viewer/test/numbers.js build/viewer runs/practice-toy
-// Everything expected is worked out here from results.jsonl and scores.json; nothing is taken from the page's own code or
+// Everything expected is worked out here from results.jsonl, scores.json and, for the count of each try, the run's own log; nothing is taken from the page's own code or
 // data files. The page is used as a person would, by its buttons, and read from the screen. The one help it gives is where a
 // light lies (Race.app.state().field.places x and y), so that it can be clicked. Lists every mismatch; exit code 1 if any.
 const fs = require('node:fs');
@@ -34,6 +34,23 @@ const sentence = (r) => ({
   'Handed in a wrong answer': `Handed in a wrong answer: ${r.steps_standing} of ${r.steps} steps right`,
   'Out of money': `Out of money at ${r.steps_standing} of ${r.steps} steps`,
 }[ending(r)] ?? ending(r));
+// The same end as a caption tells it, after the name of the setup.
+const told = (r) => ({
+  Finished: `finished in ${clock(r.wall_s)} for ${cents(r.spent)}.`,
+  'Handed in a wrong answer': 'handed in an answer. It failed the hidden check.',
+  'Out of money': `ran out of money at ${r.steps_standing} of ${r.steps} steps.`,
+}[ending(r)]);
+const TELLS_AN_END = /^(finished in|handed in an answer|ran out of money)/;
+// The right steps of each of the three tries at the end, from the run's log: the pieces of the try's last proposal that a
+// `result` line of the log matches with a step.
+function rightOfTries(r) {
+  const log = fs.readFileSync(path.join(folder, 'logs', `${r.run_id}.jsonl`), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const matched = new Set(log.filter((e) => e.e === 'result' && e.matched !== null).map((e) => `${e.piece} ${e.sha}`));
+  return [1, 2, 3].map((k) => {
+    const last = log.findLast((e) => e.e === 'propose' && e.ctx === `root/try${k}`);
+    return Object.entries(last?.pieces ?? {}).filter(([piece, sha]) => matched.has(`${piece} ${sha}`)).length;
+  });
+}
 const task = (r) => Number(r.task_id.split('-').at(-1));
 const of = (kind, budget) => results.filter((r) => r.kind === kind && r.budget_usd === budget);
 
@@ -48,10 +65,11 @@ function score({ steps, lo, hi }) {
 
 // ---- comparing
 
+let untoldEnds = 0;                       // ends of lanes that no caption of their race tells: the page keeps captions apart
 const compared = {}, wrong = [], lanesSeen = new Set(), lightsSeen = new Set();
-function same(what, where, shown, expected) {
+function same(what, where, shown, expected, agree = shown === expected) {
   compared[what] = (compared[what] ?? 0) + 1;
-  if (shown !== expected) wrong.push(`${what}, ${where}: the page shows ${JSON.stringify(shown)}, the files say ${JSON.stringify(expected)}`);
+  if (!agree) wrong.push(`${what}, ${where}: the page shows ${JSON.stringify(shown)}, the files say ${JSON.stringify(expected)}`);
 }
 
 async function open(browser, width, height) {
@@ -65,12 +83,23 @@ async function open(browser, width, height) {
 const loaded = (page) => page.waitForFunction(() => document.querySelectorAll('.lane').length === 3
   && [...document.querySelectorAll('.lane .story')].every((e) => e.textContent), null, { timeout: 10000 });
 
-// Goes to the end of the race with the End key, and reads the lanes and the list beside them.
+// The captions of a race, each read from the screen just after its mark under the timeline.
+const captionsOf = (page) => page.evaluate(() => {
+  const bar = document.querySelector('#timeline'), caption = document.querySelector('#caption');
+  return [...document.querySelectorAll('#ticks i')].map((tick) => {
+    bar.value = String(Math.min(1000, Math.floor(parseFloat(tick.style.left) * 10) + 1));
+    bar.dispatchEvent(new Event('input', { bubbles: true }));
+    return caption.checkVisibility() ? caption.innerText.trim() : '';
+  });
+});
+
+// Reads the captions, goes to the end of the race with the End key, and reads the lanes and the list beside them.
 async function atEnd(page) {
   await loaded(page);
+  const captions = await captionsOf(page);
   await page.focus('#timeline');
   await page.keyboard.press('End');
-  return page.evaluate(() => {
+  const seen = await page.evaluate(() => {
     const text = (e) => (e && e.checkVisibility() ? e.innerText.trim() : null);
     const board = [...document.querySelectorAll('#board li')];
     return {
@@ -82,11 +111,13 @@ async function atEnd(page) {
       })),
     };
   });
+  return { ...seen, captions };
 }
 
 // Compares the lanes with the runs of one task. `wide`: the big screen, which also has the list and the money left.
 function compareLanes(seen, runs, where, setups, wide) {
   same('lane names', where, seen.lanes.map((l) => l.name).join(), setups.map((s) => LABEL[s]).join());
+  let ends = 0;
   setups.forEach((setup, i) => {
     const lane = seen.lanes[i], r = runs.find((x) => x.setup === setup), at = `${where}, ${LABEL[setup]}`;
     if (!r) {
@@ -96,12 +127,27 @@ function compareLanes(seen, runs, where, setups, wide) {
     lanesSeen.add(r.run_id);
     same('right steps in a lane', at, lane.count, `${r.steps_standing} of ${r.steps} steps`);
     same('outcome sentence in a lane', at, lane.words, sentence(r));
-    same('the lane for a screen reader has the sentence', at, lane.story.includes(`${sentence(r)}.`) && lane.story.includes(`${r.steps_standing} of ${r.steps} steps`), true);
+    same('the lane for a screen reader has the sentence', at, lane.story, `${sentence(r)}. (and "${r.steps_standing} of ${r.steps} steps")`,
+      lane.story.includes(`${sentence(r)}.`) && lane.story.includes(`${r.steps_standing} of ${r.steps} steps`));
+    if (setup === 'best_of_3') {
+      same('right steps of each try, for a screen reader, the run\'s log', at,
+        [...lane.story.matchAll(/Try (\d): (\d+) steps? right/g)].map((m) => `try ${m[1]}: ${m[2]}`).join(', '),
+        rightOfTries(r).map((n, k) => `try ${k + 1}: ${n}`).join(', '));
+    }
+    // innerText breaks the line around the hidden "At" and comma beside the time
+    const lines = seen.captions.map((c) => c.replace(/^At\s+\d+:\d\d\s*,\s*/, '')).filter((c) => c.startsWith(`${LABEL[setup]}: `))
+      .map((c) => c.slice(LABEL[setup].length + 2)).filter((c) => TELLS_AN_END.test(c));
+    if (!lines.length) untoldEnds += 1;
+    ends += lines.length;
+    for (const c of lines) {                                    // what is said of the pick of the tries may follow
+      same(`caption of an end: ${ending(r)}`, at, c, told(r), c === told(r) || c.startsWith(`${told(r)} `));
+    }
     if (!wide) return;
     same('outcome beside the lanes', at, lane.board[1], ending(r));
     same('dollars and time beside the lanes', at, lane.board[2], `${cents(r.spent)} in ${clock(r.wall_s)}`);
     same('dollars left in a lane', at, lane.left, `${cents(units(r.budget_usd) - BigInt(r.spent))} left`);
   });
+  same('the captions of a race tell an end', where, ends, 'at least 1', ends > 0);
 }
 
 // Every task that all three main setups ran, by the buttons; `most` limits how many for each choice.
@@ -206,6 +252,7 @@ async function field(page, lights) {
     await field(phone, false);
     for (const [what, n] of Object.entries(compared)) console.log(`${String(n).padStart(6)}  ${what}`);
     console.log(`runs in results.jsonl: ${results.length}; seen at the end of a lane: ${lanesSeen.size} (${byButtons} by the race's own buttons); as a light: ${lightsSeen.size}`);
+    console.log(`ends of lanes that no caption told: ${untoldEnds}`);
     if (lanesSeen.size !== results.length || lightsSeen.size !== results.length) wrong.push('not every run was seen');
     wrong.forEach((w) => console.log(`MISMATCH  ${w}`));
     console.log(`${Object.values(compared).reduce((a, n) => a + n, 0)} values compared, ${wrong.length} mismatches`);

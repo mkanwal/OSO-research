@@ -27,10 +27,28 @@ async function open(browser, size, options = {}) {
     if (m.type() === 'error' && !/^https?:/.test(m.location().url || '')) errors.push(m.text());
   });
   page.on('requestfailed', (r) => { if (r.url().startsWith('file:')) errors.push(`did not load: ${r.url()}`); });
+  await page.addInitScript(noteTexts);
   await page.route(/^https?:/, (route) => route.abort());     // the page must work with the fonts blocked
   await page.goto(page0);
   await ready(page);
   return { page, errors, context };
+}
+
+// Runs in the page before its own scripts: while window.written is a list, every text drawn in a canvas is added to it,
+// with its colour and how solid it is, the styles of the canvas included.
+function noteTexts() {
+  const pen = CanvasRenderingContext2D.prototype;
+  for (const [draw, style] of [['fillText', 'fillStyle'], ['strokeText', 'strokeStyle']]) {
+    const own = pen[draw];
+    pen[draw] = function noted(text, ...rest) {
+      if (window.written) {
+        let solid = this.globalAlpha;
+        for (let e = this.canvas; e; e = e.parentElement) solid *= e.isConnected ? +getComputedStyle(e).opacity : 1;
+        window.written.push({ text, colour: this[style], solid, setup: this.canvas.closest?.('.lane')?.dataset.setup ?? null });
+      }
+      return own.call(this, text, ...rest);
+    };
+  }
 }
 
 // For each lane, how many pixels of its canvas are clearly lit.
@@ -501,6 +519,69 @@ async function access(browser, size) {
   await look('at its end, with the note open');
   await page.click('#badge-close');
 
+  // Every text drawn in a canvas, on --bg: before, half way and at the end of a race of every kind, budget and level.
+  const drawnTexts = async (where, texts) => {
+    const seen = new Map();
+    for (const { text, colour, solid } of texts) {
+      const on = [1, 3, 5].map((i, k) => parseInt(colour.slice(i, i + 2), 16) * solid + tokens.bg[k] * (1 - solid));
+      const ratio = contrast(on, tokens.bg);
+      if (!(ratio >= seen.get(text))) seen.set(text, ratio);              // the least of each text; NaN stays, and fails
+    }
+    const low = [...seen].filter(([, r]) => !(r >= 4.5));
+    check(`every text drawn in a canvas has a contrast of at least 4.5, ${where} (${texts.length} texts, ${seen.size} different`
+      + `${seen.size ? `, least ${Math.min(...seen.values()).toFixed(1)}` : ''})`, low.length === 0, low);
+    return seen;
+  };
+  const written = await page.evaluate(async () => {
+    const found = [], ends = { finished: 0, not: 0 };
+    for (const key of Object.keys(Race.get('index').races)) {
+      const [kind, budget, n] = key.split('|');
+      await Race.app.open(kind, budget, +n);
+      Race.app.pause();
+      for (const u of [0, 0.5, 1]) {
+        window.written = [];
+        Race.app.seek(u);
+        found.push(...window.written);
+      }
+      const manager = Race.app.state().lanes.find((l) => l.setup === 'manager');
+      if (window.written.some((w) => w.setup === 'manager')) ends[manager.words.startsWith('Finished') ? 'finished' : 'not'] += 1;
+    }
+    window.written = null;
+    return { found, ends };
+  });
+  const kinds = await drawnTexts('in the races', written.found);
+  check('among them the word manager at the end of finished and of unfinished lanes, and the words of the tries',
+    written.ends.finished > 0 && written.ends.not > 0 && ['manager', 'Try 1', 'Try 1, handed in', 'Try 1, out of money'].every((t) => kinds.has(t)), [written.ends, [...kinds]]);
+
+  // What is under a lane's map and what its canvas says of a try are in its words too, the warning about money included.
+  const untold = [];
+  let warnings = 0, stops = 0;
+  for (const steps of [13, 28]) {
+    const at = await page.evaluate(async (n) => {
+      await Race.app.open('loose', '0.50', n);
+      Race.app.pause();
+      const seen = [];
+      for (let i = 0; i <= 200; i++) {
+        window.written = [];
+        Race.app.seek(i / 200);
+        seen.push(...[...document.querySelectorAll('.lane')].map((e) => ({
+          u: i / 200, words: e.querySelector('.words').textContent, story: e.querySelector('.story').textContent,
+          drawn: window.written.filter((w) => w.setup === e.dataset.setup).map((w) => w.text),
+        })));
+      }
+      window.written = null;
+      return seen;
+    }, steps);
+    for (const l of at) {
+      const out = l.drawn.map((t) => t.match(/^Try (\d), out of money$/)?.[1]).filter(Boolean);
+      warnings += l.words.includes('too little left');
+      stops += out.length;
+      if (!l.story.includes(l.words) || out.some((k) => !new RegExp(`Try ${k}: [^.]*, out of money\\.`).test(l.story))) untold.push([steps, l]);
+    }
+  }
+  check(`a lane's words hold every message a lane shows (${warnings} warnings, ${stops} stopped tries)`, warnings > 0 && stops > 0 && untold.length === 0, untold.slice(0, 2));
+  await page.evaluate(async () => { await Race.app.open('loose', '0.50', 13, 0); Race.app.pause(); });
+
   // Each lane in words, for the steps, the red ring and the outcome that its canvas shows.
   const stories = () => page.locator('.lane .story').allTextContents();
   const label = { single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries' };
@@ -547,6 +628,7 @@ async function access(browser, size) {
     await look('in a full screen lane');
     await page.click('.lane.focus .close');
   }
+  await page.evaluate(() => { window.written = []; });
   await page.click('#see-all');
   await page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
   await page.waitForTimeout(500);                                 // the labels fade in
@@ -554,6 +636,7 @@ async function access(browser, size) {
   await page.keyboard.press('ArrowRight');
   await page.click('#as-table');
   await look('in all runs, with the table');
+  await drawnTexts('on the way to all runs and there', await page.evaluate(() => window.written));
   check('no errors in the accessibility checks', errors.length === 0, errors);
   await context.close();
 }

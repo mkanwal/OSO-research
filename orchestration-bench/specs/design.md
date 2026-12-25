@@ -46,9 +46,9 @@ The page itself never scrolls sideways. Every control is at least 44 px.
 - Space plays and pauses; the left and right arrows move the time by 2%. In all runs the arrows move among the lights, Enter watches the chosen run, Escape lets it go.
 - The note is a small panel after its badge. Its button, the badge or Escape closes it, and the focus returns to the badge. Escape closes the note first, then a full screen lane.
 - Every control has a name and shows a 2 px ring in `--ink` when reached by keyboard.
-- The maps are pictures, so each lane also has a text: the team, the steps right (for the tries, each try's too), red rings and crosses in words (`1 step looks right but is wrong`), and once over the outcome, the try handed in and the checker's pick. It changes at most once a second while playing, and at once on a pause or a jump. It is not read out by itself; the captions are.
+- The maps are pictures, so each lane also has a text: the team, the steps right (for the tries, each try's too), red rings and the crosses of a failed final check in words (`1 step looks right but is wrong`), each try that stopped as `out of money`, the warning under the map (`Try 1: too little left for the next call`) while it shows, and once over the outcome, the try handed in and the checker's pick. The brief cross for a wrong answer caught during the race is not in this text; a caption may tell of one in a lane, not of each. The text changes at most once a second while playing, so at 4 times the speed it can miss a warning, and at once on a pause or a jump. It is not read out by itself; the captions are.
 - All runs has a table of how the runs ended (`Show as a table`).
-- Contrast on `--bg`: ink 16.9, dim 5.7, the teams 11.2, 11.0, 7.6 and 7.2, red 6.5. The lowest of any text on the page is 5.7; the target is 4.5.
+- Contrast on `--bg`: ink 16.9, dim 5.7, the teams 11.2, 11.0, 7.6 and 7.2, red 6.5. The target is 4.5. `viewer/test/browser.js` measures two kinds of text, on both screens, and the lowest of each is 5.7. Page text: as styled, in a race, at its end with the note open, in a phone's full screen lane, and in all runs with the table. Words drawn in the maps (`manager`, `Try 1, handed in`): colour and transparency as drawn, against `--bg`, at the start, half way and the end of one race of every kind, budget and level, finished and unfinished lanes included. All runs draws no words in its picture. Not measured: words against a light or line that may pass behind them, and text while it fades in.
 
 ### Reduced motion
 
@@ -56,24 +56,29 @@ The race opens paused and plays only when asked. Nothing pulses, flickers or spa
 
 ### Number check
 
-2026-12-25, `node viewer/test/numbers.js build/viewer runs/practice-toy`: **25,515 values compared, 0 mismatches.** The script works out every expected value itself from `results.jsonl` and `scores.json`, uses the built page by its buttons, and reads the screen.
+2026-12-25, `node viewer/test/numbers.js build/viewer runs/practice-toy`: **30,177 values compared, 0 mismatches.** The script works out every expected value itself from `results.jsonl`, `scores.json` and, for the count of each try, the run's own log; it uses the built page by its controls, and reads the screen.
+
+One thing comes from the page's own state: where the lights of all runs lie, and how many there are. The script clicks every one, reads which run it is, and requires that every run of `results.jsonl` is met exactly once, which backs the count up.
 
 Compared:
 - All 1,840 runs at the end of a race, on the big screen: steps right, outcome sentence, outcome, dollars and time in the list, dollars left, and the screen reader text. 1,575 were reached by the race's own buttons, the rest through their light in all runs. On the phone, one task for each kind, budget and level: steps, outcome sentence, screen reader text.
+- The caption of how a lane ended, in every race above, on both screens: time and dollars of a finished run, steps right and step count of a run out of money, and for a wrong answer that the caption says so (it has no number). 2,674 captions compared. For 193 more lane ends the page shows no caption, because it keeps captions apart; every race showed at least one.
+- Three separate tries: the final count of each try, 924 lanes. The page gives it as a number only in the text for a screen reader; on the map it is the number of lit steps. The expected count is the pieces of the try's last proposal that the log's `result` lines match with a step.
 - All 1,840 lights: each run has exactly one, and its sentence gives the right outcome, dollars, time and share finished.
 - All four fields, on both screens: runs, finished, wrong answers and out of money for each setup and level, the score texts and the verdict texts.
 
-The first run reported 78 mismatches (77 runs met twice as a light, and so 77 not met). They came from the script, not the page: it clicked where the lights had been before the rows were laid out again. It now asks for the places again; nothing on the page was changed.
+The very first run reported 78 mismatches (77 runs met twice as a light, and so 77 not met). They came from the script, not the page: it clicked where the lights had been before the rows were laid out again. It now asks for the places again; nothing on the page was changed.
 
 Not checked against the run folder by this script:
 - anything during a race: steps right, money and clock before the end, the state of single steps, where the agents are
-- the captions and their numbers, the marks for the try handed in and the checker's pick, and the count of each try
+- the captions of moments before a lane's end and their numbers, the time in front of every caption, and what a caption says of the pick of the tries
+- the marks for the try handed in and the checker's pick
 - where lines, bars and lights are drawn (only the numbers in words)
 - the recorded data itself: a mistake in `results.jsonl` or `scores.json` would show on the page unchanged
 
-The first two are covered by the exporter's and the page's own tests, not by an independent reading of the logs.
+The first three are covered by the exporter's and the page's own tests, not by an independent reading of the logs.
 
-The script itself was tried on a copy of the page with five wrong numbers put in (dollars, steps right, a score, a finished count, a verdict): it reported all five.
+The script itself was tried on a copy of the page with five wrong numbers put in (dollars, steps right, a score, a finished count, a verdict): it reported all five. After the check was widened it was tried on two more copies. In one, a run's dollars and one step of one try were changed in the data: it reported both, the dollars in the caption too. In the other only the caption's count of steps was made wrong: it reported all 288 captions of runs out of money.
 
 ### Known to be weak
 
