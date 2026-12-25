@@ -10,6 +10,9 @@
   const AFTERGLOW = 1.6;                    // seconds that playback runs on, so that the last finish can be seen
   const NUDGE = 0.02;                       // share of the race that an arrow key moves
   const SPILL = 48;                         // a lane's canvas reaches this far above and below its box, for the glow
+  const REMEMBERED = 'race-captions';       // where this browser keeps whether captions are off
+  // shown until the first caption of a race
+  const INTRO = "Each moving light is an agent at work. A hollow light is an answer being checked. The burning line is the team's money.";
 
   const $ = (id) => document.getElementById(id);
   const make = (tag, props = {}, ...children) => {
@@ -28,6 +31,7 @@
   let failed = false;                       // the open task could not be shown
   let wall = 1, seconds = 30, after = AFTERGLOW;
   let lanes = [], asked = 0, frame = 0, before = 0;
+  let captions = [];                        // of the lanes and the task now shown
   const colours = new Map();                // setup id -> its team colour, the same in every lane
 
   // ---- lanes
@@ -96,6 +100,9 @@
     if (lane && !phone.matches) return;
     lanes.forEach((l) => { l.el.classList.toggle('focus', l === lane); l.el.inert = !!lane && l !== lane; });
     for (const id of ['top', 'side', 'choose']) $(id).inert = !!lane;
+    // the caption goes where the eyes are: between the full screen lane's map and its words
+    if (lane) lane.el.insertBefore($('caption'), lane.stage.nextSibling);
+    else if (was) $('side').prepend($('caption'));
     document.body.classList.toggle('focusing', !!lane);
     if (lane) lane.close.focus();
     else if (was) was.open.focus({ preventScroll: true });
@@ -107,6 +114,27 @@
     const walls = lanes.map((l) => race?.runs[l.setup]?.wall ?? 0);
     wall = Math.max(...walls) || 1;
     seconds = Race.clock(wall);
+    caption();
+  }
+
+  function caption() {                      // the captions of the open race, and their marks under the timeline
+    captions = race ? Race.captions(lanes.map((l) => ({
+      setup: l.setup, label: NAMES[l.setup] ?? l.setup, timeline: race.runs[l.setup] ?? null,
+    })), race.nodes.length) : [];
+    $('ticks').replaceChildren(...captions.map((c) => {
+      const tick = make('i');
+      tick.style.left = `${(c.t / wall) * 100}%`;
+      tick.style.background = lanes[c.lane].team;
+      return tick;
+    }));
+  }
+
+  const latest = () => captions.findLast((c) => c.t <= now.u * wall + 1e-9);
+
+  function showCaptions(on) {
+    $('captions-toggle').setAttribute('aria-pressed', String(on));
+    $('caption').hidden = !on;
+    $('ticks').hidden = !on;
   }
 
   const shared = () => index.races[key()] ?? [];
@@ -194,6 +222,7 @@
 
   function draw() {
     lanes.forEach(race ? drawLane : clear);
+    set($('caption'), (race && latest()?.text) || INTRO);
     const at = !race ? 0 : now.u;
     set($('now'), at < 1 ? clockText(at * wall) : total(wall));
     set($('whole'), race ? `of ${total(wall)}` : '');
@@ -230,6 +259,7 @@
       const first = index.races[`${kind}|${budget}|${steps}`]?.[0] ?? 0;
       Object.assign(now, { kind, budget, steps: Number(steps), task: task ?? first, u: 0 });
       race = null;
+      caption();
       failed = false;
       after = 0;
       press();
@@ -271,6 +301,7 @@
       const { kind, budget, steps, task, u, playing } = now;
       return {
         view: 'race', kind, budget, steps, task, u, playing,
+        captions: captions.map((c) => ({ ...c, u: c.t / wall })),
         lanes: race ? lanes.map((l) => {
           const s = stateOf(l);
           return { setup: l.setup, right: s.right, words: s.words, missing: s.missing, steps: s.steps.map((x) => [...x]), drawn: l.drawn };
@@ -310,11 +341,13 @@
     $('play').addEventListener('click', () => app[now.playing ? 'pause' : 'play']());
     $('timeline').addEventListener('input', (e) => app.seek(e.target.value / 1000));
     $('speed').addEventListener('change', (e) => app.speed(e.target.value));
+    // a browser may refuse to keep anything for a page; the button then works until the page is closed
     $('captions-toggle').addEventListener('click', (e) => {
       const on = e.currentTarget.getAttribute('aria-pressed') !== 'true';
-      e.currentTarget.setAttribute('aria-pressed', String(on));
-      $('caption').hidden = !on;
+      showCaptions(on);
+      try { localStorage.setItem(REMEMBERED, on ? 'on' : 'off'); } catch { /* not kept */ }
     });
+    try { showCaptions(localStorage.getItem(REMEMBERED) !== 'off'); } catch { /* shown */ }
     $('badge').textContent = index.simulated ? 'Simulated agents' : 'Real agents';
     $('badge').hidden = false;
     $('badge-note').textContent = index.simulated

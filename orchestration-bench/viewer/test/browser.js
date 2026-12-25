@@ -354,12 +354,81 @@ async function failedLoad(page) {
   check('Play loads it again', (await state(page)).playing === true && !(await page.locator('#problem').isVisible()));
 }
 
+const INTRO = "Each moving light is an agent at work. A hollow light is an answer being checked. The burning line is the team's money.";
+
+async function captions(browser, size) {
+  const { page, errors, context } = await open(browser, size);
+  const caption = page.locator('#caption');
+  await page.evaluate(async () => { await Race.app.open('loose', '0.50', 13, 0); Race.app.pause(); });
+  const all = (await state(page)).captions;
+  check('the race has captions, one after another', all.length > 3 && all.every((c, i) => !i || c.u - all[i - 1].u >= 0.0799), all);
+  const shown = [];
+  for (const c of all) {
+    await page.evaluate((u) => Race.app.seek(u), Math.min(1, c.u + 1e-6));
+    shown.push((await caption.textContent()) === c.text);
+  }
+  check('each caption shows at its time', shown.every(Boolean), shown);
+  await page.evaluate((u) => Race.app.seek(u), Math.max(0, all.find((c) => c.u > 0).u - 0.005));
+  const early = all.filter((c) => c.u === 0).at(-1)?.text ?? INTRO;
+  check('a caption does not come before its moment', (await caption.textContent()) === early, await caption.textContent());
+  await page.evaluate(async () => {
+    const load = Race.load;
+    Race.load = () => new Promise(() => {});
+    Race.app.open('loose', '0.50', 19);
+    Race.load = load;
+  });
+  check('with no race yet, the line says what is on the screen', (await caption.textContent()) === INTRO);
+  await page.evaluate(async () => { await Race.app.open('loose', '0.50', 13, 0); Race.app.seek(1); });
+  check('the caption at the end is not empty', (await caption.textContent()) === all.at(-1).text && await caption.isVisible());
+  const marks = await page.locator('#ticks i').evaluateAll((ticks) => ticks.map((t) => parseFloat(t.style.left) / 100));
+  check('one mark on the timeline for each caption',
+    marks.length === all.length && marks.every((u, i) => Math.abs(u - all[i].u) < 1e-4), marks);
+  check('the marks are decoration', (await page.locator('#ticks').getAttribute('aria-hidden')) === 'true'
+    && (await page.locator('#caption').getAttribute('aria-live')) === 'polite');
+
+  if (size.width < 900) {
+    await page.locator('.lane .open').nth(1).click();
+    const full = await page.evaluate(() => {
+      const box = (s) => document.querySelector(s).getBoundingClientRect();
+      const text = box('.lane.focus #caption'), map = box('.lane.focus .stage'), words = box('.lane.focus footer');
+      const on = document.elementFromPoint(text.x + 20, text.y + 20);
+      return { seen: on?.id === 'caption', below: text.top >= map.bottom - 0.5, above: text.bottom <= words.top + 0.5 };
+    });
+    check('a full screen lane keeps the caption, clear of the map', full.seen && full.below && full.above, full);
+    await page.click('.lane.focus .close');
+    check('closing it puts the caption back', await page.evaluate(() => document.querySelector('#caption').parentElement.id === 'side'));
+  }
+
+  await page.click('#captions-toggle');
+  check('switched off, the caption and the marks are hidden',
+    !(await caption.isVisible()) && !(await page.locator('#ticks').isVisible()));
+  await page.reload();
+  await ready(page);
+  check('the choice is remembered', !(await caption.isVisible())
+    && (await page.locator('#captions-toggle').getAttribute('aria-pressed')) === 'false');
+  await page.click('#captions-toggle');
+  await page.reload();
+  await ready(page);
+  check('and so is switching them on again', await caption.isVisible());
+  check('no errors', errors.length === 0, errors);
+  await context.close();
+
+  const shut = await open(browser, size);
+  await shut.context.addInitScript(() => Object.defineProperty(window, 'localStorage', { get() { throw new Error('refused'); } }));
+  await shut.page.reload();
+  await ready(shut.page);
+  await shut.page.click('#captions-toggle');
+  check('where nothing can be kept, the button still works', !(await shut.page.locator('#caption').isVisible()) && !shut.errors.length, shut.errors);
+  await shut.context.close();
+}
+
 (async () => {
   const browser = await chromium.launch();
   try {
     for (const size of SCREENS) {
       screen = `${size.width} px`;
       await race(browser, size);
+      await captions(browser, size);
     }
     console.log('all checks passed');
   } catch (e) {
