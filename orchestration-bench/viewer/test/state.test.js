@@ -1,0 +1,163 @@
+const test = require('node:test');
+const assert = require('node:assert');
+const Race = require('../js/core.js');
+require('../js/state.js');
+const { nodes, timeline, realTask } = require('./fixture.js');
+
+const N = nodes.length;
+const at = (t, tl = timeline()) => Race.stateAt(tl, N, t);
+const sum = (xs) => xs.reduce((a, x) => a + x, 0);
+const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `${a} is not ${b}`);
+const real = realTask();
+const skip = real ? false : 'no exported data in build/';
+const moments = (tl) => Array.from({ length: 201 }, (_, i) => (tl.wall * i) / 200);
+
+test('money never exceeds the fuse and ends at spent', () => {
+  const tl = timeline();
+  let before = 0;
+  for (const t of moments(tl)) {
+    const s = at(t, tl);
+    s.spent.forEach((x, f) => assert.ok(x <= tl.fuses[f] + 1e-9));
+    assert.ok(s.spentAll >= before && s.spentAll <= tl.spent + 1e-9);
+    before = s.spentAll;
+  }
+  close(at(tl.wall).spentAll, tl.spent);
+});
+
+test('money burns evenly across a call, on the fuse of its try; the picker draws on none', () => {
+  close(at(5).spent[0], 0.04);
+  close(at(5).spent[1], 0.02);
+  close(at(5).spentAll, 0.06);
+  close(sum(at(100).spent), 0.22);
+  close(at(100).spentAll, 0.29);
+});
+
+test('rounded costs never overfill a fuse', () => {
+  const tl = { ...timeline(), fuses: [0.079999, 0.158333, 0.158333] };
+  assert.equal(at(100, { ...tl, ev: tl.ev.slice(0, 1) }).spent[0], 0.079999);
+});
+
+test('money in the real task never exceeds a fuse and ends at spent', { skip }, () => {
+  for (const [setup, tl] of Object.entries(real.runs)) {
+    for (const t of moments(tl)) {
+      Race.stateAt(tl, real.nodes.length, t).spent.forEach((x, f) => assert.ok(x <= tl.fuses[f] + 1e-9, setup));
+    }
+    const end = Race.stateAt(tl, real.nodes.length, tl.wall);
+    close(end.spentAll, tl.spent);
+    // the file holds costs to 6 places, so their sum may be a few millionths off
+    if (tl.fuses.length === 1) close(sum(end.spent), tl.spent, 5e-5);
+  }
+});
+
+test('right counts state 1 while running and is standing once over', () => {
+  assert.equal(at(10).right, 0);
+  assert.equal(at(11).right, 1);
+  assert.equal(at(99).right, 1);
+  assert.equal(at(100, { ...timeline(), standing: 3 }).right, 3);
+  assert.equal(at(99, { ...timeline(), standing: 3 }).right, 1);
+});
+
+test('steps are kept for each try', () => {
+  const s = at(50);
+  assert.equal(s.steps.length, 3);
+  assert.deepEqual([...s.steps[0]], [1, 2, 0]);
+  assert.deepEqual([...s.steps[1]], [0, 0, 0]);
+});
+
+test('a looks-right step breaks at a failing final check', () => {
+  assert.equal(at(99.9).steps[0][1], 2);
+  assert.equal(at(100).steps[0][1], 4);
+  assert.equal(at(100).steps[0][0], 1);
+});
+
+test('a looks-right step the final check says nothing new about breaks too', () => {
+  const tl = timeline();
+  tl.ev.at(-1)[6] = [];
+  assert.equal(at(100, tl).steps[0][1], 4);
+});
+
+test('a broken step stays broken when a later final check calls it wrong again', () => {
+  const tl = timeline();
+  tl.ev.splice(-1, 0, ['k', 90, 4, 0, true, false, [[1, 3]]]);
+  assert.equal(at(90, tl).steps[0][1], 4);
+  assert.equal(at(100, tl).steps[0][1], 4);
+});
+
+test('a failing final check breaks nothing when it judges no answer of that try', () => {
+  const byWorker = timeline();
+  byWorker.ev.splice(-1, 1, ['k', 100, 0, 0, true, false, []]);
+  assert.equal(at(100, byWorker).steps[0][1], 2);
+  const nothingHanded = { ...timeline(), handed: [] };
+  nothingHanded.ev.at(-1)[6] = [];
+  assert.equal(at(100, nothingHanded).steps[0][1], 2);
+});
+
+test('agents appear only during their calls, with where they come from and go to', () => {
+  assert.deepEqual(at(5).agents, [
+    { i: 0, role: 'solver', try: 0, from: null, to: 0, p: 0.5 },
+    { i: 1, role: 'solver', try: 1, from: null, to: 0, p: 0.25 },
+  ]);
+  assert.deepEqual(at(10).agents.map((a) => a.i), [1]);
+  assert.deepEqual(at(50).agents, [{ i: 0, role: 'solver', try: 0, from: 1, to: null, p: 0.5 }]);
+  assert.deepEqual(at(70).agents, [{ i: 0, role: 'solver', try: 0, from: 1, to: 2, p: 0.5 }]);
+  assert.deepEqual(at(82).agents, []);
+});
+
+test('agents appear only during their calls, at most 4 at once in the real task', { skip }, () => {
+  const most = { single: 1, manager: 4, manager_cheap_workers: 4, best_of_3: 3 };
+  for (const [setup, tl] of Object.entries(real.runs)) {
+    const calls = tl.ev.filter((e) => e[0] === 'c');
+    for (const t of [...moments(tl), ...calls.map((e) => e[1])]) {
+      const agents = Race.stateAt(tl, real.nodes.length, t).agents;
+      assert.ok(agents.length <= most[setup], `${setup} has ${agents.length} at ${t}`);
+      for (const a of agents) assert.ok(calls.some((e) => e[3] === a.i && e[1] <= t && t < e[2]));
+    }
+  }
+});
+
+test('a fuse flickers for a while after its agent is refused money', () => {
+  assert.deepEqual(at(24.9).flicker, [false, false, false]);
+  assert.deepEqual(at(25).flicker, [false, true, false]);
+  assert.deepEqual(at(26.9).flicker, [false, true, false]);
+  assert.deepEqual(at(27).flicker, [false, false, false]);
+  assert.deepEqual(at(28).flicker, [false, false, false]);       // a refusal that was not about money
+});
+
+test('the tries picked and the checker show only once over', () => {
+  assert.deepEqual([at(99).over, at(99).picked, at(99).checker, at(99).outcome, at(99).words],
+    [false, [], null, null, '']);
+  assert.deepEqual([at(100).over, at(100).picked, at(100).checker, at(100).outcome], [true, [0], 1, 1]);
+});
+
+test('each outcome has its words', () => {
+  const words = (more) => at(200, { ...timeline(), ...more }).words;
+  assert.equal(words({ outcome: 0, wall: 191.6, spent: 0.308123 }), 'Finished in 3:12 for $0.31');
+  assert.equal(words({}), 'Handed in a wrong answer: 1 of 3 steps right');
+  assert.equal(words({ outcome: 2 }), 'Out of money at 1 of 3 steps');
+});
+
+test('a null timeline is missing and does not throw', () => {
+  const s = Race.stateAt(null, N, 12);
+  assert.equal(s.missing, true);
+  assert.equal(s.over, true);
+  assert.deepEqual([...s.steps[0]], [0, 0, 0]);
+  assert.deepEqual([s.right, s.agents, s.spent, s.spentAll, s.picked, s.checker, s.outcome],
+    [0, [], [], 0, [], null, null]);
+  assert.equal(s.words, 'This setup did not run this task');
+  assert.equal(at(1).missing, false);
+});
+
+test('a timeline with no calls is over at t = 0 with its outcome words', () => {
+  const tl = {
+    ...timeline(), agents: [], fuses: [0.5], handed: [], checker: null, ev: [], spent: 0, wall: 0, standing: 0,
+    outcome: 2,
+  };
+  const s = at(0, tl);
+  assert.equal(s.over, true);
+  assert.deepEqual([s.spent, s.spentAll, s.flicker], [[0], 0, [false]]);
+  assert.equal(s.words, 'Out of money at 0 of 3 steps');
+});
+
+test('outcome 3 uses the log words', () => {
+  assert.equal(at(100, { ...timeline(), outcome: 3, status: 'void', stop: 'crash' }).words, 'Ended: void, crash');
+});
