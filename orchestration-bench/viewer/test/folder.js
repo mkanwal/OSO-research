@@ -8,6 +8,7 @@ const LABEL = {
   single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries', manager_cheap_workers: 'Manager + cheap workers',
   single_clears_memory: 'Single agent, clears its memory',
 };
+const KIND = { loose: 'Loose', tight: 'Tight' };                        // and for a kind of task, where it is chosen
 const RACERS = ['single', 'manager', 'best_of_3'];                       // every set has them, shown in this order before any other setup
 
 const json = (...at) => JSON.parse(fs.readFileSync(path.join(...at), 'utf8'));
@@ -45,10 +46,11 @@ async function choose(page, { id }) {
 const loaded = (page) => page.waitForFunction(() => document.querySelectorAll('.lane').length === 3
   && [...document.querySelectorAll('.lane .story')].every((e) => e.textContent), null, { timeout: 10000 });
 
-// Presses the choice of a group; where a set has one value only, the page must say it as text.
+// Presses the choice of a group; where a set has one value only, the page must say it as text. Returns the words shown for it,
+// as they stand, for the caller to compare.
 async function pick(page, group, value, values) {
   if (values.length > 1) await page.click(`${group} button[value="${value}"]`);
-  return (await page.locator(values.length > 1 ? `${group} button[aria-pressed="true"]` : group).innerText()).trim().toLowerCase();
+  return (await page.locator(values.length > 1 ? `${group} button[aria-pressed="true"]` : group).innerText()).trim();
 }
 
 // Runs `check(folder)` for each folder in turn. It returns {compared, wrong, ...}: how many values of each sort, and the mismatches.
@@ -70,4 +72,4 @@ async function each(folders, check) {
   process.exitCode = bad ? 1 : 0;
 }
 
-module.exports = { LABEL, RACERS, json, lines, read, choose, loaded, pick, each };
+module.exports = { LABEL, KIND, RACERS, json, lines, read, choose, loaded, pick, each };

@@ -9,7 +9,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
-const { LABEL, RACERS, json, read, choose, loaded, pick, each } = require('./folder.js');
+const { LABEL, KIND, RACERS, json, read, choose, loaded, pick, each } = require('./folder.js');
 
 const [built = 'build/viewer', ...given] = process.argv.slice(2);
 const MEANING = '"Not resolved" means these runs cannot tell, not that the two are equal.';     // on the page, and in the report's own words
@@ -19,13 +19,13 @@ const setupOf = (label) => Object.keys(LABEL).find((s) => LABEL[s] === label);
 let set, folder, results, report, cells, KINDS, BUDGETS, LEVELS, OTHERS;
 let untoldEnds, compared, wrong, lanesSeen, lightsSeen;
 function take(at) {
+  [compared, wrong, lanesSeen, lightsSeen] = [{}, [], new Set(), new Set()];      // first, so that a folder that cannot be read has its own result
+  untoldEnds = 0;                         // ends of lanes that no caption of their race tells: the page keeps captions apart
   set = read(folder = at);
   ({ results, kinds: KINDS, budgets: BUDGETS, levels: LEVELS } = set);
   OTHERS = set.setups.filter((s) => !RACERS.includes(s));
   report = fs.readFileSync(path.join(folder, 'report.md'), 'utf8');
   ({ cells } = json(folder, 'scores.json'));
-  untoldEnds = 0;                         // ends of lanes that no caption of their race tells: the page keeps captions apart
-  [compared, wrong, lanesSeen, lightsSeen] = [{}, [], new Set(), new Set()];
 }
 
 // ---- what should be on the screen
@@ -77,6 +77,8 @@ function score({ steps, lo, hi }) {
 
 const HONEST = 'We set this world up to produce this pattern. It shows what the benchmark can see, not how real agents behave.';
 const FIRST_LOOK = 'Changed after a first look:', RECORDED = 'As recorded in the settings:';
+const WATCH = 'Watch the race', MORE = 'More about this world', CLOSE = 'Close', GOES_ON = 'More below';       // the card's buttons, and its cue
+const SCORING = 'What the scoring says';
 const UNIT = 'Task length finished half the time (steps)', PICKED = "With the checker's pick:";
 const CEILING = "The checker's pick is a ceiling: the best the tries could have done had they picked perfectly.";
 const NO_COMPARISON = 'The scoring makes no comparison of these two.';
@@ -128,6 +130,8 @@ function setUp(cell) {
 
 // ---- comparing
 
+const plain = (text) => text.replace(/\s+/g, ' ').trim();
+
 function same(what, where, shown, expected, agree = shown === expected) {
   compared[what] = (compared[what] ?? 0) + 1;
   if (!agree) wrong.push(`${what}, ${where}: the page shows ${JSON.stringify(shown)}, the files say ${JSON.stringify(expected)}`);
@@ -156,13 +160,18 @@ async function worldCard(page, where, whole) {
   if (!set.world) return;
   const shown = () => page.evaluate(() => [...document.querySelectorAll('#card :is(h1, h2, h3, h4, p, li)')].filter((e) => e.checkVisibility()).map((e) => e.innerText.trim()));
   const { top, setUp: ours, changed, more } = card(), first = [...top, ...(whole ? ours : []), ...changed];
-  const compare = (what, lines, expected) => {
+  // Line by line, which says what is wrong; then all that the card shows, whatever it stands in, so that nothing else can be there.
+  // One thing is left open: whether the cue at the card's lower edge shows, which depends on how high the card is.
+  const compare = async (what, always, behind = []) => {
+    const lines = await shown(), expected = [...always, ...behind], whole = plain(await page.locator('#card').innerText());
+    const [name, ...rest] = always.map(([, text]) => text), all = plain([name, CLOSE, ...rest, WATCH, MORE, ...behind.map(([, text]) => text)].join(' '));
     expected.forEach(([line, text], i) => same(`the card of a world: ${line}`, `${where}, ${what}`, lines[i] ?? null, text));
     same('the card of a world: number of texts', `${where}, ${what}`, lines.length, expected.length);
+    same('the card of a world: all its text', `${where}, ${what}`, whole, all, whole === all || whole === `${all} ${GOES_ON}`);
   };
-  compare('as it opens', await shown(), first);
+  await compare('as it opens', first);
   await page.click('#more-about');
-  compare('with more', await shown(), [...first, ...more]);
+  await compare('with more', first, more);
   await page.click('#more-about');                                      // the card keeps it open otherwise
   await page.click('#card-close');
 }
@@ -237,7 +246,7 @@ function compareLanes(seen, runs, where, setups, wide) {
 // Every task that all three main setups ran, by the buttons; `most` limits how many for each choice.
 async function races(page, wide, most = Infinity) {
   for (const kind of KINDS) {
-    same('the kind of task chosen', kind, await pick(page, '#kinds', kind, KINDS), kind);
+    same('the kind of task chosen', kind, await pick(page, '#kinds', kind, KINDS), KIND[kind]);
     for (const budget of BUDGETS) {
       same('the money chosen', budget, await pick(page, '#budgets', budget, BUDGETS), `$${budget}`);
       for (const steps of LEVELS) {
@@ -270,7 +279,7 @@ async function field(page, lights) {
   if (set.world) await page.click('#about-world');
   await worldCard(page, title, !lights);
   for (const kind of KINDS) for (const budget of BUDGETS) {
-    same('the kind of task chosen', title, await pick(page, '#field-kinds', kind, KINDS), kind);
+    same('the kind of task chosen', title, await pick(page, '#field-kinds', kind, KINDS), KIND[kind]);
     same('the money chosen', title, await pick(page, '#field-budgets', budget, BUDGETS), `$${budget}`);
     const where = `${lights ? '' : 'phone, '}all runs, ${kind} $${budget}`, runs = of(kind, budget);
     const cell = cells.find((c) => c.ladder.endsWith(` ${kind}`) && c.budget_usd === budget && c.reveal === 'hidden');
@@ -288,7 +297,7 @@ async function field(page, lights) {
         table: [...document.querySelectorAll('#field-table tbody')].map((b) => [...b.rows].map((row) => texts('th, td', row))),
         rows: names.map((e) => e.innerText.trim()), counts: all('#labels .n').map((e) => [last(e)?.innerText.trim(), under(e).innerText.trim(), e.innerText.trim()]),
         scores: all('#labels .score').map((e) => [texts('.name', e)[0], texts('.value', e)[0], texts('.ceiling', e)[0] ?? null]),
-        ceiling: said('#labels .title .whole'), caption: said('#field-table caption'),
+        unit: said('#labels .title h2'), scoring: said('#field-side h2'), ceiling: said('#labels .title .whole'), caption: said('#field-table caption'),
         first: said('#field-first'), setUp: said('#set-up') === null ? null : {
           title: said('#set-up h2'), sentences: all('#set-up li').map(plain), honest: said('#set-up-honest'), changed: said('#set-up-changed'), whole: said('#set-up') },
         verdicts: [...document.querySelectorAll('#verdicts li')].map((e) => [texts('.name', e)[0], texts('.verdict', e)[0] ?? null, texts('.note', e)[0] ?? null]),
@@ -319,11 +328,13 @@ async function field(page, lights) {
       same('score text', at, shown[1], score(scored.fit.half));
       same("the line of the checker's pick", at, shown[2], scored.ceiling ? `${PICKED} ${score(scored.ceiling.fit.half)}` : null);
     });
+    same('the heading of the scores', where, seen.unit, UNIT);
+    same('the heading of the verdicts', where, seen.scoring, SCORING);
     const said = setups.map((s) => [LABEL[s], cell.verdicts[s]?.text ?? null, cell.setups[s].notes.length ? `The scoring's note: ${cell.setups[s].notes.join('; ')}.` : null])
       .filter(([, verdict, note]) => verdict || note);
     same('verdict texts', where, JSON.stringify(seen.verdicts.map((v) => v.slice(0, 2))), JSON.stringify(said.map((v) => v.slice(0, 2))));
     same("the scoring's notes on setups", where, JSON.stringify(seen.verdicts.map((v) => [v[0], v[2]])), JSON.stringify(said.map((v) => [v[0], v[2]])));
-    same('verdicts and notes in the table', where, JSON.stringify(seen.table.map((b) => [b[0][0], b.find((row) => row[0] === 'What the scoring says')?.[1].replace(/\s+/g, ' ')]).filter((x) => x[1])),
+    same('verdicts and notes in the table', where, JSON.stringify(seen.table.map((b) => [b[0][0], b.find((row) => row[0] === SCORING)?.[1].replace(/\s+/g, ' ')]).filter((x) => x[1])),
       JSON.stringify(said.map(([name, ...texts]) => [name, texts.filter(Boolean).join(' ')])));
     same('what "not resolved" means, report.md', where, seen.meaning, MEANING, seen.meaning === MEANING && report.includes(MEANING));
     same("what the checker's pick is", where, seen.ceiling, setups.some((s) => cell.setups[s].ceiling) ? CEILING : null);
@@ -366,9 +377,9 @@ async function field(page, lights) {
 }
 
 async function check(browser, at) {
-  take(at);
   const notes = [];
   try {
+    take(at);
     if (set.world) {                                                    // the runs were made for the world the config describes
       const { told, expect, note = null, budget_usd: budget } = set.world;
       same('the folder is of the world in the config', at, JSON.stringify([told.id, told.name, told.expect, told.note, told.budget_usd]),

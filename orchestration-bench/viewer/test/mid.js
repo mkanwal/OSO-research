@@ -6,7 +6,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { chromium } = require('playwright');
 
-const { LABEL, RACERS, json, lines, read: readFolder, choose, loaded, pick, each } = require('./folder.js');
+const { LABEL, KIND, RACERS, json, lines, read: readFolder, choose, loaded, pick, each } = require('./folder.js');
 
 const [built = 'build/viewer', ...given] = process.argv.slice(2);
 const MOMENTS = [0.04, 0.11, 0.19, 0.27, 0.36, 0.45, 0.54, 0.63, 0.72, 0.81, 0.9, 0.97];       // shares of the race
@@ -21,11 +21,11 @@ const number = (r) => Number(r.task_id.split('-').at(-1));
 // The set being checked, and what is found of it; `take` puts a folder here.
 let set, tasksOf, logs, compared, wrong, runsSeen, setupsSeen, running, parallelUntold;
 function take(folder) {
+  [compared, wrong, runsSeen, setupsSeen] = [{}, [], new Set(), {}];              // first, so that a folder that cannot be read has its own result
+  running = parallelUntold = 0;
   set = readFolder(folder);
   tasksOf = new Map(set.experiment.ladders.map((file) => [json(file).kind, path.join('tasks', path.basename(file, '.json'))]));
   logs = new Map();
-  [compared, wrong, runsSeen, setupsSeen] = [{}, [], new Set(), {}];
-  running = parallelUntold = 0;
 }
 
 const logOf = (r) => { if (!logs.has(r)) logs.set(r, lines(set.folder, 'logs', `${r.run_id}.jsonl`)); return logs.get(r); };
@@ -123,11 +123,12 @@ async function race(page, runs, setups, where) {
 }
 
 async function check(browser, folder) {
-  take(folder);
-  const notes = [], { results, kinds, budgets, levels } = set;
-  // the three main setups, then each other setup of the set in the manager's place
-  const pairs = [RACERS, ...set.setups.filter((s) => !RACERS.includes(s)).map((other) => ['single', other, 'best_of_3'])];
+  const notes = [];
   try {
+    take(folder);
+    const { results, kinds, budgets, levels } = set;
+    // the three main setups, then each other setup of the set in the manager's place
+    const pairs = [RACERS, ...set.setups.filter((s) => !RACERS.includes(s)).map((other) => ['single', other, 'best_of_3'])];
     const context = await browser.newContext({ viewport: { width: 1200, height: 800 }, reducedMotion: 'reduce' });     // opens paused
     await context.route(/^https?:/, (route) => route.abort());
     const page = await context.newPage();
@@ -136,8 +137,9 @@ async function check(browser, folder) {
     await choose(page, set);
     if (set.world) await page.click('#card-close');                       // it lies over the list beside the lanes
     for (const kind of kinds) for (const budget of budgets) for (const steps of levels) {
-      await pick(page, '#kinds', kind, kinds);
-      await pick(page, '#budgets', budget, budgets);
+      const chosen = `${kind} $${budget} ${steps} steps`;
+      same('the kind of task chosen', chosen, await pick(page, '#kinds', kind, kinds), KIND[kind]);
+      same('the money chosen', chosen, await pick(page, '#budgets', budget, budgets), `$${budget}`);
       await page.click(`#levels button[value="${steps}"]`);
       const cell = results.filter((r) => r.kind === kind && r.budget_usd === budget && r.steps === steps);
       const ran = (setup) => cell.filter((r) => r.setup === setup).map(number), shared = ran('single').filter((t) => ran('manager').includes(t) && ran('best_of_3').includes(t));

@@ -459,7 +459,10 @@ async function key(browser, size) {
   const opened = async () => (await note.isVisible()) && (await button.getAttribute('aria-expanded')) === 'true';
   const shut = async () => !(await note.isVisible()) && (await button.getAttribute('aria-expanded')) === 'false';
   check('the key to the marks has a button', (await button.count()) === 1 && (await button.evaluate((e) => e.tagName)) === 'BUTTON'
-    && (await button.innerText()) === 'What the marks mean' && await shut());
+    && await shut());
+  // the name a screen reader says and a voice user calls, as the browser works it out: it holds the words that are seen (WCAG 2.5.3)
+  const name = size.width < 600 ? 'Key: what the marks mean' : 'What the marks mean';
+  check(`whose spoken name is "${name}"`, (await page.getByRole('button', { name, exact: true }).and(button).count()) === 1, await button.innerText());
   const box = await button.boundingBox();
   const bare = await button.evaluate((e) => { const b = e.getBoundingClientRect(); return [b.top + 2, b.bottom - 2].every((y) => document.elementFromPoint(b.left + 20, y) === e); });
   check('of at least 44 px, in view as the page opens', box.width >= 44 && box.height >= 44 && bare, box);
@@ -1653,8 +1656,9 @@ async function small(browser) {
         }
         check(`"What the marks mean" is on the first screen, ${where}`, await inScreen(page, '#marks') && (await page.evaluate(() => scrollY)) === 0);
         if (phone) {
-          const word = await page.evaluate(() => { const e = document.querySelector('#marks'), css = getComputedStyle(e, '::before'), pen = document.createElement('canvas').getContext('2d'); pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`; return [css.content, css.fontSize, pen.measureText('Key').width < e.clientWidth, e.getAttribute('aria-label'), getComputedStyle(document.querySelector('#about')).fontSize]; });
-          check(`its button says "Key", whole, and the line under the title is no smaller than 15 px, ${where}`, JSON.stringify(word) === '["\\"Key\\"","15px",true,"What the marks mean","15px"]', word);
+          const word = await page.evaluate(() => { const e = document.querySelector('#marks'), seen = [...e.querySelectorAll('span')].filter((s) => s.checkVisibility() && getComputedStyle(s).fontSize !== '0px'), css = getComputedStyle(seen[0]), pen = document.createElement('canvas').getContext('2d'); pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`; return [seen.map((s) => s.firstChild.data).join(), css.fontSize, pen.measureText('Key').width < e.clientWidth, getComputedStyle(document.querySelector('#about')).fontSize]; });
+          check(`its button says "Key", whole, and the line under the title is no smaller than 15 px, ${where}`, JSON.stringify(word) === '["Key","15px",true,"15px"]', word);
+          check(`and its spoken name starts with that word, ${where}`, (await page.getByRole('button', { name: 'Key: what the marks mean', exact: true }).and(page.locator('#marks')).count()) === 1);
         }
         await page.click('#marks');
         const key = await goesOn(page, '#marks-note');
