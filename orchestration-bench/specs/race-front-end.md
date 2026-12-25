@@ -1,6 +1,6 @@
 # The race: a front end for watching recorded runs
 
-**Status:** design, waiting for the client's approval. Nothing is built.
+**Status:** design, waiting for the client's approval. Nothing is built. A builder check read it against the run folder on 2026-12-25; its five questions are answered in 5.1, 5.3 and 7 as the PM's calls.
 **Owners once approved:** Designer (look), UI/UX Engineer (screens), Storyteller (captions), Implementation Lead (data, checks every claim on screen).
 **Sources:** chat 2026-12-25 (idea, approach), cards `race-look-1` (look, screen, captions).
 
@@ -47,7 +47,7 @@ The client wants to be visually drawn in by how teams of agents work through a t
 
 ### 5.1 The race
 
-The page opens on a race already loaded and playing (paused if the device asks for reduced motion).
+The page opens on a race already loaded and playing (paused if the device asks for reduced motion). The opening race is a loose task, where the manager's workers really run side by side; on tight tasks the recorded manager never ran two at once.
 
 ```
  THE RACE   [simulated agents]          13 steps · tight · $0.50     0:41 ▶ 1×
@@ -70,12 +70,16 @@ The page opens on a race already loaded and playing (paused if the device asks f
 
 - **Lanes.** One per setup, always in the same order and colour. A fourth recorded setup (manager with cheap workers) can be swapped in for any lane; it is off at the start.
 - **The map.** Each task is drawn as its steps and the links between them, from our reference solution. Tight tasks are a chain; loose tasks are wider. A line under the map says "agents are not shown these steps" when the run hid them.
-- **Steps.** Dim until a check in the log shows the step right; then lit in the team's colour. A wrong answer flashes red with a cross and the light falls back.
+- **Steps.** A step has three states, because agents can be wrong without knowing it (in half the recorded runs some step passed the checks an agent can see and was not right):
+  - dim: not yet passing;
+  - lit in the team's colour: it passes the checks the agent can see, and it is right (it matches our reference, `matched` in the log);
+  - lit with a thin red ring: it passes the checks the agent can see, but it is not right. The viewer sees the ring from that moment; the agent does not know. At the final check it breaks, with a cross.
+  A wrong answer that a check does catch flashes red and the light falls back. The step counter in a lane counts steps that are right.
 - **Agents.** One light per agent, at the step it is working on. The manager sits beside the map; when it plans, a pulse goes out, and each worker flies from it to its step. Up to four agents move at once, as recorded.
-- **Three tries.** Three thin copies of the map, one per try. At the end the try they pick themselves brightens. If the checker would have picked another, that one gets a marked outline ("the checker's pick").
-- **Money.** A fuse per lane that burns with each recorded call. When a call is refused for lack of money the fuse goes out, the lane dims and it says where it stopped.
+- **Three tries.** Three thin copies of the map, one per try. At the end every try whose answer is the one handed in brightens (often two or three tries hold the same answer, and the log names no single one). If the checker would have picked another, that one gets a marked outline ("the checker's pick"), read from each try's own final check.
+- **Money.** A fuse per lane that burns with each recorded call. The tries lane has three short fuses, one per try, since each try has its own share of the money (the budget less 5% kept for picking, split three ways), and a try can be out while the lane is not. A refused call makes the fuse flicker, with "too little left for the next call"; agents may go on with smaller calls, as recorded. The lane dims only when the run ends.
 - **Time.** Simulated wall-clock time, shown as a clock. One race plays in about 30 to 40 seconds at 1×, whatever its real length; speeds 0.5×, 1×, 2×, 4×; pause; drag the timeline.
-- **End of a race.** Each lane states its outcome in words: "Finished in 3:12 for $0.31" or "Stopped at step 8 of 13: out of money".
+- **End of a race.** Each lane states its outcome in words, one of three: "Finished in 3:12 for $0.31"; "Handed in a wrong answer: 8 of 13 steps right" (the answer failed the hidden check; 38% of the recorded toy runs); "Out of money at 8 of 13 steps" (9%). Any other recorded ending is shown in the log's own word.
 - **Controls.** Difficulty (the eight levels), kind (loose or tight), budget, "another task", captions on or off.
 
 ### 5.2 Captions
@@ -88,7 +92,7 @@ One line at a time, under the lanes, tied to recorded events. Each trigger has o
 4. an answer that passed the checks an agent can see and failed the hidden one
 5. money running out
 6. a team finishing
-7. the tries picking their best, and whether the checker agreed
+7. the tries picking their best, and whether the checker agreed; when no pick was needed (one answer, or all alike), it says that instead
 8. the race over: who finished, in what time, for how much
 
 The Storyteller writes them; the Lead checks each against the log fields it uses. A caption never says a setup "is better": only the scoring's verdict may, in the field (5.3).
@@ -108,9 +112,9 @@ The Storyteller writes them; the Lead checks each against the log fields it uses
  Score, with its range · Verdict: "manager against single agent: not resolved"
 ```
 
-- Each light is one run: bright if it finished, a faint ember if it stopped. The number of runs on each level is printed, since levels differ (5 to 40).
+- Each light is one run: bright if it finished; a faint ember with a red cross if it handed in a wrong answer; a faint ember if it ran out of money. The number of runs is printed for each setup on each level, since they differ (5 to 40).
 - A line per setup then draws the share finished at each level, and the score appears with its range, read from our scoring output. The verdict is shown in the scoring's own words, "not resolved" included.
-- Tap a light to replay that run, with the other setups' runs on the same task beside it.
+- Tap a light to replay that run, with the other setups' runs on the same task beside it. Where a setup did not run that task (the extra runs were placed per setup), its lane says so and offers the nearest task all three ran.
 - **Depends on an open decision:** which headline score (average levels passed, or the task length finished half the time). The share finished per level is shown either way; the headline shows whatever the scoring output holds.
 
 ### 5.4 Honesty on screen
@@ -133,7 +137,7 @@ Night circuit, as in the mockup (`docs/cards/race-look-1.mockups.py`, `night()`)
 
 - **A static page, no server.** Plain JavaScript and Canvas, no framework. Source in `viewer/`. Sent to the client as a private claude.ai page; also opens from a local file.
 - **An export step** `python3 -m orchbench viewer RUN_FOLDER --out build/viewer` turns a run folder (logs, task files, `results.jsonl`, `scores.json`) into compact data files: one index of all runs, and race timelines loaded when asked for, packed into at most about 200 files in all.
-- **Data for stage 1:** `runs/practice-toy`: 1,840 recorded runs, four setups, loose and tight, $0.50 and $2.00, all eight levels. Every setup ran the same task files, so races are like for like.
+- **Data for stage 1:** `runs/practice-toy`: 1,840 recorded runs, four setups, loose and tight, $0.50 and $2.00, all eight levels. Setups share task files, and every level, kind and budget has at least 5 tasks that all three main setups ran; the race picker draws from those. (180 of the 1,380 main-setup runs are on a task another setup did not run at that budget.) `scores.json` holds the half-the-time task length with its range, and no "average levels passed" yet.
 - **Checks:** exporter tests (money at the end equals the log's `spent`; lit steps equal `steps_standing`; outcome equals `status` and `stop`); a browser test at 390 px and 1,200 px (loads, plays, zooms out, replays a tapped run, no errors); reduced motion.
 - **Limits kept:** no real models, no model money, colleague's files untouched, no pull request, fork only.
 
