@@ -228,7 +228,7 @@ test('layout: a dependency is never drawn to the right of its dependant on the s
 | `parallel` | the first moment two or more workers are on different steps ({n} counted then) | `{team}: {n} workers were on different steps at once.` |
 | `caught` | the first wrong answer in a lane that is followed by a call | `{team}: a check caught a wrong answer. It cost another call.` |
 | `looks` | the first step in a lane set to state 2 | `{team}: an answer passed the checks the agent can see, but it was wrong. The agent could not tell.` |
-| `money` | the lane's end, outcome 2 | `{team}: ran out of money at {r} of {n} steps.` |
+| `money` | the last refusal for money, outcome 2 (as built; the same moment as the lane's end in every out-of-money run of practice-toy) | `{team}: ran out of money at {r} of {n} steps.` |
 | `wrong` | the lane's end, outcome 1 | `{team}: handed in an answer. It failed the hidden check.` |
 | `done` | the lane's end, outcome 0 | `{team}: finished in {m:ss} for ${x}.` |
 | (pick) | appended after one space to the tries lane's ending caption; no separate caption | with a pick call: `The tries picked one of their answers to hand in.` (one try holds the handed-in answer) or `The tries picked an answer that {k} of them shared.` ({k} ≥ 2), each plus ` The checker would have picked another.` when `checker` is not null and not in `handed`; with no pick call and {k} ≥ 2: `{k} tries ended with the same answer, so there was nothing to pick.`; otherwise nothing |
