@@ -56,7 +56,9 @@ h1 { font-size: 20px; font-weight: 600; }
 .nearest, #more button { border: 1px solid var(--line); background: var(--bg); }
 
 #side { border-top: 1px solid var(--line); padding: 8px var(--edge) 4px; }
-#caption { font: 400 16px/1.4 var(--text); min-height: 90px; }   /* four lines, the longest ending, so that nothing below moves */
+#caption { position: relative; font: 400 16px/1.4 var(--text); min-height: 90px; }   /* four lines, the longest ending, so that nothing below moves */
+#caption .when { margin-right: 8px; color: var(--dim); font-size: 15px; }           /* when it happened */
+.spoken { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #board { display: none; list-style: none; padding: 0; }
 #map-note { font: 400 15px/1.4 var(--text); color: var(--dim); }
 

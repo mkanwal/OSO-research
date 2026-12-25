@@ -356,20 +356,32 @@ async function failedLoad(page) {
 
 const INTRO = "Each moving light is an agent at work. A hollow light is an answer being checked. The burning line is the team's money.";
 
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const line = (c) => `At ${mmss(c.at)}, ${c.text}`;
+
 async function captions(browser, size) {
   const { page, errors, context } = await open(browser, size);
   const caption = page.locator('#caption');
   await page.evaluate(async () => { await Race.app.open('loose', '0.50', 13, 0); Race.app.pause(); });
   const all = (await state(page)).captions;
   check('the race has captions, one after another', all.length > 3 && all.every((c, i) => !i || c.u - all[i - 1].u >= 0.0799), all);
+  const stamp = await page.evaluate((u) => {
+    Race.app.seek(u);
+    const when = document.querySelector('#caption .when'), seen = (e) => getComputedStyle(e);
+    const hidden = [...document.querySelectorAll('#caption .spoken')].map((e) => e.getBoundingClientRect().width);
+    return [when?.textContent, when && seen(when).color !== seen(when.parentElement).color, hidden];
+  }, Math.min(1, all.at(-1).u));
+  check('the time of the event stands before the caption, dimmer; the rest of "At …," is only spoken',
+    stamp[0] === mmss(all.at(-1).at) && stamp[1] && stamp[2].length === 2 && stamp[2].every((w) => w <= 1), stamp);
   const shown = [];
   for (const c of all) {
     await page.evaluate((u) => Race.app.seek(u), Math.min(1, c.u + 1e-6));
-    shown.push((await caption.textContent()) === c.text);
+    shown.push((await caption.textContent()) === line(c));
   }
   check('each caption shows at its time', shown.every(Boolean), shown);
   await page.evaluate((u) => Race.app.seek(u), Math.max(0, all.find((c) => c.u > 0).u - 0.005));
-  const early = all.filter((c) => c.u === 0).at(-1)?.text ?? INTRO;
+  const first = all.filter((c) => c.u === 0).at(-1);
+  const early = first ? line(first) : INTRO;
   check('a caption does not come before its moment', (await caption.textContent()) === early, await caption.textContent());
   await page.evaluate(async () => {
     const load = Race.load;
@@ -386,12 +398,12 @@ async function captions(browser, size) {
     Race.app.seek(done.u);
     const { u } = Race.app.state();
     return [document.querySelector('#now').textContent, document.querySelector('#caption').textContent,
-      document.querySelectorAll('.lane .words')[1].textContent, done.t, u];
+      document.querySelectorAll('.lane .words')[1].textContent, done.at, u];
   });
   check('one way to write a time', at[3] === 113.68 && at[0] === '1:53'
-    && at[1].includes(' in 1:53 ') && at[2].includes(' in 1:53 '), at);
+    && at[1].startsWith('At 1:53, ') && at[1].includes(' in 1:53 ') && at[2].includes(' in 1:53 '), at);
   await page.evaluate(() => Race.app.seek(1));
-  check('the caption at the end is not empty', (await caption.textContent()) === all.at(-1).text && await caption.isVisible());
+  check('the caption at the end is not empty', (await caption.textContent()) === line(all.at(-1)) && await caption.isVisible());
   const marks = await page.locator('#ticks i').evaluateAll((ticks) => ticks.map((t) => parseFloat(t.style.left) / 100));
   check('one mark on the timeline for each caption',
     marks.length === all.length && marks.every((u, i) => Math.abs(u - all[i].u) < 1e-4), marks);
@@ -404,7 +416,7 @@ async function captions(browser, size) {
       const box = (s) => document.querySelector(s).getBoundingClientRect();
       const text = box('.lane.focus #caption'), map = box('.lane.focus .stage'), words = box('.lane.focus footer');
       const on = document.elementFromPoint(text.x + 20, text.y + 20);
-      return { seen: on?.id === 'caption', below: text.top >= map.bottom - 0.5, above: text.bottom <= words.top + 0.5 };
+      return { seen: !!on?.closest('#caption'), below: text.top >= map.bottom - 0.5, above: text.bottom <= words.top + 0.5 };
     });
     check('a full screen lane keeps the caption, clear of the map', full.seen && full.below && full.above, full);
     await page.click('.lane.focus .close');

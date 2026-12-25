@@ -129,6 +129,16 @@
 
   const latest = () => captions.findLast((c) => c.t <= now.u * wall + 1e-9);
 
+  // The caption, after the time of what it tells; read out as "At 0:21, ...". Without one, the opening line.
+  function say(found) {
+    const stamp = found ? Race.mmss(found.at) : '';
+    const whole = found ? `At ${stamp}, ${found.text}` : INTRO;
+    if ($('caption').textContent === whole) return;             // unchanged, so not read out again
+    const spoken = (text) => make('span', { className: 'spoken', textContent: text });
+    $('caption').replaceChildren(...(found
+      ? [spoken('At '), make('span', { className: 'when', textContent: stamp }), spoken(', '), found.text] : [INTRO]));
+  }
+
   function showCaptions(on) {
     $('captions-toggle').setAttribute('aria-pressed', String(on));
     $('caption').hidden = !on;
@@ -220,7 +230,7 @@
 
   function draw() {
     lanes.forEach(race ? drawLane : clear);
-    set($('caption'), (race && latest()?.text) || INTRO);
+    say(race ? latest() : undefined);
     const at = !race ? 0 : now.u;
     set($('now'), at < 1 ? Race.mmss(at * wall) : Race.mmss(wall));
     set($('whole'), race ? `of ${Race.mmss(wall)}` : '');

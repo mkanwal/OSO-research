@@ -1,11 +1,9 @@
-// The captions of a race: one line at key moments, each tied to events of the lanes' timelines.
+// The captions of a race: one line at key moments, each a dated record of events of the lanes' timelines.
 (() => {
   const APART = 0.08;                       // of the race's time: no two captions are closer than this
   const ORDER = ['money', 'wrong', 'done', 'looks', 'caught', 'parallel', 'plan'];    // who keeps a moment
   const FINISHED = 0, WRONG_ANSWER = 1, OUT_OF_MONEY = 2;        // outcome codes
   const LOOKS_RIGHT = 2, WRONG = 3;                              // the state of a step
-  const HANDS_IN = /^root(\/try\d+)?$/;                          // whose final check judges an answer handed in
-  const JUST_BEFORE = 1e-6;                                      // seconds: the last moment before something is over
 
   const calls = (timeline, role) => timeline.ev.filter((e) => e[0] === 'c' && timeline.agents[e[3]].role === role);
 
@@ -18,29 +16,15 @@
     && (e[3] === agent || agents[e[3]].try === agents[agent].try
       && changed.some(([node, s]) => s === WRONG && e[5].includes(node))));
 
-  // The first stretch in which workers are on two or more steps at once: its start, its end, and how many there are
-  // at a moment of it.
+  // The first moment at which workers are on two or more steps at once, and on how many they are then.
   function parallel(timeline) {
     const work = calls(timeline, 'worker');
-    const busy = (t) => {
+    for (const [, t] of work) {                 // calls are in order of their start
       const on = work.filter((c) => c[1] <= t && t < c[2] && c[5].length);
-      return Math.min(new Set(on.map((c) => c[5][0])).size, new Set(on.map((c) => c[3])).size);
-    };
-    const changes = work.flatMap((c) => [c[1], c[2]]).sort((a, b) => a - b);
-    const from = changes.find((t) => busy(t) >= 2);
-    return from === undefined ? null : { from, to: changes.find((t) => t > from && busy(t) < 2), busy };
-  }
-
-  // When the step that a check found only looking right stops doing so in its scope: by a later check of it, or by a
-  // failed check of the answer handed in, which breaks all such steps. Undefined if it never does.
-  function looksUntil({ agents, ev, fuses, handed }, found) {
-    const [node] = found[6].find(([, s]) => s === LOOKS_RIGHT);
-    const breaks = ([, , agent, , final, ok]) => {
-      const by = agents[agent].id;
-      return final && !ok && HANDS_IN.test(by) && !(by === 'root' && fuses?.length > 1 && !handed.length);
-    };
-    return ev.slice(ev.indexOf(found) + 1).find((e) => e[0] === 'k' && e[3] === found[3]
-      && (breaks(e) || e[6].some(([n, s]) => n === node && s !== LOOKS_RIGHT)))?.[1];
+      const n = Math.min(new Set(on.map((c) => c[5][0])).size, new Set(on.map((c) => c[3])).size);
+      if (n >= 2) return { t, n };
+    }
+    return null;
   }
 
   function pickText(timeline) {
@@ -55,57 +39,55 @@
     return `The tries picked ${what}.${other}`;
   }
 
-  // Every caption one lane has to say: from the time `t` of what it is about to `last`, the latest moment at which it
-  // is still true. `text` takes the moment at which it is shown.
+  // Every caption one lane has to say: what happened, the time `at` of it, and `last`, the latest moment at which the
+  // caption may come up: soon after for a moment of the race, any time later for how a lane ended.
   function moments({ label: team, timeline }, nodeCount, end, apart) {
     const found = [];
-    const say = (t, last, key, text) => found.push({ t, last: Math.min(last, end), key, text });
+    const say = (at, last, key, what) => found.push({ at, last: Math.min(last, end), key, text: `${team}: ${what}` });
+    const moment = (at, key, what) => say(at, at + apart, key, what);
     const { outcome, wall, spent, standing } = timeline;
 
     const [plan] = calls(timeline, 'manager');
-    if (plan) say(plan[1], plan[2], 'plan', () => `${team}: the manager reads the task and splits it into pieces.`);
+    if (plan) moment(plan[2], 'plan', 'the manager read the task and split it into pieces.');
     const together = parallel(timeline);
-    if (together) {
-      say(together.from, together.to - JUST_BEFORE, 'parallel',
-        (at) => `${team}: ${together.busy(at)} workers are on different steps at once.`);
-    }
+    if (together) moment(together.t, 'parallel', `${together.n} workers were on different steps at once.`);
     const caught = firstCheck(timeline, WRONG, costsACall(timeline));
-    if (caught) say(caught[1], caught[1] + apart, 'caught', () => `${team}: a check caught a wrong answer. It costs another call.`);
+    if (caught) moment(caught[1], 'caught', 'a check caught a wrong answer. It cost another call.');
     const looks = firstCheck(timeline, LOOKS_RIGHT);
     if (looks) {
-      say(looks[1], (looksUntil(timeline, looks) ?? Infinity) - JUST_BEFORE, 'looks',
-        () => `${team}: this step passed the checks the agent can see, but it is wrong. The agent does not know.`);
+      moment(looks[1], 'looks', 'an answer passed the checks the agent can see, but it was wrong. The agent could not tell.');
     }
     // how a lane ended, followed by what there is to say about the pick of the tries
     const pick = pickText(timeline);
-    const ending = (t, key, what) => say(t, end, key, () => [`${team}: ${what}`, pick].filter(Boolean).join(' '));
+    const ending = (at, key, what) => say(at, end, key, [what, pick].filter(Boolean).join(' '));
     const refusal = timeline.ev.findLast((e) => e[0] === 'r' && e[3] !== null);
-    if (outcome === OUT_OF_MONEY && refusal) ending(refusal[1], 'money', `out of money at ${standing} of ${nodeCount} steps.`);
+    if (outcome === OUT_OF_MONEY && refusal) {
+      ending(refusal[1], 'money', `ran out of money at ${standing} of ${nodeCount} steps.`);
+    }
     if (outcome === WRONG_ANSWER) ending(wall, 'wrong', 'handed in an answer. It failed the hidden check.');
     if (outcome === FINISHED) ending(wall, 'done', `finished in ${Race.mmss(wall)} for $${spent.toFixed(2)}.`);
     return found;
   }
 
-  // lanes: [{setup, label, timeline}] -> [{t, lane, key, text}] in order of time. No caption is shown after it has
-  // stopped being true: each is placed, in order of time, at its first free moment, or not at all. One that has no
-  // free moment takes the place of lower ones, never of higher ones.
+  // lanes: [{setup, label, timeline}] -> [{t, at, lane, key, text}] in order of `t`, the moment each comes up; `at`,
+  // never later, is the time of what it tells. Each is placed, in order of `at`, at its first free moment, or not at
+  // all. One that has no free moment takes the place of lower ones, never of higher ones.
   Race.captions = (lanes, nodeCount) => {
     const end = Math.max(0, ...lanes.map((l) => l.timeline?.wall ?? 0));
     const apart = APART * end;
     const near = (a, b) => Math.abs(a - b) < apart - 1e-9;       // the slack keeps sums of times from missing a slot
     const all = lanes.flatMap((l, lane) => (l.timeline
       ? moments(l, nodeCount, end, apart).map((m) => ({ ...m, lane, rank: ORDER.indexOf(m.key) })) : []));
-    all.sort((a, b) => a.t - b.t || a.rank - b.rank || a.lane - b.lane);
+    all.sort((a, b) => a.at - b.at || a.rank - b.rank || a.lane - b.lane);
 
     let taken = [];
-    const free = ({ t, last }, among) => [t, ...among.map((c) => c.t + apart)].sort((a, b) => a - b)
-      .find((at) => at >= t && at <= last + 1e-9 && !among.some((c) => near(c.t, at)));
+    const free = ({ at, last }, among) => [at, ...among.map((c) => c.t + apart)].sort((a, b) => a - b)
+      .find((t) => t >= at && t <= last + 1e-9 && !among.some((c) => near(c.t, t)));
     for (const m of all) {
-      const at = free(m, taken) ?? free(m, taken.filter((c) => c.rank <= m.rank));
-      if (at === undefined) continue;
-      const shown = Math.min(at, end);
-      taken = taken.filter((c) => !near(c.t, at));
-      taken.push({ t: shown, lane: m.lane, key: m.key, text: m.text(shown), rank: m.rank });
+      const t = free(m, taken) ?? free(m, taken.filter((c) => c.rank <= m.rank));
+      if (t === undefined) continue;
+      taken = taken.filter((c) => !near(c.t, t));
+      taken.push({ t: Math.min(t, end), at: m.at, lane: m.lane, key: m.key, text: m.text, rank: m.rank });
     }
     return taken.sort((a, b) => a.t - b.t).map(({ rank, ...caption }) => caption);
   };

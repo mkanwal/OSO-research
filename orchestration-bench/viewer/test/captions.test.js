@@ -21,17 +21,17 @@ const team = [agent('root/boss', 'manager'), agent('root/r1-a', 'worker'), agent
 const solver = [agent('root/solver', 'solver')];
 const tries = [agent('root/try1/solver', 'solver', 0), agent('root/try2/solver', 'solver', 1), agent('root/picker', 'picker')];
 
-test('plan: the manager\'s first call, and only a manager\'s', () => {
+test('plan: the end of the manager\'s first call, and only a manager\'s', () => {
   const tl = timeline({ agents: team, ev: [call(3, 9, 0), call(30, 40, 0)] });
   assert.deepStrictEqual(only(tl, 'plan', 'Manager + workers'), [
-    { t: 3, lane: 0, key: 'plan', text: 'Manager + workers: the manager reads the task and splits it into pieces.' }]);
+    { t: 9, at: 9, lane: 0, key: 'plan', text: 'Manager + workers: the manager read the task and split it into pieces.' }]);
   assert.deepStrictEqual(only(timeline({ agents: solver, ev: [call(3, 9, 0)] }), 'plan'), []);
 });
 
 test('parallel: the first time workers are on different steps at once', () => {
   const tl = timeline({ agents: team, ev: [call(10, 30, 1, 0), call(12, 20, 2, 1), call(40, 50, 1, 2), call(40, 50, 2, 3)] });
   assert.deepStrictEqual(only(tl, 'parallel', 'Manager + workers'), [
-    { t: 12, lane: 0, key: 'parallel', text: 'Manager + workers: 2 workers are on different steps at once.' }]);
+    { t: 12, at: 12, lane: 0, key: 'parallel', text: 'Manager + workers: 2 workers were on different steps at once.' }]);
 });
 
 test('parallel: not for one worker after another, the same step, or solvers', () => {
@@ -46,7 +46,7 @@ test('caught: the first step a check calls wrong, with another call after it', (
     ev: [call(0, 5, 0, 0), check(6, 0, [[0, 3]]), call(6, 12, 0, 0), check(30, 0, [[1, 3]]), call(30, 40, 0, 1)],
   });
   assert.deepStrictEqual(only(tl, 'caught'), [
-    { t: 6, lane: 0, key: 'caught', text: 'Single agent: a check caught a wrong answer. It costs another call.' }]);
+    { t: 6, at: 6, lane: 0, key: 'caught', text: 'Single agent: a check caught a wrong answer. It cost another call.' }]);
 });
 
 test('caught: not for a right answer, the hidden check, or a wrong answer no call follows', () => {
@@ -64,8 +64,8 @@ test('caught: the call that follows may be another agent\'s, on the same step', 
 test('looks: the first step that only looks right, not by the hidden check', () => {
   const tl = timeline({ agents: solver, ev: [call(0, 5, 0, 0), check(6, 0, [[0, 2]]), call(6, 12, 0, 1), check(40, 0, [[1, 2]])] });
   assert.deepStrictEqual(only(tl, 'looks'), [{
-    t: 6, lane: 0, key: 'looks',
-    text: 'Single agent: this step passed the checks the agent can see, but it is wrong. The agent does not know.',
+    t: 6, at: 6, lane: 0, key: 'looks',
+    text: 'Single agent: an answer passed the checks the agent can see, but it was wrong. The agent could not tell.',
   }]);
   assert.deepStrictEqual(only(timeline({ agents: solver, ev: [check(6, 0, [[0, 1]]), check(100, 0, [[1, 2]], true)] }), 'looks'), []);
 });
@@ -73,16 +73,16 @@ test('looks: the first step that only looks right, not by the hidden check', () 
 test('money: the last refusal of a lane that ran out of money', () => {
   const ev = [refused(50, 0), refused(60, 0), refused(70, 0, null)];
   assert.deepStrictEqual(only(timeline({ outcome: 2, standing: 6, agents: solver, ev }), 'money'), [
-    { t: 60, lane: 0, key: 'money', text: 'Single agent: out of money at 6 of 13 steps.' }]);
+    { t: 60, at: 60, lane: 0, key: 'money', text: 'Single agent: ran out of money at 6 of 13 steps.' }]);
   assert.deepStrictEqual(only(timeline({ outcome: 0, agents: solver, ev }), 'money'), []);
   assert.deepStrictEqual(only(timeline({ outcome: 2, agents: solver, ev: [] }), 'money'), []);
 });
 
 test('wrong and done: at the end of the lane, by its outcome', () => {
   assert.deepStrictEqual(run(timeline({ outcome: 1 })), [
-    { t: 100, lane: 0, key: 'wrong', text: 'Single agent: handed in an answer. It failed the hidden check.' }]);
+    { t: 100, at: 100, lane: 0, key: 'wrong', text: 'Single agent: handed in an answer. It failed the hidden check.' }]);
   assert.deepStrictEqual(run(timeline({ outcome: 0, wall: 134.62, spent: 0.3 })), [
-    { t: 134.62, lane: 0, key: 'done', text: 'Single agent: finished in 2:14 for $0.30.' }]);
+    { t: 134.62, at: 134.62, lane: 0, key: 'done', text: 'Single agent: finished in 2:14 for $0.30.' }]);
   assert.deepStrictEqual(run(timeline({ outcome: 3 })), []);
 });
 
@@ -115,7 +115,7 @@ test('pick: said with every kind of ending, and never on its own', () => {
   assert.deepStrictEqual(ending({ outcome: 1, handed: [0, 1] }),
     [['wrong', `Three separate tries: handed in an answer. It failed the hidden check.${alike}`]]);
   assert.deepStrictEqual(ending({ outcome: 2, standing: 6, handed: [0, 1] }, [refused(60, 0)]),
-    [['money', `Three separate tries: out of money at 6 of 13 steps.${alike}`]]);
+    [['money', `Three separate tries: ran out of money at 6 of 13 steps.${alike}`]]);
   assert.deepStrictEqual(ending({ outcome: 3, handed: [0, 1] }, picked), []);
 });
 
@@ -128,55 +128,35 @@ test('a lane without a run, and a run without events, say nothing and do not thr
   assert.deepStrictEqual(Race.captions([lane(timeline({ wall: 0 }))], 13), []);
 });
 
-// What one lane says, as [key, time]. The race is 100 s, so captions are 8 s apart.
-const said = (ev, over = {}, agents = team) => run(timeline({ agents, ev, ...over })).map((c) => [c.key, c.t]);
+// What one lane says, as [key, time of its event, time shown]. The race is 100 s, so captions are 8 s apart.
+const said = (ev, over = {}, agents = team) => run(timeline({ agents, ev, ...over })).map((c) => [c.key, c.at, c.t]);
+const alike = (n, ev) => Race.captions(Array(n).fill(lane(timeline({ agents: team, ev }))), 13).map((c) => [c.lane, c.at, c.t]);
+const caught = [check(6, 1, [[1, 3]]), call(7, 8, 1, 1)];
 
-test('the plan at the start stays when what is higher can be said later', () => {
-  assert.deepStrictEqual(said([call(0, 4, 0), check(6, 1, [[0, 2]])]), [['plan', 0], ['looks', 8]]);
+test('a moment caption waits for room, up to 8% of the race after its event', () => {
+  assert.deepStrictEqual(said([call(0, 4, 0), check(6, 1, [[0, 2]])]), [['plan', 4, 4], ['looks', 6, 12]]);
+  assert.deepStrictEqual(alike(3, caught), [[0, 6, 6], [1, 6, 14]]);        // the third finds no room by 14 s
 });
 
-test('a higher caption with no room in its window evicts a lower one', () => {
-  // the step looks right only from 10 to 12 s
-  assert.deepStrictEqual(said([call(9, 11, 0), check(10, 1, [[0, 2]]), check(12, 1, [[0, 1]])]), [['looks', 10]]);
+test('a higher caption with no room evicts a lower one', () => {
+  // the plan moves to 10 s; caught, of 5 s, may wait only until 13 s
+  const ev = [call(1, 3, 0), check(2, 1, [[0, 2]]), check(5, 2, [[1, 3]]), call(5.5, 5.8, 2, 1)];
+  assert.deepStrictEqual(said(ev), [['looks', 2, 2], ['caught', 5, 10]]);
+  assert.deepStrictEqual(said([call(90, 95, 0)], { outcome: 1 }), [['wrong', 100, 100]]);
 });
 
 test('a lower caption never evicts a higher one', () => {
-  assert.deepStrictEqual(said([check(6, 1, [[0, 2]]), call(9, 12, 0)]), [['looks', 6]]);
+  const lanes = [[check(6, 1, [[0, 2]])], [check(6, 1, [[0, 2]])], caught]
+    .map((ev) => lane(timeline({ agents: team, ev })));
+  assert.deepStrictEqual(Race.captions(lanes, 13).map((c) => [c.lane, c.key, c.t]), [[0, 'looks', 6], [1, 'looks', 14]]);
 });
 
-test('caught: said within 8% of its event, or not at all', () => {
-  const caught = [check(6, 1, [[1, 3]]), call(7, 8, 1, 1)];
-  assert.deepStrictEqual(said([call(0, 1, 0), ...caught]), [['plan', 0], ['caught', 8]]);
-  // the step looks right only from 9 to 11 s: looks is the higher of the two and takes the moment
-  assert.deepStrictEqual(said([...caught, check(9, 2, [[0, 2]]), check(11, 2, [[0, 1]])]), [['looks', 9]]);
-  const alike = lane(timeline({ agents: team, ev: caught }));
-  assert.deepStrictEqual(Race.captions([alike, alike, alike], 13).map((c) => [c.lane, c.t]), [[0, 6], [1, 14]]);
-});
-
-test('looks: said only while the step still looks right in its scope', () => {
-  const later = (...ev) => said([call(0, 1, 0), check(2, 1, [[0, 2]]), ...ev]).map(([key]) => key);
-  assert.deepStrictEqual(later(), ['plan', 'looks']);
-  assert.deepStrictEqual(later(check(7, 1, [[0, 1]])), ['looks']);             // the plan gives way: no room after it
-  assert.deepStrictEqual(later(check(9, 1, [[0, 1]])), ['plan', 'looks']);
-  assert.deepStrictEqual(later(['k', 7, 1, 1, false, true, [[0, 1]]]), ['plan', 'looks']);    // another scope
-  // a failed check of the answer handed in breaks the step, whether or not it names it
-  const boss = [...team, agent('root', 'ctx')];
-  assert.deepStrictEqual(said([call(0, 1, 0), check(2, 1, [[0, 2]]), ['k', 7, 3, 0, true, false, []]], {}, boss)
-    .map(([key]) => key), ['looks']);
-});
-
-test('parallel: said only while workers overlap, with the number at that moment', () => {
+test('a later event leaves the record as it was: it says what had happened by then', () => {
+  assert.deepStrictEqual(said([check(2, 1, [[0, 2]]), check(3, 1, [[0, 1]])]), [['looks', 2, 2]]);
   const three = [...team, agent('root/r1-c', 'worker')];
-  const overlap = (end) => [check(10, 1, [[5, 2]]), call(12, end, 1, 0), call(12, end, 2, 1), call(12, 17, 3, 2)];
-  const shown = run(timeline({ agents: three, ev: overlap(30) })).find((c) => c.key === 'parallel');
-  assert.deepStrictEqual([shown.t, shown.text], [18, 'Single agent: 2 workers are on different steps at once.']);
-  assert.deepStrictEqual(said(overlap(18), {}, three), [['looks', 10]]);
-  // workers who overlap again later do not count: the first stretch is over
-  assert.deepStrictEqual(said([...overlap(18), call(40, 60, 1, 3), call(40, 60, 2, 4)], {}, three), [['looks', 10]]);
-});
-
-test('captions that find no room before the end are dropped', () => {
-  assert.deepStrictEqual(said([call(95, 99, 0)], { outcome: 1 }), [['wrong', 100]]);
+  const overlap = [check(10, 1, [[5, 2]]), call(12, 17, 1, 0), call(12, 17, 2, 1), call(12, 13, 3, 2)];
+  const shown = run(timeline({ agents: three, ev: overlap })).find((c) => c.key === 'parallel');
+  assert.deepStrictEqual([shown.at, shown.t, shown.text], [12, 18, 'Single agent: 3 workers were on different steps at once.']);
 });
 
 test('order, spacing and wording over a crowded race', () => {
@@ -196,10 +176,10 @@ test('order, spacing and wording over a crowded race', () => {
   }
 });
 
-// Every race of the built data, when there is a build: each caption is still true when it is shown.
+// Every race of the built data, when there is a build, and the sentences checked against the events up to their time.
 const built = path.join(__dirname, '../../build/viewer/data');
 
-test('on the real races no caption is shown outside its window', { skip: !fs.existsSync(built) && 'no build/viewer' }, () => {
+test('on the real races every caption is true of the events up to its time', { skip: !fs.existsSync(built) && 'no build/viewer' }, () => {
   require('../js/state.js');
   const data = {};
   const put = Race.put;
@@ -220,27 +200,34 @@ test('on the real races no caption is shown outside its window', { skip: !fs.exi
         if (i) assert.ok(c.t - captions[i - 1].t >= 0.08 * end - 1e-6, `too close, ${where}`);
         assert.ok(c.t <= end, where);
         const role = (e) => tl.agents[e[3]].role;
-        const workers = (t) => new Set(tl.ev.filter((e) => e[0] === 'c' && role(e) === 'worker' && e[1] <= t && t < e[2])
+        const until = tl.ev.filter((e) => e[1] <= c.at);             // nothing later may be needed to make it true
+        const workers = (t) => new Set(until.filter((e) => e[0] === 'c' && role(e) === 'worker' && e[1] <= t && t < e[2])
           .map((e) => e[5][0]).filter((n) => n !== undefined)).size;
-        const checks = (state) => tl.ev.filter((e) => e[0] === 'k' && !e[4] && e[6].some(([, s]) => s === state));
-        if (c.key === 'plan') {
-          const first = tl.ev.find((e) => e[0] === 'c' && role(e) === 'manager');
-          assert.ok(first[1] <= c.t && c.t <= first[2], where);
-        } else if (c.key === 'parallel') {
-          const moments = tl.ev.filter((e) => e[0] === 'c').flatMap((e) => [e[1], e[2]]).sort((a, b) => a - b);
-          const start = moments.find((t) => workers(t) >= 2);
-          assert.ok(start <= c.t && [...moments.filter((t) => t >= start && t <= c.t), c.t].every((t) => workers(t) >= 2), where);
-          assert.match(c.text, new RegExp(`: ${workers(c.t)} workers `), where);
-        } else if (c.key === 'caught') {
-          assert.ok(checks(3).some((e) => e[1] <= c.t && c.t <= e[1] + 0.08 * end + 1e-6), where);
-        } else if (c.key === 'looks') {
-          const first = checks(2)[0];
-          const [node] = first[6].find(([, s]) => s === 2);
-          assert.ok(first[1] <= c.t && Race.stateAt(tl, nodes.length, c.t).steps[first[3]][node] === 2, where);
-        } else if (c.key === 'money') {
-          assert.ok(tl.outcome === 2 && tl.ev.some((e) => e[0] === 'r' && e[1] <= c.t), where);
+        const checks = (state) => until.filter((e) => e[0] === 'k' && !e[4] && e[6].some(([, s]) => s === state));
+        if (['plan', 'parallel', 'caught', 'looks'].includes(c.key)) {
+          assert.ok(c.at <= c.t && c.t <= c.at + 0.08 * end + 1e-6, `shown too late or early, ${where}`);
         } else {
-          assert.ok(c.t >= tl.wall, where);
+          assert.ok(c.at <= c.t, where);
+        }
+        if (c.key === 'plan') {
+          const first = until.find((e) => e[0] === 'c' && role(e) === 'manager');
+          assert.strictEqual(first[2], c.at, where);
+        } else if (c.key === 'parallel') {
+          assert.ok(workers(c.at) >= 2 && until.every((e) => e[1] === c.at || workers(e[1]) < 2), where);
+          assert.match(c.text, new RegExp(`: ${workers(c.at)} workers were `), where);
+        } else if (c.key === 'caught') {
+          const found = checks(3).find((e) => e[1] === c.at);
+          assert.ok(found && tl.ev.some((e) => e[0] === 'c' && e[1] >= c.at), where);
+        } else if (c.key === 'looks') {
+          const found = checks(2).find((e) => e[1] === c.at);
+          const [node] = found[6].find(([, s]) => s === 2);
+          // as that check left it: the hidden check at the end may fall in the same hundredth of a second
+          const upTo = { ...tl, ev: tl.ev.slice(0, tl.ev.indexOf(found) + 1) };
+          assert.strictEqual(Race.stateAt(upTo, nodes.length, c.at).steps[found[3]][node], 2, where);
+        } else if (c.key === 'money') {
+          assert.ok(tl.outcome === 2 && until.some((e) => e[0] === 'r' && e[1] === c.at), where);
+        } else {
+          assert.ok(c.at === tl.wall && tl.outcome === (c.key === 'done' ? 0 : 1), where);
         }
         // the ending of the tries says what there is to say about the pick
         if (c.lane === 2 && ['money', 'wrong', 'done'].includes(c.key)) {
