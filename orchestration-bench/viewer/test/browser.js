@@ -645,7 +645,8 @@ async function access(browser, size) {
   })).map(([text, on, ground]) => [text, contrast(on, ground)]);
   const nameless = () => page.evaluate(() => [...document.querySelectorAll('button, select, input, [tabindex="0"]')].filter((e) => e.checkVisibility())
     .filter((e) => !(e.getAttribute('aria-label') || e.textContent).trim()).map((e) => e.outerHTML.slice(0, 80)));
-  // Steps through the page with Tab: every control that can be reached shows a ring on it.
+  // Steps through the page with Tab: every control that can be reached shows a ring on it. A map that is only a place to tap is
+  // hidden from the keyboard and from a screen reader; `fullScreen` checks the control that does the same.
   const ringless = async (inPanel) => {
     await page.evaluate(() => { document.activeElement.blur(); getSelection().removeAllRanges(); });
     const seen = [], none = [];
@@ -664,7 +665,7 @@ async function access(browser, size) {
       seen.push(at.what);
       if (!at.ring) none.push(at.what);
     }
-    const all = await page.evaluate(() => { const n = [...document.querySelectorAll('button, select, input, [tabindex="0"]')].filter((e) => e.checkVisibility() && !e.disabled && !e.closest('[inert]') && !tabbed.has(e)).map((e) => e.id || e.textContent); tabbed.clear(); return n; });
+    const all = await page.evaluate(() => { const n = [...document.querySelectorAll('button, select, input, [tabindex="0"]')].filter((e) => e.checkVisibility() && !e.disabled && !e.closest('[inert], [aria-hidden="true"]') && !tabbed.has(e)).map((e) => e.id || e.textContent); tabbed.clear(); return n; });
     return { reached: seen.length, none, missed: [...all, ...inPanel.filter((x) => !seen.includes(x))] };
   };
   // `panel` is one that is open: Tab goes through it first, and it closes when the way leads under it, so what is in it is noted before.
