@@ -259,7 +259,7 @@ Working choices with no effect on the product (which builder ran when, how brief
 
 ## 13. As built: stage 3, the coding and Lean runs (2026-12-26)
 
-The page: https://claude.ai/artifact/4e7AigzPPNzfVdDjU1QtXd (private to the client; the same page as stages 1 and 2). It now holds eleven sets of runs, chosen with `Runs` in two groups: `Recorded runs` (`Practice run`, `Coding tasks`, `Coding tasks, steps given`, `Lean proofs`, `Lean proofs, steps given`) and `Practice worlds` (the six worlds). 4,320 runs, 230 files, about 16 MB.
+The page: https://claude.ai/artifact/4e7AigzPPNzfVdDjU1QtXd (private to the client; the same page as stages 1 and 2; updated 2026-12-26 04:37 UTC, version `1798259860-341b`). It now holds eleven sets of runs, chosen with `Runs` in two groups: `Recorded runs` (`Practice run`, `Coding tasks`, `Coding tasks, steps given`, `Lean proofs`, `Lean proofs, steps given`) and `Practice worlds` (the six worlds). 4,320 runs, 230 files, about 16 MB.
 
 ### What the four new sets show
 
