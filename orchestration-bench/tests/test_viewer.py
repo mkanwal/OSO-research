@@ -960,6 +960,45 @@ def test_a_right_piece_that_the_final_check_does_not_match_has_a_state_of_its_ow
         assert read_data(work / "out" / "data" / domain / "index.js")[1]["rests"] is True
 
 
+def test_in_a_try_no_final_check_judged_a_right_piece_over_a_wrong_or_missing_step_rests_at_the_end(work):
+    """Only the answer handed in gets a final check, and a try that passed one of its own. Of any other try nothing says at
+    the end that a step it builds on is wrong, so the tries of one lane would be told differently. The state comes when the
+    lane ends, and only over a step that is wrong or was never handed in, directly or further down."""
+    chain = [("n01", []), ("n02", ["n01"]), ("n03", ["n02"]), ("target", [])]
+    answers = {n: f"own {n}" for n, _ in chain}
+    own1, own2, own3, last = answers.values()
+
+    def told(tries, *more, setup=BEST, answers=answers):
+        log = [{"e": "start", "t": 0, "spec": {"run_id": "x", "budget_usd": "0.50"}}]
+        for by, pieces in tries.items():
+            log += [checked(f"{by}/solver", 5, pieces), proposed(by, 5, pieces)]
+        tl = viewer.rounded(viewer.timeline([*log, *more, ended(9.004)], chain, setup, answers))
+        ids = [a["id"] for a in tl["agents"]]
+        assert [e[1] for e in tl["ev"]] == sorted(e[1] for e in tl["ev"])
+        return tl, [[ids[e[2]], *e[3:]] for e in checks(tl) if e[1] == tl["wall"]]
+
+    # a wrong step under two others, one directly and one further down; a step never handed in; and nothing amiss
+    tl, at_end = told({"root/try1": {"n01": BAD, "n02": own2, "n03": own3, "target": last}, "root/try2": {"n03": own3},
+                       "root/try3": {"n01": own1, "n02": own2, "n03": SLIP}})
+    assert at_end == [["root/try1", 0, False, False, [[1, 5], [2, 5]]], ["root/try2", 1, False, False, [[2, 5]]]]
+    assert [right_at_end(tl, i) for i in range(3)] == [1, 0, 2]
+    # the text that counts is the one that stands at the end
+    assert told({"root/try1": {"n01": BAD, "n02": own2}}, checked("root/try1/solver", 6, {"n01": own1}))[1] == []
+
+    # a try that a final check judged keeps what that check said: its own, or that of the answer handed in, which is of
+    # every try that ended with it. A worker's own answer is no try's.
+    over = {"n01": BAD, "n02": own2}
+    final = checked("root", 9, over, level="final", matched=["n02"])             # as Lean's may
+    _, at_end = told({"root/try1": over, "root/try2": over, "root/try3": {"n02": own2}}, proposed("root", 9, over), final)
+    assert [e for e in at_end if e[-1]] == [["root/try3", 2, False, False, [[1, 5]]]]
+    assert not any(e[-1] for e in told({"root/try1": over}, {**final, "by": "root/try1"})[1])
+    single = {"root": over}
+    assert not any(e[-1] for e in told(single, final, setup=SINGLE)[1])
+    assert told(single, setup=SINGLE)[1] == [["root", 0, False, False, [[1, 5]]]]
+    # a set without texts has no such state
+    assert not any(s == 5 for e in checks(told({"root/try1": over}, answers=None)[0]) for _, s in e[6])
+
+
 def test_the_index_says_whether_that_state_is_in_the_set(work):
     for reveal, name, there in (("hidden", "code", False), ("given", "code-given", True)):
         shown(work, recorded(work, reveal=reveal))

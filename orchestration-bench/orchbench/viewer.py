@@ -117,6 +117,17 @@ def fuses_of(budget: str, setup_args: dict) -> list[float]:
     return [int(cap * (1 - Fraction(setup_args["pick_reserve"])) // k) / 1e12] * k
 
 
+def resting(nodes: list[tuple[str, list[str]]], held: dict[str, str], answers: dict[str, str]) -> list[str]:
+    """The steps whose piece, of those `held` (step -> hash), is the task's own answer, but which build, directly or
+    through other steps, on one that is wrong or missing: right by themselves only."""
+    builds = dict(nodes)
+
+    def sound(name):
+        return held.get(name) == answers[name] and all(map(sound, builds[name]))
+
+    return [n for n, _ in nodes if held.get(n) == answers[n] and not sound(n)]
+
+
 def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args: dict,
              answers: dict[str, str] | None = None) -> dict:
     """A run's log, with the steps of its task and the arguments of its setup -> what the page replays. `answers`: step
@@ -129,6 +140,7 @@ def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args:
     handed = handed_of(events, setup_args)
     states, unplaced, passed, ev = {}, set(), set(), []
     fuses = fuses_of(start["spec"]["budget_usd"], setup_args)
+    unjudged = set(range(len(fuses)))                         # the tries that no final check has judged
     texts = [[[] for _ in steps] for _ in fuses]              # of each try, of each step: [from when, hash]
 
     def stand(scope: int, t: float, pieces: dict[str, str]) -> None:
@@ -168,6 +180,8 @@ def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args:
                 found = found if handed else {}
             elif final and by != "root" and by != f"root/try{(own or 0) + 1}":
                 found = {}                                            # a worker's answer, never handed in
+            if final and found:
+                unjudged -= set(scopes)
             for scope in scopes:
                 state = states.setdefault(scope, {})
                 changed = [[node, s] for node, s in sorted(found.items()) if state.get(node) != s]
@@ -176,6 +190,14 @@ def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args:
                 ev.append(["k", e["t"], agent[by], scope, final, e["ok"], changed])
                 if final and e["ok"] and (own is not None or scope in handed):
                     passed.add(scope)
+    for scope in sorted(unjudged) if answers else []:
+        rest = resting(nodes, {n: stood[-1][1] for n, stood in zip(steps, texts[scope]) if stood}, answers)
+        if rest:                            # said when the lane ends, by the try itself, as a check that is not final
+            name = f"root/try{scope + 1}" if len(fuses) > 1 else "root"
+            if name not in agent:
+                agent[name] = len(agents)
+                agents.append({"id": name, "role": "ctx", "try": try_of(name, setup_args)})
+            ev.append(["k", end["wall_s"], agent[name], scope, False, False, [[steps[n], RESTS] for n in rest]])
     first = min((e for e in events if e["e"] == "call"), key=lambda e: e["call"], default={"prompt_sha": None})
     shown = {} if answers is None else {"texts": texts, "asked": first["prompt_sha"]}
     return {

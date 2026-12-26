@@ -14,6 +14,7 @@ const NEAR = 0.02;                        // s: the page's data holds times to 0
 const PENNY = 5e-5;                       // $: the same rounding, in the money of a call under way
 
 const ENDS = /: (finished in|handed in an answer|ran out of money) ?/;
+const APART = 0.08;                       // of the race: the page keeps captions this far apart (specs/race-front-end-plan.md, Placement)
 
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, '0')}`;
 const number = (r) => Number(r.task_id.split('-').at(-1));
@@ -21,10 +22,10 @@ const number = (r) => Number(r.task_id.split('-').at(-1));
 // ---- what the logs say
 
 // The set being checked, and what is found of it; `take` puts a folder here.
-let set, logOf, compared, wrong, runsSeen, setupsSeen, running, parallelUntold, atOnce;
+let set, logOf, compared, wrong, runsSeen, setupsSeen, running, parallelUntold, atOnce, noRoom;
 function take(folder) {
   [compared, wrong, runsSeen, setupsSeen] = [{}, [], new Set(), {}];              // first, so that a folder that cannot be read has its own result
-  running = parallelUntold = atOnce = 0;
+  running = parallelUntold = atOnce = noRoom = 0;
   set = readFolder(folder);
   logOf = set.log;
   set.marks = set.marking();
@@ -60,6 +61,10 @@ function together(r) {
   return null;
 }
 
+// How a run ended and when: at its end, or for money at the last call refused for lack of it.
+const endOf = (r) => (r.status === 'finished' ? { words: 'finished in', t: r.wall_s } : r.stop === 'done' ? { words: 'handed in an answer', t: r.wall_s }
+  : { words: 'ran out of money', t: logOf(r).findLast((e) => e.e === 'refused' && 'left' in e)?.t });
+
 // The times at which an answer with a wrong step passed the checks an agent can see. Where the checks of the set mark single
 // steps, such a step was called `ok`. Where they never do, `ok` says nothing of a step: the whole answer must have passed.
 function passedWrong(r, names) {
@@ -89,7 +94,7 @@ const read = (page, at) => page.evaluate((places) => {
     go(Math.min(1000, Math.floor(parseFloat(tick.style.left) * 10) + 1));
     return text(document.querySelector('#caption')).replace(/\s+/g, ' ');
   });
-  return { moments, captions };
+  return { moments, captions, ticks: [...document.querySelectorAll('#ticks i')].map((tick) => parseFloat(tick.style.left) / 100) };
 }, at);
 
 // The places on the timeline nearest the moments that lie clear of every check, call and full second in the logs.
@@ -106,7 +111,7 @@ function clear(runs, wall) {
 async function race(page, runs, setups, where) {
   await loaded(page);
   const mine = setups.map((s) => runs.find((r) => r.setup === s)), wall = Math.max(...mine.map((r) => r.wall_s)), names = stepsOf(mine[0]);
-  const places = clear(mine, wall), { moments, captions } = await read(page, places);
+  const places = clear(mine, wall), { moments, captions, ticks } = await read(page, places);
   moments.forEach((seen, k) => {
     const t = (places[k] / 1000) * wall, when = `${where}, at ${t.toFixed(2)} s`;
     same('clock', when, seen.now, clock(t));
@@ -135,10 +140,19 @@ async function race(page, runs, setups, where) {
       const m = c.match(/^At (\d+:\d\d) ?, (.*?): (.*)$/);
       if (m?.[2] === LABEL[r.setup] && m[3].includes('passed the checks')) same('a wrong answer passed the checks, and when', `${where}, ${LABEL[r.setup]}`, `${m[3]} ${m[1]}`, passed.length ? `${LOOKS} ${clock(passed[0])}` : 'never');
     }
-    // the end of a lane is the last that is told of it, also where its answer passed the checks and was handed in at one moment
-    const own = captions.filter((c) => c.match(/^At \d+:\d\d ?, (.*?): /)?.[1] === LABEL[r.setup]), ends = own.findIndex((c) => ENDS.test(c));
-    if (ends >= 0) same('the end of a lane is its last caption', `${where}, ${LABEL[r.setup]}`, own.at(-1), own[ends]);
-    if (ends >= 0 && own.some((c) => c.includes(LOOKS)) && passed[0] === r.wall_s) atOnce += 1;
+    // How the captions tell the end of the lane, against how and when the log ends it. Of a lane whose answer passed the checks and
+    // was handed in at one moment, by the log, the captions tell first that it passed, then the end. The page may leave out the first
+    // only where it has no room: no moment, up to APART after it, that lies APART from every other caption of the race.
+    const lane = `${where}, ${LABEL[r.setup]}`, own = captions.filter((c) => c.match(/^At \d+:\d\d ?, (.*?): /)?.[1] === LABEL[r.setup]);
+    const [ended, tells] = [own.some((c) => ENDS.test(c)), own.some((c) => c.includes(LOOKS))];
+    if (ended) same('the end of a lane is its last caption, and which end', lane, own.at(-1).match(ENDS)?.[1] ?? own.at(-1), endOf(r).words);
+    if (passed[0] === endOf(r).t) {
+      const start = passed[0] / wall, slack = NEAR / wall + 1e-5;            // the page's times are to 0.01 s
+      const room = [start, ...ticks.map((u) => u + APART)].some((u) => u > start - slack && u < Math.min(1, start + APART) + slack && ticks.every((x) => Math.abs(x - u) > APART - slack));
+      if (tells) atOnce += 1; else if (!room) noRoom += 1;
+      const both = 'that it passed, then the end', order = own.filter((c) => ENDS.test(c) || c.includes(LOOKS)).map((c) => (ENDS.test(c) ? 'the end' : 'that it passed')).join(', then ');
+      same('an answer passed and was handed in at one moment: both told, in that order, where there is room', lane, order, both, order === both || (!tells && !room));
+    }
     for (const m of told) same('workers on different steps at once, and when', `${where}, ${LABEL[r.setup]}`, `${m[3]} at ${m[1]}`, first ? `${first.n} at ${clock(first.t)}` : 'never');
   }
 }
@@ -177,7 +191,7 @@ async function check(browser, folder) {
     }
     notes.push(`runs looked at: ${runsSeen.size} (${Object.entries(setupsSeen).map(([s, r]) => `${LABEL[s]} ${r.size}`).join(', ')}); lanes still running when read: ${running}`,
       `races where workers overlapped and no caption tells it: ${parallelUntold}`,
-      `lanes whose answer passed the checks and was handed in at the same moment, both told: ${atOnce}`);
+      `lanes whose answer passed the checks and was handed in at the same moment, both told: ${atOnce}; the first left out for want of room: ${noRoom}`);
     if (Object.keys(setupsSeen).length < set.setups.length || !compared['workers on different steps at once, and when'] || !running) wrong.push('the check did not reach everything it is for');
     await context.close();
   } catch (e) {

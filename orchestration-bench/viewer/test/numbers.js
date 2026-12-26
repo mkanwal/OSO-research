@@ -53,20 +53,25 @@ const told = (r) => ({
   'Handed in a wrong answer': 'handed in an answer. It failed the hidden check.',
   'Out of money': `ran out of money at ${r.steps_standing} of ${r.steps} steps.`,
 }[ending(r)]);
+// The moment it is dated: the end of the run; of a run out of money, the last call refused for lack of it, by the run's log.
+const endedAt = (r) => (ending(r) === 'Out of money' ? set.log(r).findLast((e) => e.e === 'refused' && 'left' in e).t : r.wall_s);
 const TELLS_AN_END = /^(finished in|handed in an answer|ran out of money)/;
+// Of each of the three tries, the final check of its answer, or undefined where none judged it.
+const finals = (r) => [1, 2, 3].map((k) => set.log(r).find((e) => e.e === 'check' && e.level === 'final' && (e.by === `root/try${k}` || (e.by === 'root' && set.handed(r).includes(k - 1)))));
 // The right steps of each of the three tries at the end, from the run's log: the pieces of the try's last proposal that a
 // `result` line of the log matches with a step. In runs on real tasks such a line does not say it of a try: a piece is matched there
 // only with all it builds on, so a piece right in one try is unmatched in another. So there it is what the final check of that
-// try's answer matched; and of a try whose answer had none, the pieces its last check called `ok` that are the task's own.
+// try's answer matched. A try whose answer had none is counted as such a check would have: the pieces its last check called `ok`
+// that are the task's own, and stand on nothing but such pieces, all the way down by the task's `deps`.
 function rightOfTries(r) {
   const log = set.log(r);
   if (set.info) {
-    return [1, 2, 3].map((k) => {
-      const mine = `root/try${k}`, handed = set.handed(r).includes(k - 1);
-      const final = log.find((e) => e.e === 'check' && e.level === 'final' && (e.by === mine || (handed && e.by === 'root')));
+    return finals(r).map((final, i) => {
+      const mine = `root/try${i + 1}`;
       if (final) return Object.keys(final.matched).length;
       const last = new Map(log.filter((e) => e.e === 'check' && e.by.startsWith(`${mine}/`)).flatMap((e) => Object.entries(e.pieces)));
-      return [...last].filter(([piece, [sha, status]]) => status === 'ok' && sha === set.answer(r, piece)).length;
+      const good = (name) => last.get(name)?.[1] === 'ok' && last.get(name)[0] === set.answer(r, name) && set.task(r).nodes.find((n) => n.name === name).deps.every(good);
+      return set.task(r).nodes.filter((n) => good(n.name)).length;
     });
   }
   const matched = new Set(log.filter((e) => e.e === 'result' && e.matched !== null).map((e) => `${e.piece} ${e.sha}`));
@@ -256,12 +261,13 @@ function compareLanes(seen, runs, where, setups, wide) {
         rightOfTries(r).map((n, k) => `try ${k + 1}: ${n}`).join(', '));
     }
     same("a lane's steps for a screen reader: what looks right, what broke, what is right by itself, the run's log", at, spokenOf(lane.story, setup === 'best_of_3'), spoken(set.at(r, Infinity), set.marking()));
-    // innerText breaks the line around the hidden "At" and comma beside the time
-    const lines = seen.captions.map((c) => c.replace(/^At\s+\d+:\d\d\s*,\s*/, '')).filter((c) => c.startsWith(`${LABEL[setup]}: `))
-      .map((c) => c.slice(LABEL[setup].length + 2)).filter((c) => TELLS_AN_END.test(c));
+    // [the time in front, what follows the setup's name]; innerText breaks the line around the hidden "At" and comma beside the time
+    const lines = seen.captions.map((c) => c.match(/^(?:At\s+(\d+:\d\d)\s*,\s*)?([^]*)$/).slice(1)).filter(([, c]) => c.startsWith(`${LABEL[setup]}: `))
+      .map(([time, c]) => [time ?? null, c.slice(LABEL[setup].length + 2)]).filter(([, c]) => TELLS_AN_END.test(c));
     if (!lines.length) untoldEnds += 1;
     ends += lines.length;
-    for (const c of lines) {                                    // what is said of the pick of the tries may follow
+    for (const [time, c] of lines) {                            // what is said of the pick of the tries may follow
+      same(`the time in front of a caption of an end: ${ending(r)}`, at, time, clock(endedAt(r)));
       same(`caption of an end: ${ending(r)}`, at, c, told(r), c === told(r) || c.startsWith(`${told(r)} `));
     }
     if (!wide) return;
@@ -446,6 +452,11 @@ async function check(browser, at) {
     const phone = await open(browser, 390, 844);
     await races(phone, false, 1);
     await field(phone, false);
+    if (set.info) {
+      const tries = results.filter((r) => r.setup === 'best_of_3').flatMap((r) => { const by = finals(r); return set.at(r, Infinity).filter((_, k) => !by[k]); });
+      const halves = tries.map((steps) => steps.filter((s) => s.state === BY_ITSELF).length).filter(Boolean);
+      notes.push(`tries that no final check judged: ${tries.length}; of them with steps right by themselves over a wrong or missing one: ${halves.length}, such steps: ${halves.reduce((a, n) => a + n, 0)}`);
+    }
     notes.push(`runs in results.jsonl: ${results.length}; seen at the end of a lane: ${lanesSeen.size} (${byButtons} by the race's own buttons); as a light: ${lightsSeen.size}`,
       `ends of lanes that no caption told: ${untoldEnds}`);
     if (lanesSeen.size !== results.length || lightsSeen.size !== results.length) wrong.push('not every run was seen');

@@ -113,6 +113,7 @@ const TRY = /^root\/try(\d+)/;
 function stepsAt({ set, log, task, answer, right, handed }, r, t) {
   const separate = r.setup === 'best_of_3', names = task(r).nodes.map((n) => n.name), events = log(r);
   const tries = Array.from({ length: separate ? 3 : 1 }, () => new Map(names.map((name) => [name, { state: UNTOUCHED, texts: [] }])));
+  const judged = new Set();                                              // the tries whose answer a final check looked at
   const holds = (step, sha) => { if (step && step.texts.at(-1) !== sha) step.texts.push(sha); };
   for (const e of events) {
     if (e.t > t || (e.e !== 'propose' && e.e !== 'check')) continue;
@@ -128,6 +129,7 @@ function stepsAt({ set, log, task, answer, right, handed }, r, t) {
     if (separate && !own) of = handed(r);
     if (final && !/^root(\/try\d+)?$/.test(by)) of = [];                 // a worker's answer by itself
     for (const k of of) {
+      if (final) judged.add(k);
       for (const [name, [sha, status]] of Object.entries(e.pieces)) {
         const step = tries[k].get(name);
         if (!step) continue;
@@ -141,7 +143,18 @@ function stepsAt({ set, log, task, answer, right, handed }, r, t) {
       if (final && !e.ok) for (const step of tries[k].values()) if (step.state === LOOKS_RIGHT) step.state = BROKE;
     }
   }
+  if (set.info && t >= r.wall_s) tries.forEach((steps, k) => { if (!judged.has(k)) unfounded(r, steps, { task, answer }).forEach((name) => { steps.get(name).state = BY_ITSELF; }); });
   return tries.map((steps) => [...steps.values()]);
+}
+
+// In a try that no final check judged: the steps whose text at the end is the task's own answer, though something they build on,
+// directly or through other steps, is not or was never handed in. A step without an answer of the task's own takes with it
+// every step that builds on it, and those take with them what builds on them.
+function unfounded(r, steps, { task, answer }) {
+  const own = (name) => steps.get(name).texts.length > 0 && steps.get(name).texts.at(-1) === answer(r, name);
+  const lost = [...steps.keys()].filter((name) => !own(name));
+  for (const gone of lost) for (const { name, deps } of task(r).nodes) if (deps.includes(gone) && !lost.includes(name)) lost.push(name);
+  return lost.filter(own);
 }
 
 // What a lane says to a screen reader of the steps of one try that are not plainly right or wrong, in the order it says it.

@@ -77,7 +77,7 @@ const checksOf = (r) => [...new Set(set.log(r).filter((e) => e.e === 'check' || 
 
 // One lane of the race that is open: its panel, by its button, through every try and step.
 async function lane(page, r, wall, where) {
-  const name = LABEL[r.setup], tries = r.setup === 'best_of_3', edges = checksOf(r), clear = (t) => edges.every((x) => Math.abs(x - t) > NEAR);
+  const name = LABEL[r.setup], tries = r.setup === 'best_of_3', edges = checksOf(r), clear = (t) => [...edges, r.wall_s].every((x) => Math.abs(x - t) > NEAR);
   const timed = (place) => (place === 1000 ? Infinity : (place / 1000) * wall), held = new Map();
   const at = (place) => { if (!held.has(place)) held.set(place, set.at(r, timed(place))); return held.get(place); };
   const five = [0, ...SPREAD.map((place) => clearPlace(place, wall, clear)), 1000];
@@ -169,9 +169,9 @@ async function check(browser, folder) {
     await races(browser, 1200, 800);
     if (runsSeen.size !== set.results.length) wrong.push(`not every run was seen: ${runsSeen.size} of ${set.results.length}`);
     await races(browser, 390, 844, 1);
+    wrong.push(...missed.map((m) => `a text that stood too briefly for any place on the timeline, so it was not read there: ${m}`));
     notes.push(`runs: ${runsSeen.size} of ${set.results.length}; texts named by the logs for a step or as the first question: ${textsNamed.size}, seen on the page: ${textsSeen.size}`,
-      `states read: ${Object.entries(states).map(([s, n]) => `${STATE[s]} ${n}`).join('; ')}`,
-      `times a text stood too briefly for any place on the timeline: ${missed.length}`, ...missed.slice(0, 5).map((m) => `  ${m}`));
+      `states read: ${Object.entries(states).map(([s, n]) => `${STATE[s]} ${n}`).join('; ')}`);
   } catch (e) {
     console.error(e);
     wrong.push(`the check stopped: ${e.message}`);
