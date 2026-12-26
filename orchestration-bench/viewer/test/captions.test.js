@@ -284,3 +284,18 @@ test('on the real races every caption is true of the events up to its time', { s
   assert.deepStrictEqual(Object.keys(counts).sort(),
     ['caught', 'done', 'looks', 'money', 'parallel', 'picks', 'plan', 'wrong']);
 });
+
+test('an answer that passed and was handed in at the same moment: that it passed comes first', () => {
+  const passed = (t) => ['k', t, 0, 0, false, true, [[0, 2]]];
+  const short = (outcome, ...ev) => timeline({ agents: solver, wall: 50, outcome, ev });
+  const keys = (tl, marked) => Race.captions([lane(tl), lane(timeline(), 'Other', 'other')], 13, marked).map((c) => [c.key, c.t, c.at]);
+  for (const marked of [true, false]) {
+    assert.deepStrictEqual(keys(short(1, passed(50)), marked), [['looks', 50, 50], ['wrong', 58, 50]]);
+    assert.deepStrictEqual(keys(short(1, passed(30)), marked), [['looks', 30, 30], ['wrong', 50, 50]]);         // earlier: as before
+  }
+  // in the lane that ends the race there is no later moment, and how it ended keeps the one there is
+  assert.deepStrictEqual(Race.captions([lane(timeline({ agents: solver, outcome: 1, ev: [passed(100)] }))], 13).map((c) => c.key), ['wrong']);
+  // the end of another lane at that moment is no concern of it
+  const two = Race.captions([lane(short(0)), lane(timeline({ agents: solver, ev: [passed(50)] }), 'B', 'b')], 13);
+  assert.deepStrictEqual(two.map((c) => [c.lane, c.key]), [[0, 'done'], [1, 'looks']]);
+});

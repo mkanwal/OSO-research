@@ -2,6 +2,7 @@
 (() => {
   const APART = 0.08;                       // of the race's time: no two captions are closer than this
   const ORDER = ['money', 'wrong', 'done', 'plan', 'parallel', 'looks', 'caught'];    // who keeps a moment
+  const ENDINGS = ['money', 'wrong', 'done'];
   const FINISHED = 0, WRONG_ANSWER = 1, OUT_OF_MONEY = 2;        // outcome codes
   const LOOKS_RIGHT = 2, WRONG = 3;                              // the state of a step
 
@@ -105,6 +106,11 @@
       if (t === undefined) continue;
       taken = taken.filter((c) => !near(c.t, t));
       taken.push({ t: Math.min(t, end), at: m.at, lane: m.lane, key: m.key, text: m.text, rank: m.rank });
+    }
+    // An answer that passed and was handed in at the same moment: that it passed is told first, then how the lane ended.
+    for (const passed of taken.filter((c) => c.key === 'looks')) {
+      const ended = taken.find((c) => c.lane === passed.lane && c.at === passed.at && ENDINGS.includes(c.key));
+      if (ended && ended.t < passed.t) [passed.t, ended.t] = [ended.t, passed.t];
     }
     return taken.sort((a, b) => a.t - b.t).map(({ rank, ...caption }) => caption);
   };

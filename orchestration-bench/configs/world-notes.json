@@ -43,7 +43,7 @@
   "beside": [
    "No check marks a single step here, so a manager's worker hands back its first complete answer to a step, right or wrong.",
    "The manager then has one step redone at a time and each time also pays for a call that reads the whole answer, so we expect it to run out of money sooner than the single agent on long tasks.",
-   "A red ring here means only that the step is wrong and that no check has marked it.",
+   "In a race, a red ring on a step here means only that the step is wrong and that no check has marked it.",
    "About 7 in 10 wrong answers to a step make the whole answer fail the checks an agent can see, and such a failed check is not shown here as caught."],
   "changed": [
    "We made the agents more likely to get a step right than they were at first, as in every world except Long conversations tire.",
