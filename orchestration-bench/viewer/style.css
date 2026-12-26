@@ -135,6 +135,9 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 /* What an agent handed in for a step. Who made the text stands in the dashed frame, as on the card, and stays while the rest scrolls. */
 #wrote { background: var(--bg); padding: 0 var(--edge) 8px; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; font: 400 15px/1.35 var(--text); }
 #wrote > * { flex: none; }
+#wrote { scroll-padding-top: calc(var(--head, 150px) + 6px); }      /* what the keyboard reaches stops clear of the header */
+#wrote header { position: sticky; top: 0; z-index: 1; background: var(--bg); }
+#wrote-told { top: 0; left: 0; }
 #wrote header > div { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding-block: 4px; }
 #wrote-title, #wrote-who { grid-column: 1; }
 #wrote h2 { font: 600 20px/1.2 var(--label); }
@@ -239,6 +242,10 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
 #labels > *, #field-side { transition: opacity 0.35s; }
 #field[data-part="lanes"] #labels > *, #field[data-part="flight"] :is(.n, .score, .title, .scale), #field:is([data-part="lanes"], [data-part="flight"]) #field-side,
 #field[data-part="lights"] :is(.score, .title, .scale) { opacity: 0; }
+/* A warning about the tasks, where the data says so: a sign, heavier words and a rule beside them, none of which is colour alone. */
+.sign { width: 19px; height: 19px; margin: -3px 7px -4px 0; vertical-align: baseline; fill: none; stroke: var(--bad); stroke-width: 1.9; stroke-linejoin: round; stroke-linecap: round; }
+p:not(.warned) > .sign { display: none; }
+#field .warned { padding-left: 10px; border-left: 3px solid var(--bad); font-weight: 600; }
 /* What we set up: the dashed frame of the badge and the card, as dashes mean made by us. */
 #field-first, #set-up { border: 1px dashed var(--dim); border-radius: 4px; background: var(--bg); }
 #field-first, #set-up :is(li, p) { font: 400 15px/1.4 var(--text); }
@@ -310,6 +317,7 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   .real-tasks .lane footer { min-height: 48px; align-items: center; padding-bottom: 4px; }      /* it has the button of the panel */
   .lane.over .wrote { margin-left: auto; }
   .enlarge { display: grid; place-items: center; padding: 0; margin-right: -14px; }      /* 44 px to tap, its corners in line with what stands under them */
+  .enlarge:focus-visible { outline-offset: 0; }       /* whole at the edge of the screen */
   .enlarge svg { width: 16px; height: 16px; fill: none; stroke: var(--dim); stroke-width: 1.7; }
   .lane:has(.enlarge:not([hidden])) .count { margin-left: auto; }
   .lane:has(.enlarge:not([hidden])) header { gap: 4px; }
@@ -320,9 +328,13 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   /* The panel: a sheet on the play bar, under the top bar and as much of its lane as there is room for. */
   body.reading-text { overflow: hidden; }
   .reading-text .lane:not(.read) { display: none; }
+  .reading-text #lanes { height: var(--room, 0); overflow: hidden; }      /* the strip over the panel: app.js brings the map read into it */
+  .lane.read header { position: sticky; top: 0; z-index: 2; background: var(--bg); pointer-events: auto; }
+  .lane.read.nameless header { position: relative; }
+  .lane.read footer[inert] { visibility: hidden; }     /* cut by the panel's edge otherwise */
   .reading-text #transport { position: fixed; inset: auto 0 0; z-index: 4; height: 56px; }
-  #wrote { position: fixed; inset: auto 0 56px; z-index: 2; height: min(500px, 100dvh - 56px - var(--top, 0px)); border-top: 1px solid var(--dim); }
-  #wrote.unfolded { height: calc(100dvh - 56px - var(--top, 0px)); }
+  #wrote { position: fixed; inset: auto 0 56px; z-index: 2; height: calc(100dvh - 56px - var(--top, 0px)); border-top: 1px solid var(--dim); }
+  #wrote #wrote-text { min-height: 84px; }    /* four lines, so that the panel fits under a strip of the map at 390 by 664 */
   .lane.focus header { padding-block: 8px; flex-wrap: wrap; }
   .lane.focus .sim { display: block; pointer-events: auto; }
   .lane.focus .enlarge { display: none; }
@@ -370,11 +382,20 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #wrote > #wrote-tries { flex: 0 1 260px; align-self: flex-start; margin-top: 4px; }
   #wrote > #wrote-about { flex: 1 1 200px; }
   #wrote #wrote-text { flex: 0 0 100%; height: 104px; }
-  #wrote.unfolded #wrote-first { height: 190px; min-height: 0; }
   .real-tasks #clock { margin-left: auto; }
 }
-
-@media (min-height: 560px) { #wrote { scroll-padding-top: 150px; } #wrote header { position: sticky; top: 0; z-index: 1; background: var(--bg); } }
+/* A low screen: the panel's header, which stays, in less room: heading, setup and Close in one row, closer lines under it. */
+@media (max-width: 899.98px) and (max-height: 559.98px) {
+  #wrote { padding-bottom: 2px; }
+  #wrote header > div { grid-template-columns: auto 1fr auto; padding-block: 2px; }
+  #wrote #wrote-who { grid-column: 2; margin-top: 0; }
+  #wrote #wrote-close { grid-area: 1 / 3; }
+  #wrote #wrote-made { padding: 2px 10px; line-height: 1.25; }
+  #wrote.unfolded #wrote-first { height: clamp(112px, 100dvh - 58px - var(--top, 0px) - var(--head, 0px), 190px); min-height: 0; }
+  #wrote #wrote-first { margin-top: 0; padding-top: 4px; }
+  #wrote #wrote-asked:focus-visible { outline-offset: -2px; }
+  #wrote #wrote-prompt { margin-top: 0; padding-block: 4px; }
+}
 
 /* A phone held upright has room in the play bar for a short word alone. The spoken name starts with it; the rest is there without a size. */
 @media (max-width: 599.98px) {

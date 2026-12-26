@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const Race = require('../js/core.js');
 require('../js/state.js');
+require('../js/layout.js');
 require('../js/draw.js');
 require('../js/texts.js');
 
@@ -30,6 +31,43 @@ test("what stands in the text's place: nothing handed in needs no file, and a te
   assert.equal(texts.stands(some, false, true), 'failed');
   assert.equal(texts.stands(some, true, false), 'text');
   assert.equal(texts.stands(some, true, true), 'text');         // it came after all
+});
+
+test('where nothing was handed in: not yet, and from the end of the run on not at all', () => {
+  assert.equal(texts.nothing(false), 'Nothing handed in for this step yet.');
+  assert.equal(texts.nothing(true), 'Nothing was handed in for this step.');
+});
+
+test('the heading of the first prompt goes by the role of the agent that was asked it', () => {
+  const agents = [{ id: 'root/boss', role: 'manager' }, { id: 'root/r1-n01/worker', role: 'worker' }, { id: 'root/solver', role: 'solver' }];
+  assert.equal(texts.askedOf({ agents, asker: 0 }), 'What the manager was first asked');
+  for (const asker of [1, 2, null]) assert.equal(texts.askedOf({ agents, asker }), 'What this agent was first asked');
+});
+
+// A canvas that notes the rings drawn on it, each with the transparency it had.
+function pad() {
+  const rings = [], own = { rings, globalAlpha: 1 };
+  let arc = null;
+  return new Proxy(own, { get: (o, k) => (k in o ? o[k] : k === 'arc' ? (x, y, r) => { arc = { x, y, r }; } : k === 'stroke' ? () => { if (arc) rings.push({ ...arc, colour: o.strokeStyle, alpha: o.globalAlpha }); arc = null; }
+    : k === 'fill' ? () => { arc = null; } : k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}) });
+}
+
+test('the step that the panel shows has a white ring outside every other, also in a lane that has dimmed; without the panel none has', () => {
+  globalThis.document ??= { createElement: () => ({ getContext: pad }) };
+  const { nodes, timeline } = require('./fixture.js'), run = timeline(), layout = Race.laneLayout('best_of', nodes, 300, 150);
+  const draw = (t, chosen) => {
+    const ctx = pad(), fx = { ...Race.effects(run, t, 1), phase: 0, motion: false };
+    return { drawn: Race.drawLane(ctx, { x: 0, y: 0 }, nodes, layout, { ...Race.stateAt(run, nodes.length, t), fuses: run.fuses, fx, chosen }, '#ff6fae'), rings: ctx.rings };
+  };
+  for (const t of [0, 50, 100]) {
+    const without = draw(t, null), { drawn, rings } = draw(t, { scope: 1, step: 2 }), p = layout.copies[1].points[2], r = layout.copies[1].r;
+    assert.equal(without.drawn.chosen, null);
+    assert.deepEqual(drawn.chosen, [1, 2]);
+    const more = rings.filter((x) => x.r > r + 7);
+    assert.deepEqual(more, [{ x: p.x, y: p.y, r: r + 9.5, colour: '#ffffff', alpha: 1 }]);
+    assert.equal(without.rings.filter((x) => x.r > r + 7).length, 0);
+    assert.deepEqual({ ...drawn, chosen: null }, without.drawn);        // and no mark of the map is another for it
+  }
 });
 
 test('the version is said by its number alone', () => {

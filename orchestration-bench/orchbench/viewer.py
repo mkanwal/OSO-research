@@ -131,7 +131,8 @@ def resting(nodes: list[tuple[str, list[str]]], held: dict[str, str], answers: d
 def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args: dict,
              answers: dict[str, str] | None = None) -> dict:
     """A run's log, with the steps of its task and the arguments of its setup -> what the page replays. `answers`: step
-    -> hash of the task's own text for it, in a set that shows texts; the timeline then has `texts` and `asked`."""
+    -> hash of the task's own text for it, in a set that shows texts; the timeline then has `texts`, `asked` and `asker`,
+    the agent that was asked it."""
     start, end = events[0], events[-1]
     steps = {name: i for i, (name, _) in enumerate(nodes)}
     agents = agents_of(events, setup_args)
@@ -199,7 +200,7 @@ def timeline(events: list[dict], nodes: list[tuple[str, list[str]]], setup_args:
                 agents.append({"id": name, "role": "ctx", "try": try_of(name, setup_args)})
             ev.append(["k", end["wall_s"], agent[name], scope, False, False, [[steps[n], RESTS] for n in rest]])
     first = min((e for e in events if e["e"] == "call"), key=lambda e: e["call"], default={"prompt_sha": None})
-    shown = {} if answers is None else {"texts": texts, "asked": first["prompt_sha"]}
+    shown = {} if answers is None else {"texts": texts, "asked": first["prompt_sha"], "asker": agent.get(first.get("agent"))}
     return {
         "run": start["spec"]["run_id"], "cap": dollars(start["spec"]["budget_usd"]) / 1e12,
         "spent": end["spent"] / 1e12, "wall": end["wall_s"],
@@ -268,7 +269,8 @@ def scores_of(cell: dict, levels: list[int]) -> dict:
     return {"setups": {s: scored(x) for s, x in cell["setups"].items()},
             "verdicts": {s: v["text"] for s, v in cell["verdicts"].items()},
             "notes": {s: x["notes"] for s, x in cell["setups"].items()},
-            "tasks": {k: cell["tasks"][k] for k in ("state", "why")}}      # whether the tasks are sound
+            # whether the tasks are sound, and whether the page warns of them: where the report opens with the same warning
+            "tasks": {**{k: cell["tasks"][k] for k in ("state", "why")}, "warn": cell["tasks"]["state"] == "does not fall"}}
 
 
 def planted(a: str, relation: str, b: str) -> str:

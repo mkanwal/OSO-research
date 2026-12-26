@@ -178,6 +178,7 @@ async function open(browser, width, height) {
   await page.click('#marks');
   same('the key has the half disc only where a run has such a step', `${width} px`, (await page.locator('#marks-note li').allInnerTexts()).filter((x) => x.trim() === RESTS).length, rests ? 1 : 0);
   await page.click('#marks-close');
+  if (set.info) same('the notes say that the count of right steps can fall only where a run has such a step', `${width} px`, set.info.more.filter((x) => x.includes('the count of right steps can fall')).length, rests ? 1 : 0);
   return page;
 }
 
@@ -348,7 +349,7 @@ async function field(page, lights) {
         first: said('#field-first'), setUp: said('#set-up') === null ? null : {
           title: said('#set-up h2'), sentences: all('#set-up li').map(plain), honest: said('#set-up-honest'), also: said('#set-up-beside'), changed: said('#set-up-changed'), whole: said('#set-up') },
         verdicts: [...document.querySelectorAll('#verdicts li')].map((e) => [texts('.name', e)[0], texts('.verdict', e)[0] ?? null, texts('.note', e)[0] ?? null]),
-        meaning: said('#not-resolved'), none: said('#no-verdicts'), sound: said('#tasks-sound'), again: said('#tasks-sound-again'), over: said('#over-scores'), note: said('#field-note'),
+        meaning: said('#not-resolved'), none: said('#no-verdicts'), sound: said('#tasks-sound'), again: said('#tasks-sound-again'), signs: ['#tasks-sound', '#tasks-sound-again'].map((q) => document.querySelector(`${q} .sign`).checkVisibility()), over: said('#over-scores'), note: said('#field-note'),
       };
     });
     same('number of runs', where, seen.about, `${runs.length} runs, ${kind}, $${budget} each`);
@@ -391,6 +392,11 @@ async function field(page, lights) {
     same('whether the tasks are sound, scores.json', where, seen.sound, line);
     same('whether the tasks are sound, report.md', where, seen.sound, reported(cell), seen.sound?.replace(SOUND, `**${SOUND}**`) === reported(cell));
     same('whether the tasks are sound, beside the choices', where, seen.again, !lights && KINDS.length * BUDGETS.length > 1 ? line : null);
+    // A warning, by its sign on the screen, exactly where the scoring says that the tasks do not fall: the cells its report opens with.
+    const warns = cell.tasks.state === 'does not fall';
+    same('whether that line has the sign of a warning, scores.json', where, seen.signs[0], warns);
+    same('whether it has it beside the choices', where, seen.signs[1], !lights && KINDS.length * BUDGETS.length > 1 && warns);
+    same('that the report opens with a warning of the cell', where, warns, report.split('\n## ')[0].includes(`**${cell.ladder}, $${cell.budget_usd}: ${cell.tasks.why}.**`));
     same('the sentence on diagnosis over the scores, with the steps given only', where, seen.over, set.reveal === 'given' ? DIAGNOSIS : null);
     if (set.info) same('the sentence on diagnosis is the one of the notes', where, seen.over, set.info.over);
     const [least, most] = spread(set);

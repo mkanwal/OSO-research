@@ -1219,16 +1219,21 @@ const compared = (a, b) => ['single', 'best_of_3'].includes(b) !== ['single', 'b
 const SOUND = 'Are the tasks sound?';
 const RUNS = path.join(__dirname, '../../runs');
 const scoredIn = new Map();
-function soundOf({ id }, { kind, budget }) {
+function soundOf(set, cell) {
+  const { tasks, report } = tasksOf(set, cell), line = `${tasks.state}: ${tasks.why}.`;
+  if (!report.includes(`**${SOUND}** ${line}`)) throw new Error(`${set.id}: the report does not say "${line}"`);
+  return line;
+}
+// The one answer of the scoring that says not to trust a cell, which is the one its report opens with.
+const warnedOf = (set, cell) => tasksOf(set, cell).tasks.state === 'does not fall';
+function tasksOf({ id }, { kind, budget }) {
   if (!scoredIn.has(id)) {
     const folder = path.join(RUNS, id === 'practice' ? 'practice-toy' : id.startsWith('world-') ? id : `practice-${id}`);
     const read = (name) => fs.readFileSync(path.join(folder, name), 'utf8');
     scoredIn.set(id, { reveal: JSON.parse(read('experiment.json')).settings.reveal, cells: JSON.parse(read('scores.json')).cells, report: read('report.md') });
   }
   const { reveal, cells, report } = scoredIn.get(id), { tasks } = cells.find((c) => c.ladder.endsWith(` ${kind}`) && c.budget_usd === budget && c.reveal === reveal);
-  const line = `${tasks.state}: ${tasks.why}.`;
-  if (!report.includes(`**${SOUND}** ${line}`)) throw new Error(`${id}: the report does not say "${line}"`);
-  return line;
+  return { tasks, report };
 }
 
 // In all runs, over the scores and the verdicts: whether the tasks are sound, and of runs with the steps given what they are for.
@@ -1248,7 +1253,8 @@ async function beforeScores(page, size, set) {
       bottom: line.getBoundingClientRect().bottom + scrollY, below: Math.min(...['#labels .score', '#field-side h2'].map((q) => top(at(q)))) };
   });
   check(`${where}: whether the tasks are sound is said word for word as in the report, before the scores and the verdicts, on the first screen`, seen.line === `${SOUND} ${soundOf(set, field)}` && seen.bottom <= seen.below && seen.bottom < size.height, seen);
-  check(`${where}: as large, as bright and as heavy as the verdicts`, seen.looks.every((x) => JSON.stringify(x) === JSON.stringify(seen.verdict ?? [15, 'rgb(232, 238, 252)', '400', 1])), seen);
+  const usual = seen.verdict ?? [15, 'rgb(232, 238, 252)', '400', 1], heavy = usual.with(2, '600'), own = warnedOf(set, field) ? heavy : usual;
+  check(`${where}: as large and as bright as the verdicts, and as heavy, or heavier where it is a warning`, seen.looks.every((x, i) => JSON.stringify(x) === JSON.stringify(i < 2 ? own : usual)), seen);
   const diagnosis = set.info?.about.find((x) => x.includes('for diagnosis only')) ?? null;
   check(`${where}: ${diagnosis ? 'and that these runs are for diagnosis, in the words of the card, with nothing opened' : 'nothing is said of diagnosis'}`, seen.over === diagnosis && !!diagnosis === set.name.endsWith('steps given'), seen.over);
 }
@@ -1752,10 +1758,10 @@ async function wrote(browser, size) {
     const t = s.u * Math.max(...s.lanes.map((l) => runs[l.setup]?.wall ?? 0)), so = runs[setup].texts[scope][step].filter(([when]) => when <= t);
     const show = (q) => { const e = document.querySelector(`#wrote-${q}`); return e.checkVisibility() ? e.textContent : null; };
     return { ...s.wrote, is: s.lanes.find((l) => l.setup === setup).steps[scope][step], count: so.length, due: so.length ? Race.get(`${s.set}|texts|${id}`)?.[so.at(-1)[1]] : null,
-      text: show('text'), version: show('version'), state: show('state'), none: show('none'), loading: show('loading'), failed: show('failed'), line: show('step'), asked: Race.get(`${s.set}|texts|${id}`)?.[runs[setup].asked], marks: theIndex().marks };
+      text: show('text'), version: show('version'), state: show('state'), none: show('none'), loading: show('loading'), failed: show('failed'), line: show('step'), over: s.lanes.find((l) => l.setup === setup).words !== '', heading: show('asked'), role: runs[setup].agents[runs[setup].ev.find((e) => e[0] === 'c')[3]].role, asked: Race.get(`${s.set}|texts|${id}`)?.[runs[setup].asked], marks: theIndex().marks };
   });
   const SAYS = { 1: 'A step that is right', 3: 'Wrong, caught by a check', 4: 'Wrong, caught by the final check', 5: 'Right by itself, but a step it builds on is wrong or missing' };
-  const good = (h) => h.line.startsWith(`Step ${h.step + 1} of `) && h.loading === null && h.failed === null && (h.count === 0 ? h.none === 'Nothing handed in for this step yet.' && h.text === null && h.version === null && h.state === null
+  const good = (h) => h.line.startsWith(`Step ${h.step + 1} of `) && h.loading === null && h.failed === null && (h.count === 0 ? h.none === (h.over ? 'Nothing was handed in for this step.' : 'Nothing handed in for this step yet.') && h.text === null && h.version === null && h.state === null
     : h.none === null && h.due.length > 0 && h.text === h.due && h.version === `Version ${h.count}`
       && h.state === (SAYS[h.is] ?? (h.marks ? 'Passed the checks an agent sees, but wrong' : 'Wrong, but no check has marked it')));
 
@@ -1820,6 +1826,8 @@ async function wrote(browser, size) {
           await press('later');
         }
       }
+      const heading = await here();
+      check(`${set}, lane ${i + 1}: the heading of the first prompt names who was asked`, heading.heading === `What ${i === 1 ? 'the manager' : 'this agent'} was first asked` && (heading.role === 'manager') === (i === 1), heading.heading);
       check(`${set}, lane ${i + 1}: at every step and moment the text, its count and its state are those of that moment`, wrong.length === 0 && counts.has(0) && counts.has(1), wrong.slice(0, 2));
       await press('asked');
       const asked = await here(), blocks = await page.evaluate(() => {
@@ -1940,8 +1948,6 @@ async function wrote(browser, size) {
   await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(200);
   check('in the text the arrows move the text, not the race', (await state(page)).u === before);
-  const quiet = await page.evaluate(() => [...document.querySelectorAll('#wrote [aria-live], #wrote [role="alert"]')].map((e) => e.id).join());
-  check('only the number of the step is read out by itself', quiet === 'wrote-step', quiet);
 
   // It never keeps the text of another run.
   await page.keyboard.press('Escape');
@@ -2413,8 +2419,10 @@ async function fullScreen(browser) {
             const s = await page.evaluate(() => ({ full: document.querySelector('.lane.focus')?.dataset.setup ?? null, wrote: Race.app.state().wrote }));
             if (s.full) await page.locator('.lane.focus .close').click();
             const back = await way.first().evaluate((e) => e === document.activeElement && getComputedStyle(e).outlineStyle !== 'none');
+            const title = await way.first().getAttribute('title');
+            const rung = await way.first().evaluate((e) => { const b = e.getBoundingClientRect(), css = getComputedStyle(e); return b.right + parseFloat(css.outlineOffset) + parseFloat(css.outlineWidth) <= innerWidth; });      // the ring is not cut
             if (await page.locator('#wrote').isVisible()) await page.keyboard.press('Escape');
-            if (count !== 1 || s.full !== id || s.wrote || !back || box.width < 44 || box.height < 44 || box.x < 0 || box.x + box.width > page.viewportSize().width || (own === 'enlarge') !== real) off.push([steps, id, count, s, back, box, own]);
+            if (count !== 1 || s.full !== id || s.wrote || !back || box.width < 44 || box.height < 44 || box.x < 0 || box.x + box.width > page.viewportSize().width || (own === 'enlarge') !== real || real && (title !== `Show ${SETUPS[id]} on the full screen` || !rung)) off.push([steps, id, count, s, back, box, own, title, rung]);
           }
         }
       }
@@ -2451,10 +2459,12 @@ async function stepsInSight(browser) {
         const spots = await page.evaluate((n) => {
           const s = Race.app.state(), e = document.querySelectorAll('.lane')[n].querySelector('.stage'), b = e.getBoundingClientRect(), edge = parseFloat(getComputedStyle(e.nextElementSibling).paddingLeft), top = document.querySelector('#wrote').getBoundingClientRect().top;
           const { nodes } = Race.get(`${s.set}|${s.kind}|${s.budget}|${s.steps}`).tasks[s.task], { copies } = Race.laneLayout(theIndex().setups.find((x) => x.id === s.lanes[n].setup).kind, nodes, b.width - 2 * edge, b.height);
-          return copies.flatMap((c, scope) => c.points.map((p, step) => ({ scope, step, x: b.left + edge + p.x, y: b.top + p.y }))).filter((p) => p.y < top - 2);
+          const head = document.querySelectorAll('.lane')[n].querySelector('header').getBoundingClientRect().bottom;
+          return copies.flatMap((c, scope) => c.points.map((p, step) => ({ scope, step, x: b.left + edge + p.x, y: b.top + p.y }))).filter((p) => p.y < top - 2 && p.y > head + 2);
         }, i);
-        const off = [];
+        const off = [], start = await page.evaluate(() => document.querySelector('#lanes').scrollTop);
         for (const { scope, step, x, y } of spots) {
+          await page.evaluate((s) => { document.querySelector('#lanes').scrollTop = s; }, start);       // a try half in sight comes into it when tapped
           await page.mouse.click(x, y);
           const { wrote } = await state(page);
           if (wrote?.scope !== scope || wrote.step !== step) off.push([scope, step, wrote]);
@@ -2615,9 +2625,135 @@ async function soundBeside(browser) {
   });
 }
 
+// The line on the tasks looks like a warning in exactly the cells of which the scoring says not to trust them, in all sets, at both its places.
+async function warned(browser) {
+  await onSizes(browser, [[390, 844], [844, 390], [1200, 800]], async (page, { phone }) => {
+    const found = [], due = [], off = [];
+    for (const { id } of await page.evaluate(() => Race.get('sets'))) {
+      await page.evaluate((x) => Race.app.set(x), id);
+      if (await page.locator('#card').isVisible()) await page.click('#card-close');
+      await page.evaluate(() => Race.app.field());
+      for (const [kind, budget] of await page.evaluate(() => theIndex().kinds.flatMap((k) => theIndex().budgets.map((b) => [k, b])))) {
+        if ((await page.locator('#field-kinds button').count()) > 0) { await page.click(`#field-kinds button[value="${kind}"]`); await page.click(`#field-budgets button[value="${budget}"]`); }
+        const cell = `${id} ${kind} $${budget}`, warns = warnedOf({ id }, { kind, budget });
+        if (warns) due.push(cell);
+        for (const at of ['#tasks-sound', '#tasks-sound-again']) {
+          const line = page.locator(at);
+          if (!(await line.isVisible())) { if (at === '#tasks-sound' || warns && phone) off.push([cell, at, 'not shown']); continue; }
+          const seen = await line.evaluate((e) => {
+            const sign = e.querySelector('.sign'), css = getComputedStyle(e), box = sign.getBoundingClientRect(), last = getComputedStyle(e.lastElementChild);
+            return { sign: sign.checkVisibility() && box.width >= 16 && box.left >= e.getBoundingClientRect().left && getComputedStyle(sign).stroke === 'rgb(255, 92, 92)', rule: css.borderLeftStyle === 'solid' && parseFloat(css.borderLeftWidth) >= 3 && css.borderLeftColor === 'rgb(255, 92, 92)', heavy: +last.fontWeight >= 600, ink: last.color, hidden: sign.ariaHidden };
+          });
+          const all = seen.sign && seen.rule && seen.heavy, none = !seen.sign && !seen.rule && !seen.heavy;
+          if (all) found.push(`${cell} ${at}`);
+          if ((warns ? !all : !none) || seen.ink !== 'rgb(232, 238, 252)' || seen.hidden !== 'true') off.push([cell, at, seen]);
+        }
+      }
+      await page.evaluate(() => Race.app.back());
+    }
+    check(`the warning look is in the cells that scores.json says not to trust and in no other (${due.join(', ')})`, off.length === 0 && due.length > 0 && found.length === due.length * (phone ? 2 : 1), [off.slice(0, 3), found]);
+  });
+}
+
+// The step that the panel shows has a ring on the lane's map, which goes with every way to another step, and with the panel.
+// On the phone the map of that step's try is over the panel, where the screen has room for it.
+async function chosen(browser) {
+  await onSizes(browser, [[390, 664], [390, 844], [412, 915], [1200, 800]], async (page, { phone }) => {
+    const seen = () => page.evaluate(() => { const s = Race.app.state(); return { wrote: s.wrote, rings: s.lanes.map((l) => l.drawn.chosen), setups: s.lanes.map((l) => l.setup) }; });
+    // The ring as drawn: white pixels all around at its distance from the step, which no lane has without the panel.
+    const white = (i, x, y, r) => page.evaluate(([n, ...at]) => {
+      const c = document.querySelectorAll('.lane canvas')[n], scale = c.width / c.clientWidth, ctx = c.getContext('2d');
+      let on = 0;
+      for (let k = 0; k < 24; k++) {
+        const a = (k / 24) * 2 * Math.PI;
+        on += [-0.7, 0, 0.7].some((out) => {              // the line is not much wider than a pixel
+          const d = ctx.getImageData(Math.floor((at[0] + (at[2] + out) * Math.cos(a)) * scale), Math.floor((at[1] + (at[2] + out) * Math.sin(a)) * scale), 1, 1).data;
+          return Math.min(d[0], d[1], d[2]) > 130 && d[3] > 130;
+        });
+      }
+      return on;
+    }, [i, x, y, r]);
+    const place = (i) => page.evaluate((n) => {
+      const s = Race.app.state(), lane = document.querySelectorAll('.lane')[n], e = lane.querySelector('.stage'), b = e.getBoundingClientRect(), edge = parseFloat(getComputedStyle(e.nextElementSibling).paddingLeft);
+      const { nodes } = Race.get(`${s.set}|${s.kind}|${s.budget}|${s.steps}`).tasks[s.task], kind = theIndex().setups.find((x) => x.id === s.lanes[n].setup).kind, { copies } = Race.laneLayout(kind, nodes, b.width - 2 * edge, b.height);
+      const { scope, step } = s.wrote, c = copies[scope], p = c.points[step], head = lane.querySelector('header'), h = head.getBoundingClientRect();
+      const frame = c.frame ?? { y: p.y - 12, h: 24 };
+      return { x: edge + p.x, y: p.y + b.top - lane.querySelector('canvas').getBoundingClientRect().top, r: c.r + 9.5, top: b.top + Math.max(0, frame.y), bottom: b.top + frame.y + frame.h, under: head.inert ? document.querySelector('#top').getBoundingClientRect().bottom : h.bottom, over: document.querySelector('#wrote').getBoundingClientRect().top,
+        spots: c.points.map((q) => [b.left + edge + q.x, b.top + q.y]) };
+    }, i);
+    for (const [set, task] of [['code', 2], ['lean-given', 0]]) {
+      await still(page, set, 'loose', '0.50', 9, task, 0.6);
+      check(`${set}: no ring while the panel is closed`, (await seen()).rings.every((x) => x === null));
+      for (const i of [0, 1, 2]) {
+        const off = [], ways = [];
+        const look = async (way) => {
+          await page.waitForTimeout(30);
+          const s = await seen(), own = s.wrote && JSON.stringify([s.wrote.scope, s.wrote.step]), at = await place(i), drawn = await white(i, at.x, at.y, at.r);
+          ways.push(way);
+          if (!s.wrote || s.rings.some((x, n) => (n === i ? JSON.stringify(x) !== own : x !== null)) || drawn < 22) off.push([way, s, drawn]);
+          if (phone && (at.top < at.under - 1 || at.bottom > at.over + 1)) off.push([`${way}: the map is not in sight`, s.wrote, at]);
+          return at;
+        };
+        await page.locator('.lane .wrote').nth(i).click();
+        await look('opening');
+        for (const id of ['earlier', 'earlier', 'later']) { await page.locator(`#wrote-${id}`).evaluate((e) => e.click()); await look(`${id} step`); }
+        if (i === 2) for (const k of [2, 1, 0, 2]) { await page.locator('#wrote-tries button').nth(k).click(); await look(`try ${k + 1}`); }
+        const at = await look('again');
+        const free = at.spots.findIndex(([, y], n) => n !== 0 && !phone || y > at.under + 2 && y < at.over - 2);
+        if (free < 0) off.unshift(['no step of the map is in sight', at]); else await page.mouse.click(...at.spots[free]);
+        await look('a tap on a step');
+        const tapped = (await seen()).wrote.step === free;
+        await page.evaluate(() => Race.app.seek(1));
+        await look('the end of the race, where the lane is dim');
+        await page.evaluate(() => Race.app.seek(0.6));
+        const [other] = (await seen()).setups.filter((_, n) => n !== i);
+        await page.evaluate(([n, x]) => { const e = document.querySelectorAll('.lane .who')[n]; e.value = x; e.dispatchEvent(new Event('change')); }, [i, other]);
+        await look('another setup in the lane');
+        check(`${set}, lane ${i + 1}: the step shown has the ring, it alone${phone ? ', and its map is over the panel' : ''}, after ${ways.join(', ')}`, off.length === 0 && tapped, off.slice(0, 2));
+        const last = await place(i);
+        await page.click('#wrote-close');
+        await page.waitForTimeout(60);
+        const s = await seen(), left = await white(i, last.x, last.y, last.r);
+        check(`${set}, lane ${i + 1}: closing the panel takes the ring away and puts the lanes back`, s.rings.every((x) => x === null) && left < 12 && (await page.evaluate(() => document.querySelector('#lanes').scrollTop === 0 && !document.querySelector('.nameless, [inert]'))), [s, left]);
+      }
+    }
+  });
+}
+
+// Of what the panel shows, the viewer's own moves are said to a screen reader, once each; the race as it goes on is not.
+async function told(browser) {
+  await onSizes(browser, SCREENS.map((s) => [s.width, s.height]), async (page) => {
+    await still(page, 'code', 'loose', '0.50', 9, 2, 0.35);
+    await page.evaluate(() => { window.said = []; new MutationObserver(() => window.said.push(document.querySelector('#wrote-told').textContent)).observe(document.querySelector('#wrote-told'), { childList: true, characterData: true, subtree: true }); });
+    const says = async (what, act, wanted) => {
+      await page.evaluate(() => { window.said.length = 0; });
+      await act();
+      await page.waitForTimeout(400);
+      const now = await page.evaluate(() => {
+        const show = (q) => { const e = document.querySelector(`#wrote-${q}`); return e.checkVisibility() ? e.textContent.replace(/\.$/, '') : null; }, t = document.querySelector('#wrote-tries [aria-pressed="true"]');
+        return { said: window.said.filter(Boolean), due: `${[t.checkVisibility() ? t.textContent : null, ...['step', 'none', 'version', 'state'].map(show)].filter(Boolean).join('. ')}.` };
+      });
+      check(`${what}: ${wanted ? 'the step and how it stands are said, once' : 'nothing is said'}`, wanted ? now.said.length === 1 && now.said[0] === now.due && /Step \d of 9\. (Version \d+\. |Nothing )/.test(now.due) : now.said.length === 0, now);
+    };
+    const click = (q) => () => page.locator(q).evaluate((e) => e.click());
+    await says('the panel opened', click('.lane:nth-child(3) .wrote'), true);
+    await says('"Earlier step"', click('#wrote-earlier'), true);
+    await says('"Later step"', click('#wrote-later'), true);
+    await says('another try', click('#wrote-tries button:nth-child(3)'), true);
+    await says('the time moved back to the start', () => page.evaluate(() => { for (const x of [300, 200, 0]) { const e = document.querySelector('#timeline'); e.value = String(x); e.dispatchEvent(new Event('input', { bubbles: true })); } }), true);
+    await page.evaluate(() => Race.app.speed(4));
+    await says('the race goes on', () => page.evaluate(() => { document.querySelector('#play').click(); return new Promise((done) => { setTimeout(done, 4000); }); }), false);
+    const moved = await page.evaluate(() => { Race.app.pause(); return [document.querySelector('#wrote-version').textContent, Race.app.state().u]; });
+    check('though meanwhile the race came to another text of the step', moved[0] !== '' && moved[1] > 0.1, moved);
+    const live = await page.evaluate(() => [[...document.querySelectorAll('#wrote [aria-live]')].length, document.querySelector('#wrote-told').ariaLive, document.querySelector('#wrote-told').closest('[inert], [aria-hidden]') === null]);
+    check('one place says it, and it is in reach', JSON.stringify(live) === '[0,"polite",true]', live);
+    await says('the panel closed', click('#wrote-close'), false);
+  });
+}
+
 // The four sets of runs on real tasks on small, low and sideways screens: the card, the panel with a text of 60 lines of 120 characters, the key and all runs.
 async function realSmall(browser) {
-  await onSizes(browser, [...PHONES, [844, 390], [900, 690], [1200, 690]], async (page, { phone, upright }) => {
+  await onSizes(browser, [...PHONES, [844, 390], [667, 375], [640, 360], [600, 400], [900, 690], [1200, 690]], async (page, { phone, upright, width }) => {
     const side = async (where) => { const [wide, inner] = await noSideScroll(page); check(`${where}: no sideways scroll`, wide <= inner, [wide, inner]); };
     const bare = async (where, within) => { const off = await covered(page, within); check(`${where}: nothing lies over a control that the keyboard reaches`, off.length === 0, off); };
     for (const set of ['code', 'code-given', 'lean', 'lean-given']) {
@@ -2653,7 +2789,19 @@ async function realSmall(browser) {
           const box = (q) => document.querySelector(q).getBoundingClientRect(), panel = box('#wrote'), bar = box('#transport'), text = box('#wrote-text');
           return { panel: [panel.top, panel.bottom, bar.top], lines: (Math.min(text.bottom, panel.bottom) - Math.max(text.top, panel.top) - 9) / 20.3 };
         });
-        check(`${where}: who made the text, the lane's name, Close, the time, Play and the badge are in view, and 3 lines of the text`, (await Promise.all(['#wrote-made', '#wrote-who', '#wrote-close', '#now', '#play', '#badge'].map((q) => clearOf(page, q)))).every(Boolean) && first.lines >= 3, first);
+        check(`${where}: who made the text, the lane's name, Close, the time, Play and the badge are in view, ${width === 844 || upright || !phone ? 'and 3 lines of the text' : 'and the text by scrolling'}`, (await Promise.all(['#wrote-made', '#wrote-title', '#wrote-who', '#wrote-close', '#now', '#play', '#badge'].map((q) => clearOf(page, q)))).every(Boolean) && (first.lines >= 3 || phone && !upright && width < 844), first);
+        // the text of the step scrolled to, by the keyboard and to the panel's end
+        const under = () => page.evaluate(() => {
+          const e = document.querySelector('#wrote-text').getBoundingClientRect(), head = document.querySelector('#wrote header').getBoundingClientRect().bottom, end = document.querySelector('#wrote').getBoundingClientRect().bottom;
+          return (Math.min(e.bottom, end) - Math.max(e.top, head) - 9) / 20.3;
+        });
+        const kept = async () => (await Promise.all(['#wrote-made', '#wrote-title', '#wrote-close'].map((q) => clearOf(page, q)))).every(Boolean);
+        await page.focus('#wrote-text');
+        await page.waitForTimeout(30);
+        check(`${where}, the text reached: 3 lines of it or more are under the header, which keeps who made it, the heading and Close in view`, (await under()) >= 3 && await kept(), await under());
+        await page.evaluate(() => document.querySelector('#wrote').scrollTo(0, 1e5));
+        check(`${where}, scrolled to its end: who made the text, the heading and Close are in view`, await kept());
+        await page.evaluate(() => document.querySelector('#wrote').scrollTo(0, 0));
         const read = await page.evaluate(async () => {
           const e = document.querySelector('#wrote-text'), p = document.querySelector('#wrote'), b0 = e.getBoundingClientRect();
           e.scrollTo(1e5, 1e5);
@@ -2666,10 +2814,13 @@ async function realSmall(browser) {
         await page.locator('#wrote-asked').click();
         await page.waitForTimeout(60);
         const open = await page.evaluate(() => {
-          const e = document.querySelector('#wrote-prompt').getBoundingClientRect(), p = document.querySelector('#wrote').getBoundingClientRect();
-          return { lines: (Math.min(e.bottom, p.bottom) - Math.max(e.top, p.top) - 9) / 20.3, whole: e.bottom <= p.bottom + 1 };
+          const e = document.querySelector('#wrote-prompt').getBoundingClientRect(), p = document.querySelector('#wrote').getBoundingClientRect(), head = document.querySelector('#wrote header').getBoundingClientRect().bottom, button = document.querySelector('#wrote-asked').getBoundingClientRect();
+          return { lines: (Math.min(e.bottom, p.bottom) - Math.max(e.top, head) - 9) / 20.3, whole: e.bottom <= p.bottom + 1, button: button.top >= head - 1 };
         });
-        check(`${where}: what the agent was first asked opens in view, with 3 lines of it or more`, open.lines >= 3 && open.whole, open);
+        check(`${where}: what the agent was first asked opens in view under its button, with 3 lines of it or more`, open.lines >= 3 && open.whole && open.button, open);
+        check(`${where}, the first prompt open: who made the text, the heading and Close are in view, with nothing over them`, await kept());
+        await page.evaluate(() => document.querySelector('#wrote').scrollTo(0, 1e5));
+        check(`${where}, the first prompt open and scrolled to the end: they still are`, await kept());
         check(`${where}, the first prompt open: Play, the time and the badge are still in view`, (await Promise.all(['#now', '#play', '#badge'].map((q) => clearOf(page, q)))).every(Boolean));
         await page.evaluate(() => document.querySelector('#wrote').scrollTo(0, 0));
         check(`${where}, the first prompt open: at its top who made the text and Close are in view`, await clearOf(page, '#wrote-made') && await clearOf(page, '#wrote-close'));
@@ -2693,7 +2844,7 @@ async function realSmall(browser) {
       screen = `${size.width} px`;
       for (const part of [race, honesty, key, unmarked, rests, noIndex, access, captions, passedFirst, allRuns, planted, worlds, realTasks, wrote, keyboard]) if (!parts || parts.includes(part.name)) await part(browser, size);
     }
-    for (const part of [wayOut, uncovered, small, fullScreen, stepsInSight, tryAgain, messageClear, underTheBar, soundBeside, realSmall]) if (!parts || parts.includes(part.name)) await part(browser);
+    for (const part of [wayOut, uncovered, small, fullScreen, stepsInSight, tryAgain, messageClear, underTheBar, soundBeside, warned, chosen, told, realSmall]) if (!parts || parts.includes(part.name)) await part(browser);
     console.log(parts ? `the checks of ${parts.join(', ')} passed` : 'all checks passed');
   } catch (e) {
     console.error(e.message);

@@ -327,13 +327,26 @@ def test_scores_are_copied_not_recomputed(folder, tmp_path):
             own = {k: x for k, x in got["setups"][s].items() if k != "ceiling"}
             assert own == {"wins": scored["wins"], "runs": scored["runs"], "half": half}
         assert got["verdicts"] == {s: v["text"] for s, v in cell["verdicts"].items()} and got["verdicts"]
-        assert got["tasks"] == cell["tasks"] and list(got["tasks"]) == ["state", "why"] and all(got["tasks"].values())
+        assert got["tasks"] == {**cell["tasks"], "warn": cell["tasks"]["state"] == "does not fall"} and list(got["tasks"]) == ["state", "why", "warn"]
+        assert got["tasks"]["state"] and got["tasks"]["why"]
         assert got["notes"] == {s: x["notes"] for s, x in cell["setups"].items()}
     assert index["scores"]["loose|0.50"]["notes"] == {
         "single": [], "best_of_3": [],
         "manager": ["organisation and model choice together", "unfinished: 3 of 5 runs done"]}
     assert index["scores"]["loose|0.50"]["setups"]["manager"]["half"] is None
     assert index["scores"]["loose|0.50"]["setups"]["single"]["wins"] == [1, 2]
+
+
+@pytest.mark.parametrize("state,warn", [("falls", False), ("cannot tell", False), ("does not fall", True)])
+def test_a_cell_is_warned_of_where_the_scoring_says_that_its_tasks_do_not_fall(folder, tmp_path, state, warn):
+    """By the state alone, whatever the reason says, as the report decides which cells it opens with; and of that cell
+    alone."""
+    def change(scores):
+        scores["cells"][0]["tasks"] = {"state": state, "why": "do not trust"}
+
+    edit_scores(folder, change)
+    index, _ = exported(folder, tmp_path / "out")
+    assert [cell["tasks"]["warn"] for cell in index["scores"].values()] == [warn, False]
 
 
 def test_the_checkers_pick_is_copied_for_a_best_of_setup_alone(folder, tmp_path):
@@ -902,6 +915,9 @@ def test_the_texts_of_each_step_and_when_they_stood(work, domain, reveal):
     assert {setup: tl["texts"] for setup, tl in runs.items()} == EXPECTED[reveal]
     assert {setup: tl["asked"] for setup, tl in runs.items()} == {
         "single": key("ask single"), "manager": key("ask boss"), "best_of_3": key("ask try")}
+    assert {setup: tl["agents"][tl["asker"]]["role"] for setup, tl in runs.items()} == {
+        "single": "solver", "manager": "manager", "best_of_3": "solver"}
+    assert runs["best_of_3"]["agents"][runs["best_of_3"]["asker"]]["id"] == "root/try1/solver"
     named = {k for tl in runs.values() for scope in tl["texts"] for step in scope for _, k in step}
     assert texts.keys() == named | {tl["asked"] for tl in runs.values()}
     stored = {p.name[:12]: p.read_bytes() for p in (folder / "texts").iterdir()}
@@ -1046,6 +1062,15 @@ def test_the_real_set_notes_say_what_the_real_folders_hold():
         assert "$0.15" in about and "$0.50" in about
 
 
+def test_a_set_in_which_a_step_can_end_right_by_itself_says_that_the_count_of_right_steps_can_fall():
+    """Which sets do is counted from the logs by the page's own checks (`rests` of the index). In Lean's a checker can count
+    such a step all the same, in one recorded run, so there the sentence says `usually`."""
+    said = {name: [x for x in told["more"] if "the count of right steps can fall" in x]
+            for name, told in json.loads(viewer.SET_NOTES.read_text()).items()}
+    assert [len(said[x]) for x in ("code", "code-given", "lean", "lean-given")] == [1, 1, 0, 1]
+    assert ["usually" in said[x][0] for x in ("code", "code-given", "lean-given")] == [False, False, True]
+
+
 def test_a_set_without_texts_has_no_trace_of_them(folder, notes, tmp_path):
     out = tmp_path / "out"
     viewer.export([folder, world(folder)], out, tmp_path / "no-page", notes)
@@ -1053,7 +1078,7 @@ def test_a_set_without_texts_has_no_trace_of_them(folder, notes, tmp_path):
     for s in read_data(out / "data" / "sets.js")[1]:
         assert list(s) == ["id", "name", "world", "group", "info"] and s["info"] is None
         for shard in read_set(out, s["id"])[1].values():
-            assert not any({"texts", "asked"} & tl.keys() for t in shard["tasks"].values() for tl in t["runs"].values())
+            assert not any({"texts", "asked", "asker"} & tl.keys() for t in shard["tasks"].values() for tl in t["runs"].values())
 
 
 def test_a_set_without_texts_is_byte_for_byte_what_it_was_before_there_were_texts(work, notes):
@@ -1066,7 +1091,11 @@ def test_a_set_without_texts_is_byte_for_byte_what_it_was_before_there_were_text
         assert sorted(p.name for p in (data / name).iterdir()) == ["index.js", "race-loose-0.50-3.js"]
         for path in (data / name).iterdir():
             before = (HERE / "tests" / "frozen" / f"viewer-{path.name}").read_bytes()
-            assert path.read_bytes() == before.replace(b'"practice|', f'"{name}|'.encode(), 1), path
+            after = path.read_bytes()
+            if path.name == "index.js":                       # since then it also says of each cell whether to warn of its tasks
+                assert after.count(b',"warn":false}') == len(read_data(path)[1]["scores"])
+                after = after.replace(b',"warn":false}', b"}")
+            assert after == before.replace(b'"practice|', f'"{name}|'.encode(), 1), path
     first = (data / "sets.js").read_text().split("},{")[0]
     assert first == 'Race.put("sets",[{"id":"practice","name":"Practice run","world":null,"group":"runs","info":null'
 

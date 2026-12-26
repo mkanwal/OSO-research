@@ -113,6 +113,7 @@
         return n;
       })),
       tasks: scored?.tasks ? `${scored.tasks.state}: ${scored.tasks.why}.` : null,           // whether they are sound, as the report writes it
+      warns: !!scored?.tasks?.warn,         // whether that is a warning, by the data and not by its words
       verdicts: setups.map((id) => scored?.verdicts[id] ?? null),
       notes: setups.map((id) => (scored?.notes[id]?.length ? `The scoring's note: ${scored.notes[id].join('; ')}.` : '')),
     };
@@ -434,7 +435,10 @@
       $('set-up-changed').lastElementChild.textContent = changed;
       $('over-scores').textContent = info?.over_scores ?? '';
       $('over-scores').hidden = !info?.over_scores;
-      for (const id of ['tasks-sound', 'tasks-sound-again']) $(id).lastElementChild.textContent = f.tasks ?? '';
+      for (const id of ['tasks-sound', 'tasks-sound-again']) {
+        $(id).lastElementChild.textContent = f.tasks ?? '';
+        $(id).classList.toggle('warned', f.warns);
+      }
       $('tasks-sound').hidden = !f.tasks;
       $('tasks-sound-again').hidden = !f.tasks || index.kinds.length * index.budgets.length === 1;      // on the phone, beside the choices, which are far below the other
       $('before-scores').hidden = !info?.over_scores && !f.tasks;

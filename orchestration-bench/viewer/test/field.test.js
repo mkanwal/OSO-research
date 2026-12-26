@@ -299,6 +299,15 @@ test('whether the tasks are sound is told in the words of the data, and not at a
   assert.equal(Race.fieldLayout(index, 'tight', '0.50', ['a', 'b'], 700, 300).tasks, null);
 });
 
+test('that line is a warning by the flag of the data alone, never by its words', () => {
+  const index = small(), warns = () => Race.fieldLayout(index, 'loose', '0.50', ['a', 'b'], 700, 300).warns;
+  assert.equal(warns(), false);
+  index.scores['loose|0.50'].tasks = { state: 'does not fall', why: 'do not trust', warn: false };
+  assert.equal(warns(), false);
+  index.scores['loose|0.50'].tasks = { state: 'falls', why: 'as it should', warn: true };
+  assert.equal(warns(), true);
+});
+
 test('the number of runs of a level is told as the runs have it', () => {
   const of = (runs) => ({ setups: ['a', 'b'], kinds: ['loose'], budgets: ['1'], levels: [3, 4], runs });
   const even = [[0, 0, 0, 0], [0, 0, 0, 1], [1, 0, 0, 0], [1, 0, 0, 1]];

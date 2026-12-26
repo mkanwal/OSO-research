@@ -270,6 +270,10 @@
     ctx.globalCompositeOperation = 'source-over';
   };
 
+  // The step that the panel of texts shows: white, thin, and outside every ring that a step can have, so that no mark changes.
+  const CHOSEN = 9.5;                                       // px outside the disc; the red ring of the last step goes to 6.75
+  const choose = (ctx, copy, step) => ring(ctx, copy.points[step], copy.r + CHOSEN, WHITE, 1.4);
+
   // ---- parts of a lane
 
   const lit = (s) => s === RIGHT || s === LOOKS_RIGHT;
@@ -484,9 +488,10 @@
 
   // ---- the lane
 
-  // `layout` is from Race.laneLayout; `state` is from Race.stateAt, with `fuses` (dollars) and `fx` added.
+  // `layout` is from Race.laneLayout; `state` is from Race.stateAt, with `fuses` (dollars), `fx` and `chosen` added:
+  // the step that the panel of texts shows, {scope, step}, or null.
   Race.drawLane = (ctx, box, nodes, layout, state, team) => {
-    const fx = state.fx, drawn = { redRings: [], crosses: [], halves: [], outlined: null, agents: [], fuses: [], bright: [], effects: [] };
+    const fx = state.fx, drawn = { redRings: [], crosses: [], halves: [], outlined: null, chosen: null, agents: [], fuses: [], bright: [], effects: [] };
     ctx.save();
     ctx.translate(box.x, box.y);
     ctx.lineCap = ctx.lineJoin = 'round';
@@ -523,6 +528,10 @@
       if (several && state.over && state.checker === i && !picked) {
         outline(ctx, copy.frame ?? copy);
         drawn.outlined = i;
+      }
+      if (state.chosen?.scope === i) {                      // not dimmed with the lane
+        choose(ctx, copy, state.chosen.step);
+        drawn.chosen = [i, state.chosen.step];
       }
     });
     ctx.restore();

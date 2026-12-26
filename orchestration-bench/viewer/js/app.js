@@ -66,6 +66,7 @@
       wrote.setAttribute('aria-controls', 'wrote');
       const show = make('button', { type: 'button', className: 'nearest', textContent: 'Show a task all three ran' });
       const lane = {
+        followed: '',                       // of which step, in how much room, the map was last brought over the panel
         setup: setup.id, choice, close, canvas, open, enlarge, show, wrote,
         // the count, the outcome and the warning are part of `story`, the lane in words for a screen reader
         count: make('p', { className: 'count', ariaHidden: 'true' }), words: make('p', { className: 'words', ariaHidden: 'true' }),
@@ -135,12 +136,34 @@
     }
     return (back) => {
       if (!small) return;
-      lane.el.classList.remove('read');
+      lane.el.classList.remove('read', 'nameless');
+      lane.followed = '';
+      $('lanes').scrollTop = 0;
       document.body.classList.remove('reading-text');
       for (const id of under) $(id).inert = false;
       scrollTo(0, y);
       if (full && back) focusLane(lane);
     };
+  }
+
+  // On the phone, with the panel open: brings the map of the step it shows into the strip over the panel, `room` px high, by
+  // as little as that takes and at once. The lane's name stays over it where there is room for both. What then is not whole
+  // in sight is out of reach until the panel closes; but not the map, whose steps in sight can be tapped.
+  let room = 0;
+  function follow(lane) {
+    const at = texts.on(lane) && phone.matches && lane.layout ? texts.state() : null;
+    const now = at && `${at.scope} ${at.step} ${room} ${lane.w} ${lane.h}`;
+    if (!at || now === lane.followed) return;
+    lane.followed = now;
+    const strip = $('lanes'), head = lane.el.querySelector('header'), copy = lane.layout.copies[at.scope];
+    const named = room - head.offsetHeight >= Math.min(lane.h, copy.frame?.h ?? Infinity, 50);
+    lane.el.classList.toggle('nameless', !named);
+    const high = room - (named ? head.offsetHeight : 0), top = lane.stage.offsetTop - (named ? head.offsetHeight : 0);
+    let { y: from, h } = copy.frame ?? { y: 0, h: lane.h };
+    if (h > high) [from, h] = [copy.points[at.step].y - high / 2, high];           // not all of it: the step in the middle
+    strip.scrollTop = Race.clamp(strip.scrollTop, Math.ceil(top + from + h - high), Math.floor(top + from));
+    const end = strip.getBoundingClientRect().top + room;
+    for (const e of lane.el.children) if (e !== lane.stage) e.inert = e === head ? !named : e.getBoundingClientRect().bottom > end + 1;
   }
 
   function dropLanes() {
@@ -162,6 +185,7 @@
     lane.el.setAttribute('aria-label', lane.row.name.textContent);
     told = -Infinity;
     for (const e of [lane.open, lane.enlarge]) e.setAttribute('aria-label', `Show ${lane.row.name.textContent} on the full screen`);
+    lane.enlarge.title = lane.enlarge.getAttribute('aria-label');
     lane.wrote.setAttribute('aria-label', `What it wrote: ${lane.row.name.textContent}`);
     lane.layout = null;
   }
@@ -174,6 +198,7 @@
     name(lane);
     pace();
     draw();
+    texts.tell();
   }
 
   // Shows a lane on the full screen, or with null none. It and the panel are never open together, as each says what of the
@@ -281,7 +306,8 @@
       const kind = index.setups.find((s) => s.id === lane.setup).kind;
       lane.layout ??= Race.laneLayout(state.missing ? 'single' : kind, race.nodes, box.w, box.h);
       lane.drawn = Race.drawLane(fitCanvas(lane), box, race.nodes, lane.layout,
-        { ...state, fuses: timeline?.fuses ?? [], fx }, lane.team);
+        { ...state, fuses: timeline?.fuses ?? [], fx, chosen: texts?.on(lane) ? texts.state() : null }, lane.team);
+      if (texts) follow(lane);
     }
     lane.fx = fx;
     write(lane, state, timeline, fx, t);
@@ -333,8 +359,8 @@
   }
 
   function draw() {
+    texts?.show();                          // before the lanes, which mark the step that it shows
     lanes.forEach(race ? drawLane : clear);
-    texts?.show();
     say(race ? latest() : undefined);
     const at = !race ? 0 : now.u;
     set($('now'), at < 1 ? Race.mmss(at * wall) : Race.mmss(wall));
@@ -430,6 +456,7 @@
       l.choice.replaceChildren();
       l.row.name.textContent = '';
       for (const e of [l.el, l.open, l.enlarge, l.wrote]) e.removeAttribute('aria-label');
+      l.enlarge.title = '';
     }
     $('about').textContent = $('which').textContent = '';
     caption();
@@ -571,6 +598,7 @@
       told = -Infinity;
       if (now.u >= 1) now.playing = false;
       draw();
+      texts?.tell();
     },
     // Shows all runs of the open race's kind and budget: its lanes shrink into their three lights.
     field() {
@@ -798,7 +826,11 @@
   Race.load('sets').then((value) => {
     sets = value;
     all = Race.fieldView({ names: (id) => NAMES[id] ?? id, teams: colours, outcomes: RESULT, calm, phone, honest: $('card-note').textContent, watch, back: () => app.back() });
-    texts = Race.texts.panel({ look: readable, enter: enterTexts, phone });
+    texts = Race.texts.panel({
+      look: readable, enter: enterTexts, phone,
+      placed: (lane, high) => { room = high; $('lanes').style.setProperty('--room', `${high}px`); follow(lane); },
+      changed: (lane) => { if (race) drawLane(lane); },
+    });
     wire();
     return app.set(sets[0].id);
   }).catch((e) => {

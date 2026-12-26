@@ -8,6 +8,7 @@
    "The task text does not name the steps.",
    "The task text gives all the rules in random order and leaves it to the agents how to split the work.",
    "The simulated agents did not have to find a split: they always use the steps of the task's own answer.",
+   "During a race a step shows as right when its text is the task's own answer. When a team's run ends, a step that builds on a wrong or missing step no longer counts, so the count of right steps can fall.",
    "The tasks here have {steps} steps, no more.",
    "Each setup has {runs} for each kind of task, number of steps and budget ({budgets}): {all} runs in all, over {setups}."],
   "over_scores": null},
@@ -20,6 +21,7 @@
    "The benchmark's main runs hide the steps, so these runs are for diagnosis only."],
   "more": [
    "The checker judged every answer handed in, by running its code: during the work on 3 examples that the agents are shown, first each step by itself and then the whole, and at the end on at least 40 inputs that they are not.",
+   "During a race a step shows as right when its text is the task's own answer. When a team's run ends, a step that builds on a wrong or missing step no longer counts, so the count of right steps can fall.",
    "The tasks here have {steps} steps, no more.",
    "Each setup has {runs} for each kind of task, number of steps and budget ({budgets}): {all} runs in all, over {setups}."],
   "over_scores": "The benchmark's main runs hide the steps, so these runs are for diagnosis only."},
@@ -49,6 +51,7 @@
   "more": [
    "Lean itself judged every answer handed in, first each step by itself and then the whole, with a checker of our own that refuses assumptions added to a proof.",
    "At the end a second proof checker went over every answer that had passed both.",
+   "During a race a step shows as right when its text is the task's own answer. When a team's run ends, a step that builds on a wrong or missing step usually no longer counts, so the count of right steps can fall.",
    "The tasks here have {steps} steps, no more.",
    "Each setup has {runs} for each kind of task, number of steps and budget ({budgets}): {all} runs in all, over {setups}."],
   "over_scores": "The benchmark's main runs hide the steps, so these runs are for diagnosis only."}}

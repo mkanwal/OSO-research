@@ -54,14 +54,15 @@
       <p id="wrote-made"></p>
     </header>
     <div id="wrote-tries" class="seg" role="group" aria-label="Try" hidden></div>
-    <div id="wrote-steps"><button id="wrote-earlier" type="button">Earlier step</button><p id="wrote-step" aria-live="polite"></p><button id="wrote-later" type="button">Later step</button></div>
-    <p id="wrote-none" hidden>Nothing handed in for this step yet.</p>
+    <div id="wrote-steps"><button id="wrote-earlier" type="button">Earlier step</button><p id="wrote-step"></p><button id="wrote-later" type="button">Later step</button></div>
+    <p id="wrote-none" hidden></p>
     <div id="wrote-about"><canvas id="wrote-mark" aria-hidden="true"></canvas><p><span id="wrote-version"></span> <span id="wrote-state"></span></p></div>
     <pre id="wrote-text" tabindex="0" role="region" aria-labelledby="wrote-step"></pre>
     <p id="wrote-loading" role="status" hidden>Loading the text.</p>
     <div id="wrote-failed" hidden><p role="status">The texts could not be loaded.</p><button id="wrote-again" type="button">Try again</button></div>
-    <div id="wrote-first"><h3><button id="wrote-asked" type="button" aria-expanded="false" aria-controls="wrote-prompt">What this agent was first asked</button></h3><pre id="wrote-prompt" tabindex="0" role="region" aria-labelledby="wrote-asked" hidden></pre></div>
+    <div id="wrote-first"><h3><button id="wrote-asked" type="button" aria-expanded="false" aria-controls="wrote-prompt"></button></h3><pre id="wrote-prompt" tabindex="0" role="region" aria-labelledby="wrote-asked" hidden></pre></div>
   </section>
+  <p id="wrote-told" class="spoken" aria-live="polite" aria-atomic="true"></p>
 
   <aside id="side">
     <p id="caption" aria-live="polite" aria-atomic="true">Each moving light is an agent at work. A hollow light is an answer being checked. The burning line is the team's money.</p>
@@ -109,7 +110,7 @@
   <div id="field-grid">
   <div id="before-scores">
     <p id="over-scores" hidden></p>
-    <p id="tasks-sound" hidden><strong>Are the tasks sound?</strong> <span></span></p>
+    <p id="tasks-sound" hidden><svg class="sign" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 18.5 17.5H1.5z"/><path d="M10 8v4.6M10 15v.1"/></svg><strong>Are the tasks sound?</strong> <span></span></p>
   </div>
   <section id="set-up" aria-labelledby="set-up-title" hidden>
     <h2 id="set-up-title">What we set up</h2>
@@ -160,7 +161,7 @@
   <div id="field-choose">
     <div class="pick"><span id="l-field-kinds">Kind of task</span><div id="field-kinds" class="seg" role="group" aria-labelledby="l-field-kinds"></div></div>
     <div class="pick"><span id="l-field-budgets">Money for each team</span><div id="field-budgets" class="seg" role="group" aria-labelledby="l-field-budgets"></div></div>
-    <p id="tasks-sound-again" role="status" hidden><strong>Are the tasks sound?</strong> <span></span></p>
+    <p id="tasks-sound-again" role="status" hidden><svg class="sign" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5 18.5 17.5H1.5z"/><path d="M10 8v4.6M10 15v.1"/></svg><strong>Are the tasks sound?</strong> <span></span></p>
   </div>
   </div>
   <div id="field-table" tabindex="0" role="region" aria-label="Table of how the runs ended" hidden></div>

@@ -6,6 +6,9 @@
 // Only the runs on real tasks have texts. The data files name them (specs/design.md, "Texts"), and nothing here changes one.
 (() => {
   const REACH = 22;                         // px around the middle of a step that a tap may land
+  // On the phone, px: the play bar; the panel at its full height, and the least that it can do with; the map of one try.
+  const BAR = 56, FULL = 500, LEAST = 420, MAP = 50;
+  const SETTLED = 250;                      // ms after the viewer's last move until what the panel shows is said
   // What the key says of each state (Race.marks in draw.js). It has one line for a step that any check caught; of one
   // text it is known which check that was. A state that a check gave stands even where the map still shows a dim ring.
   const MARKS = ['Dim ring', "Disc in the team's colour", 'Disc with a thin red ring', 'Dim ring', 'Red cross on a step', "Half disc in the team's colour"];
@@ -48,16 +51,23 @@
   // What stands in the place of the text. That nothing was handed in is known without the file of the texts.
   const stands = (version, loaded, failed) => (!version ? 'none' : loaded ? 'text' : failed ? 'failed' : 'loading');
 
+  // What is said where nothing was handed in: `over` is whether the run has ended.
+  const nothing = (over) => (over ? 'Nothing was handed in for this step.' : 'Nothing handed in for this step yet.');
+
+  // The heading of the first prompt, by whose it was: the timeline names the agent that was asked it.
+  const askedOf = ({ agents, asker }) => `What ${agents[asker]?.role === 'manager' ? 'the manager' : 'this agent'} was first asked`;
+
   const numbered = (version) => (version ? `Version ${version.count}` : '');
 
   // The panel is a region beside the race, not a dialog: the race goes on, and its controls stay in reach.
   // `page.look(lane)` -> what the lane shows now {name, team, timeline, state, t, marks, made, file}, or null without texts;
-  // `page.enter(lane)` makes room for the panel and returns what undoes that.
-  function panel({ look, enter, phone }) {
+  // `page.enter(lane)` makes room for the panel and returns what undoes that; `page.placed(lane, room)` is told how high the
+  // strip over the panel is on the phone, for the lane's map; `page.changed(lane)` that another step is shown there, or none.
+  function panel({ look, enter, placed, changed, phone }) {
     const $ = (id) => document.getElementById(`wrote${id && `-${id}`}`);
     const root = $('');
     let lane = null, setup = '', step = 0, scope = 0;       // what is shown; lane is null while the panel is closed
-    let leave = null, broken = '', drawn = '';              // broken: the texts file that did not load
+    let leave = null, broken = '', drawn = '', telling = 0;              // broken: the texts file that did not load
 
     const set = (el, text) => { if (el.textContent !== text) el.textContent = text; };
 
@@ -108,6 +118,7 @@
       set($('step'), `Step ${step + 1} of ${steps}`);
       $('earlier').setAttribute('aria-disabled', String(step === 0));
       $('later').setAttribute('aria-disabled', String(step === steps - 1));
+      set($('none'), nothing(state.over));
       part($('none'), shows === 'none');
       part($('about'), shows === 'text' || shows === 'loading');
       const is = state.steps[scope][step];
@@ -118,8 +129,20 @@
       part($('text'), shows === 'text');
       part($('loading'), shows === 'loading');
       part($('failed'), shows === 'failed');
+      set($('asked'), askedOf(timeline));
       part($('first'), timeline.asked !== null && !!all);
       set($('prompt'), all?.[timeline.asked] ?? '');
+    }
+
+    // Says in words what the viewer has just brought up: the step, and how it stands. Once they have come to rest, and only
+    // what is not said yet. The race itself, as it goes on, says nothing here.
+    function tell() {
+      clearTimeout(telling);
+      telling = setTimeout(() => {
+        const shown = (...ids) => ids.map($).filter((el) => el.textContent && el.checkVisibility()).map((el) => el.textContent.replace(/\.$/, ''));
+        const tried = $('tries').querySelector('[aria-pressed="true"]');
+        if (lane) set($('told'), `${[...(tried?.checkVisibility() ? [tried.textContent] : []), ...shown('step', 'none', 'version', 'state')].join('. ')}.`);
+      }, SETTLED);
     }
 
     function rewind() {                     // another text is read from its start
@@ -131,23 +154,27 @@
       $('prompt').hidden = !on;
       root.classList.toggle('unfolded', on);
       place();
-      if (on) root.scrollTop = root.scrollHeight;      // where the panel is too low for all of it, the prompt is at its end
+      // where the panel is too low for all of it, the prompt with its button comes right under the header, which stays
+      if (on) root.scrollTop += $('first').getBoundingClientRect().top - root.querySelector('header').getBoundingClientRect().bottom;
     }
 
-    // On the phone the panel stands on the play bar and leaves the top bar in view, and as much of the lane as there is
-    // room for. What it lies over is out of reach until it closes.
+    // On the phone the panel stands on the play bar and leaves the top bar in view, and over it a strip for the lane: what is
+    // left over its own full height, or else the height of one map where the panel can spare that.
     function place() {
-      if (!lane || !phone.matches) return;
-      root.style.setProperty('--top', `${Math.ceil(document.getElementById('top').getBoundingClientRect().bottom)}px`);
-      const top = root.getBoundingClientRect().top;
-      // Not the map: it holds nothing for the keyboard, and the steps in sight can be tapped.
-      for (const e of lane.el.children) e.inert = !e.matches('.stage') && e.getBoundingClientRect().bottom > top + 1;
+      if (!lane) return;
+      root.style.setProperty('--head', `${root.querySelector('header').offsetHeight}px`);
+      if (!phone.matches) return;
+      const top = Math.ceil(document.getElementById('top').getBoundingClientRect().bottom), high = innerHeight - BAR - top;
+      const room = root.classList.contains('unfolded') ? 0 : high - FULL >= MAP ? high - FULL : high - LEAST >= MAP ? MAP : 0;
+      root.style.setProperty('--top', `${top + room}px`);
+      placed(lane, room);
     }
 
     // `spot` is a step of the map, {scope, step}; without one the panel opens where the lane now is.
     function open(where, spot) {
       const seen = look(where);
       if (!seen) return;
+      let opened = false;
       if (lane !== where) {
         close();
         leave = enter(where);
@@ -156,7 +183,7 @@
         lane.wrote.setAttribute('aria-expanded', 'true');
         root.hidden = false;
         root.scrollTop = 0;
-        unfold(false);
+        opened = true;
       }
       const { timeline, state, t, file } = look(lane);
       scope = spot?.scope ?? (timeline.texts.length > 1 ? firstTry(state) : 0);
@@ -164,6 +191,9 @@
       rewind();
       $('prompt').scrollTo(0, 0);
       show();
+      if (opened) unfold(false);
+      changed(lane);
+      tell();
       $('title').focus({ preventScroll: true });
       if (!Race.get(file)) load(file);
     }
@@ -176,7 +206,10 @@
       root.hidden = true;
       for (const e of was.el.children) e.inert = false;
       was.wrote.setAttribute('aria-expanded', 'false');
+      clearTimeout(telling);
+      set($('told'), '');
       leave(back);
+      changed(was);
       if (back) was.wrote.focus({ preventScroll: true });
       return true;
     }
@@ -185,6 +218,8 @@
       step = Race.clamp(step + by, 0, look(lane).timeline.texts[scope].length - 1);
       rewind();
       show();
+      changed(lane);
+      tell();
     }
 
     $('close').addEventListener('click', () => close(true));
@@ -201,10 +236,10 @@
     new ResizeObserver(place).observe(document.getElementById('top'));
     addEventListener('resize', place);
 
-    return { open, close, show, state: () => (lane ? { setup: lane.setup, scope, step } : null), on: (which) => which === lane };
+    return { open, close, show, tell, state: () => (lane ? { setup: lane.setup, scope, step } : null), on: (which) => which === lane };
   }
 
-  Race.texts = { at, words, mark, current, firstTry, hit, stands, numbered, panel };
+  Race.texts = { at, words, mark, current, firstTry, hit, stands, nothing, askedOf, numbered, panel };
 })();
 
 if (typeof module !== 'undefined') module.exports = Race;

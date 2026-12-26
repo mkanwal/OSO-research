@@ -19,7 +19,8 @@ const STATE = {
   5: 'Right by itself, but a step it builds on is wrong or missing',
 };
 const UNMARKED = 'Wrong, but no check has marked it';                   // of state 2, where the checks mark no single step
-const NOTHING = 'Nothing handed in for this step yet.', ASKED = 'What this agent was first asked';
+const NOTHING = 'Nothing handed in for this step yet.', NEVER = 'Nothing was handed in for this step.';      // before the lane's end, and from then on
+const askedOf = (call) => `What ${call.role === 'manager' ? 'the manager' : 'this agent'} was first asked`;     // by the role that the log gives with the call
 
 let set, texts, compared, wrong, runsSeen, textsSeen, textsNamed, missed, states;
 function take(folder) {
@@ -103,27 +104,35 @@ async function lane(page, r, wall, where) {
   await button.click();
   await page.waitForFunction(() => document.querySelector('#wrote-first').checkVisibility() || document.querySelector('#wrote-failed').checkVisibility(), null, { timeout: 10000 });
   same('the panel, by its spoken name', `${where}, ${name}`, await page.getByRole('region', { name: `What it wrote ${name}`, exact: true }).count(), 1);
-  await page.getByRole('button', { name: ASKED, exact: true }).click();
   // The first call of the lane is the one numbered first; the tries start at one moment and are asked the same.
-  const first = set.log(r).filter((e) => e.e === 'call').reduce((a, b) => (b.call < a.call ? b : a)), prompt = textOf(first.prompt_sha);
+  const calls = set.log(r).filter((e) => e.e === 'call'), firstOf = (some) => some.reduce((a, b) => (b.call < a.call ? b : a));
+  const first = firstOf(calls), prompt = textOf(first.prompt_sha), ASKED = askedOf(first);
+  same('that a manager, and only one, was asked first in its lane, by the log', `${where}, ${name}`, first.role === 'manager', r.setup.startsWith('manager'));
+  if (tries) for (const k of [1, 2, 3]) {                               // so the prompt shown is that of whichever try is chosen
+    const own = calls.filter((e) => e.agent.startsWith(`root/try${k}/`));
+    if (own.length) same('that each try was first asked what is shown', `${where}, try ${k}`, firstOf(own).prompt_sha, first.prompt_sha);
+  }
+  const asks = page.getByRole('button', { name: ASKED, exact: true });
+  same('the heading of the first prompt, by whom the log says was asked', `${where}, ${name}`, await asks.count(), 1);
+  await asks.click();
   textsNamed.add(first.prompt_sha);
   const plan = last.flatMap((steps, k) => steps.map((_, step) => ({ k: tries ? k : null, step, places: [...(extra.get(`${k} ${step}`) ?? five)] })));
   const seen = await read(page, plan), rights = last.map(() => 0);
   plan.forEach(({ k, step, places }, i) => places.forEach((place, j) => {
     const shown = seen[i][j], { state, texts: all } = at(place)[k ?? 0][step], sha = all.at(-1), some = all.length > 0;
     const spot = `${where}, ${name}${tries ? `, try ${k + 1}` : ''}, step ${step + 1}, ${place === 1000 ? 'the end' : `at ${timed(place).toFixed(2)} s`} (${r.run_id})`;
-    const line = `Step ${step + 1} of ${r.steps}`, version = some ? `Version ${all.length}` : null, words = !some ? null : state === 2 && !set.marking() ? UNMARKED : STATE[state];
+    const line = `Step ${step + 1} of ${r.steps}`, nothing = timed(place) >= r.wall_s ? NEVER : NOTHING, version = some ? `Version ${all.length}` : null, words = !some ? null : state === 2 && !set.marking() ? UNMARKED : STATE[state];
     same('the try chosen', spot, shown.tried, tries ? `Try ${k + 1} of 3` : null);
     same('the step', spot, shown.step, line);
     same('the version', spot, shown.version, version);
     same('the state in words', spot, shown.state, words);
     same('the text', spot, shown.text, some ? textOf(sha) : null);
-    same('that nothing was handed in yet', spot, shown.none, some ? null : NOTHING);
+    same('that nothing was handed in, yet or at all', spot, shown.none, some ? null : nothing);
     same('who wrote it, the fixed sentence', spot, shown.made, set.info.made);
     same('what the agent was first asked', spot, shown.asked, prompt);
     // all that the panel shows, in order, so that nothing else can stand in it
     same('all the text of the panel', spot, plain(shown.whole), plain(['What it wrote', name, 'Close', set.info.made, ...(tries ? ['Try 1 of 3 Try 2 of 3 Try 3 of 3'] : []),
-      'Earlier step', line, 'Later step', ...(some ? [version, words, textOf(sha)] : [NOTHING]), ASKED, prompt].join(' ')));
+      'Earlier step', line, 'Later step', ...(some ? [version, words, textOf(sha)] : [nothing]), ASKED, prompt].join(' ')));
     if (some && shown.text === textOf(sha)) textsSeen.add(sha);
     if (some) { states[state] = (states[state] ?? 0) + 1; }
     if (shown.asked === prompt) textsSeen.add(first.prompt_sha);
