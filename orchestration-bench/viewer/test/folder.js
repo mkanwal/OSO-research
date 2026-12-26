@@ -96,7 +96,12 @@ function reader(set) {
   // Whether any check an agent can see ever turned a single step down.
   let marks = null;
   const marking = () => (marks ??= set.results.some((r) => log(r).some((e) => e.e === 'check' && e.level === 'visible' && Object.values(e.pieces).some(([, status]) => status !== 'ok'))));
-  return { log, task, answer, right, marking, at: (r, t) => stepsAt({ set, log, task, answer, right }, r, t) };
+  // Of the three tries, those that ended with the answer the run handed in, counted from 0; none where nothing was handed in.
+  const handed = (r) => {
+    const ended = (ctx) => JSON.stringify(Object.entries(log(r).findLast((e) => e.e === 'propose' && e.ctx === ctx)?.pieces ?? {}).sort());
+    return ended('root') === '[]' ? [] : [0, 1, 2].filter((k) => ended(`root/try${k + 1}`) === ended('root'));
+  };
+  return { log, task, answer, right, marking, handed, at: (r, t) => stepsAt({ set, log, task, answer, right, handed }, r, t) };
 }
 
 // The state of a step, in the words of specs/design.md, "Texts".
@@ -105,10 +110,9 @@ const TRY = /^root\/try(\d+)/;
 
 // Each try of a run at time t (of a run without tries there is one), and in it each step in the task's order: its state, and
 // the hashes of the texts that have stood for it, in turn. From the log alone.
-function stepsAt({ set, log, task, answer, right }, r, t) {
+function stepsAt({ set, log, task, answer, right, handed }, r, t) {
   const separate = r.setup === 'best_of_3', names = task(r).nodes.map((n) => n.name), events = log(r);
   const tries = Array.from({ length: separate ? 3 : 1 }, () => new Map(names.map((name) => [name, { state: UNTOUCHED, texts: [] }])));
-  const proposed = (ctx) => JSON.stringify(Object.entries(events.findLast((e) => e.e === 'propose' && e.ctx === ctx)?.pieces ?? {}).sort());
   const holds = (step, sha) => { if (step && step.texts.at(-1) !== sha) step.texts.push(sha); };
   for (const e of events) {
     if (e.t > t || (e.e !== 'propose' && e.e !== 'check')) continue;
@@ -121,7 +125,7 @@ function stepsAt({ set, log, task, answer, right }, r, t) {
     // Which tries a check is of: a final check of the answer handed in is of every try that ended with that answer.
     const final = e.level === 'final';
     let of = [separate ? own - 1 : 0];
-    if (separate && !own) of = proposed('root') === '[]' ? [] : [0, 1, 2].filter((k) => proposed(`root/try${k + 1}`) === proposed('root'));
+    if (separate && !own) of = handed(r);
     if (final && !/^root(\/try\d+)?$/.test(by)) of = [];                 // a worker's answer by itself
     for (const k of of) {
       for (const [name, [sha, status]] of Object.entries(e.pieces)) {
@@ -203,4 +207,4 @@ async function each(folders, check) {
   process.exitCode = bad ? 1 : 0;
 }
 
-module.exports = { LABEL, KIND, RACERS, REAL, RIGHT, json, hash, read, spread, spoken, spokenOf, clearPlace, choose, loaded, pick, each };
+module.exports = { LABEL, KIND, RACERS, REAL, RIGHT, BY_ITSELF, json, hash, read, spread, spoken, spokenOf, clearPlace, choose, loaded, pick, each };
