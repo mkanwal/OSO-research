@@ -114,7 +114,7 @@ async function lane(page, r, wall, where) {
   }
   const asks = page.getByRole('button', { name: ASKED, exact: true });
   same('the heading of the first prompt, by whom the log says was asked', `${where}, ${name}`, await asks.count(), 1);
-  await asks.click();
+  await page.click('#wrote-asked');                                     // also where its words are wrong, so that the rest is still read
   textsNamed.add(first.prompt_sha);
   const plan = last.flatMap((steps, k) => steps.map((_, step) => ({ k: tries ? k : null, step, places: [...(extra.get(`${k} ${step}`) ?? five)] })));
   const seen = await read(page, plan), rights = last.map(() => 0);

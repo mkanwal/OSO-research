@@ -16,7 +16,7 @@ Chosen by the client on cards `race-look-1` (2026-12-25), from three mockups (`d
 | `--line` | `#243049` | unlit lines, rules |
 | `--ink` | `#e8eefc` | text |
 | `--dim` | `#7d8aa8` | secondary text, unlit steps |
-| `--bad` | `#ff5c5c` | wrong or stopped, always with a cross, never colour alone |
+| `--bad` | `#ff5c5c` | wrong or stopped, always with a cross, or on the line that says not to trust the tasks a warning triangle, never colour alone |
 | `--t1` | `#5ad1ff` | Single agent |
 | `--t2` | `#ffb347` | Manager + workers |
 | `--t3` | `#ff6fae` | Three separate tries |
@@ -33,6 +33,6 @@ A team keeps its colour everywhere within a set, and the three main setups keep 
 
 **Type:** labels and numbers in `Chakra Petch`; captions and anything longer than a label in `IBM Plex Sans` at 15 px or more (the card noted small text is harder to read in this look); numbers with `font-variant-numeric: tabular-nums`. One exception to the 15 px (stage 3, 2026-12-25): code, proofs and the first prompt, in the panel `What it wrote`, are set in `IBM Plex Mono` (400) at 14 px, in `--ink`, never wrapped, in a block that scrolls inside itself. No syntax colours. The words around the block keep to 15 px or more.
 
-**Marks:** a step is a small disc, dim ring when unsolved, lit in the team's colour when right; a thin red ring means it passed the checks an agent can see but is wrong; a cross means it broke at the final check. An agent is a bright light, hollow while its answer is being checked. Glow is additive and only on lit or moving things.
+**Marks:** a step is a small disc, dim ring when unsolved, lit in the team's colour when right; a thin red ring means it passed the checks an agent can see but is wrong; a cross means it broke at the final check; a wider white ring means the panel beside the map shows this step. An agent is a bright light, hollow while its answer is being checked. Glow is additive and only on lit or moving things.
 
 **Motion:** nothing moves that cannot be paused; with reduced motion the page opens paused and draws settled states.
