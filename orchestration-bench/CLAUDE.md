@@ -58,15 +58,23 @@ Additions and tightenings of firm rules for this project. A loosening is listed 
 
 - **Back up after each commit:** `bash scripts/backup-branch.sh <task-slug>`. The "Tidy backup branches" workflow is parked in `.github/workflows/` inside this folder, so it does not run (GitHub only runs workflows from the repo root): merged backups stay until deleted by hand on GitHub.
 - **Restore services after a restart:** (none yet)
-- **Run folders are not in git** (`runs/`, `build/`). If they are gone, make them again; both are deterministic:
-  - the practice run: `python3 -m orchbench practice` writes `runs/practice-toy` among others (see `specs/tech-plan.md`);
+- **Run folders are not in git** (`runs/`, `build/`). If they are gone, make them again; all are deterministic:
+  - the practice run: `python3 -m orchbench practice` writes `runs/practice-toy` among others (see `specs/tech-plan.md`; the whole command took 2 h 57 min);
+  - the runs on coding tasks and Lean proofs alone (`runs/practice-code`, `-code-given`, `-lean`, `-lean-given`; about 16 minutes on 4 processes, needs Lean at `/home/user/tools/lean` or `LEAN_HOME`): `python3 -c "from dataclasses import replace; from orchbench.practice import FULL, study_a; study_a(replace(FULL, real=FULL.real[1:]))"`
   - the six practice worlds: `python3 -m orchbench worlds --jobs 4` (about 35 seconds) writes `runs/world-<name>/`.
-- **Build the race page** (seven sets: the practice run and the six worlds): `python3 -m orchbench viewer runs/practice-toy runs/world-plain runs/world-long-conversations-tire runs/world-agents-get-stuck runs/world-shared-blind-spots runs/world-hard-to-choose runs/world-slips-add-up --out build/viewer`
+- **Build the race page** (eleven sets: the practice run, the four sets on coding tasks and Lean proofs, the six worlds): `python3 -m orchbench viewer runs/practice-toy runs/practice-code runs/practice-code-given runs/practice-lean runs/practice-lean-given runs/world-plain runs/world-long-conversations-tire runs/world-agents-get-stuck runs/world-shared-blind-spots runs/world-hard-to-choose runs/world-slips-add-up --out build/viewer`
 - **Checks before handing back code** (run from this folder; all must pass):
   - The exporter's and the worlds' tests: `python3 -m pytest -q -m "not slow" tests/test_viewer.py tests/test_worlds.py -p no:cacheprovider`
   - The race page's unit tests: `node --test viewer/test/*.test.js`
-  - The race page in a browser, on a phone and a big screen, in every set: build the page (above), then `node viewer/test/browser.js build/viewer` (over 2 minutes, so run it in the background). It needs all seven sets in the build.
-  - After a change to what the race page shows, or to its data, its numbers and its texts against the run folders and settings, at the end of a race and during it (about 3 minutes each, so run them in the background): `node viewer/test/numbers.js build/viewer runs/practice-toy`, `node viewer/test/numbers.js build/viewer runs/world-*` and `node viewer/test/mid.js build/viewer runs/practice-toy runs/world-*`
+  - The race page in a browser, on a phone and a big screen, in every set: build the page (above), then `node viewer/test/browser.js build/viewer` (about 17 minutes, so run it in the background; a part can be run by name, for example `node viewer/test/browser.js build/viewer rests`). It needs all eleven sets in the build.
+  - After a change to what the race page shows, or to its data, its numbers and its texts against the run folders and settings, at the end of a race, during it, and in the panel `What it wrote` (1 to 3 minutes each, so run them in the background). Never pass `runs/practice-*`: it also matches `runs/practice-quick`, which is not on the page.
+    - `node viewer/test/numbers.js build/viewer runs/practice-toy`
+    - `node viewer/test/numbers.js build/viewer runs/world-*`
+    - `node viewer/test/numbers.js build/viewer runs/practice-code runs/practice-code-given runs/practice-lean runs/practice-lean-given`
+    - `node viewer/test/mid.js build/viewer runs/practice-toy runs/world-*`
+    - `node viewer/test/mid.js build/viewer runs/practice-code runs/practice-code-given runs/practice-lean runs/practice-lean-given`
+    - `node viewer/test/texts.js build/viewer runs/practice-code runs/practice-code-given`
+    - `node viewer/test/texts.js build/viewer runs/practice-lean runs/practice-lean-given`
   - After a change to `orchbench/report.py`: `python3 -m pytest -q tests/test_together.py -m "not slow" -p no:cacheprovider`
 
 ## 6. Decisions in force
