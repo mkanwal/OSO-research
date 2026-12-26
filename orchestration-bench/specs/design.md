@@ -204,20 +204,20 @@ Three scripts compare what the built page shows with the run folders, a set of t
 
 | Set | Ends of races and all runs, `numbers.js` | During a race, `mid.js` | The panel `What it wrote`, `texts.js` |
 |---|---|---|---|
-| `Practice run`, 1,840 runs | 36,025 | 152,181 | no texts |
-| `Coding tasks`, 240 runs | 4,380 | 15,656 | 121,164 |
-| `Coding tasks, steps given`, 240 runs | 4,384 | 15,679 | 123,358 |
-| `Lean proofs`, 240 runs | 4,370 | 15,627 | 123,310 |
-| `Lean proofs, steps given`, 240 runs | 4,390 | 15,646 | 123,078 |
-| `Plain`, 240 runs | 4,020 | 7,835 | no texts |
-| `Long conversations tire`, 320 runs | 6,766 | 15,625 | no texts |
-| `Agents get stuck`, 240 runs | 4,174 | 7,837 | no texts |
-| `Shared blind spots`, 240 runs | 3,792 | 14,675 | no texts |
-| `Hard to choose`, 240 runs | 3,866 | 13,785 | no texts |
-| `Slips add up`, 240 runs | 3,886 | 10,856 | no texts |
-| **All: values compared, mismatches** | **80,053, 0** | **285,402, 0** | **490,910, 0** |
+| `Practice run`, 1,840 runs | 36,049 | 152,181 | no texts |
+| `Coding tasks`, 240 runs | 4,410 | 15,656 | 122,028 |
+| `Coding tasks, steps given`, 240 runs | 4,414 | 15,679 | 124,222 |
+| `Lean proofs`, 240 runs | 4,396 | 15,627 | 124,174 |
+| `Lean proofs, steps given`, 240 runs | 4,420 | 15,646 | 123,942 |
+| `Plain`, 240 runs | 4,026 | 7,835 | no texts |
+| `Long conversations tire`, 320 runs | 6,772 | 15,625 | no texts |
+| `Agents get stuck`, 240 runs | 4,180 | 7,837 | no texts |
+| `Shared blind spots`, 240 runs | 3,798 | 14,675 | no texts |
+| `Hard to choose`, 240 runs | 3,872 | 13,785 | no texts |
+| `Slips add up`, 240 runs | 3,892 | 10,856 | no texts |
+| **All: values compared, mismatches** | **80,229, 0** | **285,402, 0** | **494,366, 0** |
 
-A value is one comparison. In `texts.js` each reading of the panel counts nine, one of them all its text once more, so 490,910 values are some 54,000 readings.
+A value is one comparison. In `texts.js` each reading of the panel counts nine, one of them all its text once more, so 494,366 values are some 54,000 readings.
 
 The commands, from this folder, for a page built into `build/viewer` with all eleven sets. Sets can be run as separate commands at the same time.
 
@@ -233,7 +233,7 @@ The commands, from this folder, for a page built into `build/viewer` with all el
 | `node viewer/test/texts.js build/viewer runs/practice-lean runs/practice-lean-given` | 152 s |
 | `node viewer/test/browser.js build/viewer` (not a number check) | 17 min |
 
-Measured on 2026-12-26 on four processors, each group of one script at the same time, `browser.js` by itself. `texts.js` without folders takes the four sets on real tasks.
+Measured on 2026-12-26 on four processors, before the last changes of that day (the scripts have grown by a few checks since), each group of one script at the same time, `browser.js` by itself. `texts.js` without folders takes the four sets on real tasks.
 
 #### Ends of races and all runs
 
@@ -376,6 +376,16 @@ Added in the fix round of 2026-12-26, after a review found the first and the thi
 | Only the time in front of it 20 s early (Coding tasks) | `numbers.js` | 276 |
 | That an answer passed left out where it was handed in at that moment (Coding tasks, Hard to choose) | `mid.js` | 2, 9 |
 | One step of a try that no final check judged said to be right, not right by itself (Coding tasks) | `numbers.js`, `mid.js`, `texts.js` | 2, 8, 6 |
+
+After the review of the whole of stage 3, on 2026-12-26 (all in Coding tasks):
+
+| Wrong on the copy | Script | Mismatches |
+|---|---|---|
+| The warning look taken from the cell that does not fall | `numbers.js` | 3 |
+| The warning look put on another cell | `numbers.js` | 3 |
+| The sentence that the count of right steps can fall removed from the card | `numbers.js` | 20 |
+| `Nothing handed in for this step yet.` also after the lane's end | `texts.js` | 3,522 |
+| `What this agent was first asked` in one manager's lane | `texts.js` | 32 |
 
 What the first run of `numbers.js` on these sets found. It reported 62 mismatches, 58 in `Coding tasks` and 4 with the steps given, all in the count of each try: 51 runs, 11 of them read again on the phone. They were of two kinds.
 - The script was wrong and the page right, in tries that a final check judged and in tries without one where every right piece stood on right ones. The script took a `result` line of the log as true of every try. In `best_of_3__0.50__code-tight-004-0003` the third try's own n01 is wrong, so its final check matches none of its four steps and the page says 0; the `result` lines, written for the first try's answer, match three of the same pieces.
