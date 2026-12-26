@@ -345,7 +345,7 @@
     };
 
     function build() {
-      const small = phone.matches;
+      const small = phone.matches, y = scrollY;
       sheet.style.height = 0;               // so that the plot shows the room it has, not the height it had
       const w = small ? Math.max(plot.clientWidth, GUTTER + 16 + index.levels.length * 80) : plot.clientWidth;
       if (!w) return;
@@ -402,6 +402,7 @@
       levels.style.top = `${small ? 35 : 16}px`;
       scale.style.top = `${axis + bars.top - 11}px`;
       $('plot-more').style.height = `${size.h}px`;
+      if (scrollY !== y) scrollTo(0, y);    // without its lights the page was too short to stay where it was
       more();
       point();
     }
@@ -433,8 +434,9 @@
       $('set-up-changed').lastElementChild.textContent = changed;
       $('over-scores').textContent = info?.over_scores ?? '';
       $('over-scores').hidden = !info?.over_scores;
-      $('tasks-sound').lastElementChild.textContent = f.tasks ?? '';
+      for (const id of ['tasks-sound', 'tasks-sound-again']) $(id).lastElementChild.textContent = f.tasks ?? '';
       $('tasks-sound').hidden = !f.tasks;
+      $('tasks-sound-again').hidden = !f.tasks || index.kinds.length * index.budgets.length === 1;      // on the phone, beside the choices, which are far below the other
       $('before-scores').hidden = !info?.over_scores && !f.tasks;
       // the keyboard is put on the lights, past all this, so the lights carry what it must not miss: that we set the
       // world up, what was changed, and how far to trust the scores. Not the whole block, which is long to listen to each time
@@ -646,9 +648,13 @@
       $(group).addEventListener('click', (e) => {
         const b = e.target.closest('button');
         if (!b || b.getAttribute('aria-pressed') === 'true') return;
+        const place = b.getBoundingClientRect().top;
         set(b.value);
         stop();
         fill();
+        scrollBy(0, b.getBoundingClientRect().top - place);      // the choice stays under the finger, whatever changed over it
+        const under = $('tasks-sound-again').getBoundingClientRect().bottom - innerHeight;
+        if (under > 0) scrollBy(0, under + 8);                       // and the line on the tasks for the new choice is whole
         run(FILL[0]);
       });
     }

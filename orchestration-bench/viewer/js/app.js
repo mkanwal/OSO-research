@@ -60,11 +60,13 @@
       canvas.setAttribute('aria-hidden', 'true');
       Object.assign(canvas.style, { top: `${-SPILL}px`, height: `calc(100% + ${2 * SPILL}px)` });
       const open = make('button', { type: 'button', className: 'open', disabled: !phone.matches }, canvas);
+      // the way to the full screen where a tap on the map may also open the panel: a control of its own, which never does that
+      const enlarge = make('button', { type: 'button', className: 'enlarge', hidden: true, innerHTML: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5.5V1h4.5M10.5 1H15v4.5M15 10.5V15h-4.5M5.5 15H1v-4.5"/></svg>' });
       const wrote = make('button', { type: 'button', className: 'wrote', textContent: 'What it wrote', hidden: true, ariaExpanded: 'false' });
       wrote.setAttribute('aria-controls', 'wrote');
       const show = make('button', { type: 'button', className: 'nearest', textContent: 'Show a task all three ran' });
       const lane = {
-        setup: setup.id, choice, close, canvas, open, show, wrote,
+        setup: setup.id, choice, close, canvas, open, enlarge, show, wrote,
         // the count, the outcome and the warning are part of `story`, the lane in words for a screen reader
         count: make('p', { className: 'count', ariaHidden: 'true' }), words: make('p', { className: 'words', ariaHidden: 'true' }),
         story: make('p', { className: 'spoken story' }), left: make('p', { className: 'left' }),
@@ -73,13 +75,13 @@
       lane.missing = make('div', { className: 'missing', hidden: true }, make('p', { ariaHidden: 'true', textContent: 'This setup did not run this task' }), show);
       lane.stage = make('div', { className: 'stage' }, open, lane.missing);
       lane.el = make('section', { className: 'lane' },
-        make('header', {}, choice, close, lane.count, badge({ className: 'badge sim' })), lane.story, lane.stage, make('footer', {}, lane.words, lane.left));
+        make('header', {}, choice, close, lane.count, enlarge, badge({ className: 'badge sim' })), lane.story, lane.stage, make('footer', {}, lane.words, lane.left));
       lane.row = {
         name: make('span', { className: 'name' }), result: make('span', { className: 'result' }), money: make('span', { className: 'money' }),
       };
       $('board').append(make('li', {}, lane.row.name, lane.row.money, lane.row.result));
       choice.addEventListener('change', () => swap(lane, choice.value));
-      open.addEventListener('click', () => focusLane(lane));
+      for (const e of [open, enlarge]) e.addEventListener('click', () => focusLane(lane));
       close.addEventListener('click', () => focusLane(null));
       wrote.addEventListener('click', () => (texts.on(lane) ? texts.close(true) : texts.open(lane)));
       // before the button that opens the lane on the full screen hears of a tap; a press of a key has no place
@@ -159,7 +161,7 @@
     lane.row.name.style.color = lane.team;
     lane.el.setAttribute('aria-label', lane.row.name.textContent);
     told = -Infinity;
-    lane.open.setAttribute('aria-label', `Show ${lane.row.name.textContent} on the full screen`);
+    for (const e of [lane.open, lane.enlarge]) e.setAttribute('aria-label', `Show ${lane.row.name.textContent} on the full screen`);
     lane.wrote.setAttribute('aria-label', `What it wrote: ${lane.row.name.textContent}`);
     lane.layout = null;
   }
@@ -188,7 +190,7 @@
     else $('side').prepend($('caption'));
     document.body.classList.toggle('focusing', !!lane);
     if (lane) lane.close.focus();
-    else was.open.focus({ preventScroll: true });
+    else (was.enlarge.hidden ? was.open : was.enlarge).focus({ preventScroll: true });
   }
 
   // ---- the race that is open
@@ -292,7 +294,7 @@
     lane.el.classList.toggle('bad', bad);
     lane.el.classList.toggle('no-run', state.missing);
     lane.missing.hidden = !state.missing;
-    lane.wrote.hidden = !timeline?.texts;
+    offer(lane, !!timeline?.texts);
     lane.show.hidden = nearest() === null || nearest() === now.task;
     set(lane.count, state.missing ? '' : `${tries && !state.over ? 'Best try: ' : ''}${state.right} of ${steps}${tries && !state.over ? '' : ' steps'}`);
     set(lane.words, state.missing ? '' : state.words || Race.warning(fx));
@@ -301,6 +303,14 @@
     set(lane.row.result, state.missing ? 'Did not run this task' : !state.over ? 'Working' : RESULT[state.outcome] ?? state.words);
     set(lane.row.money, timeline ? `$${state.spentAll.toFixed(2)} in ${state.over ? Race.mmss(timeline.wall) : Race.mmss(t)}` : '');
     lane.row.result.classList.toggle('bad', bad);
+  }
+
+  // Where the run has texts a tap on a step of the map is for the panel, so the map is then no control by name, only a place to tap.
+  function offer(lane, texts) {
+    if (lane.wrote.hidden === !texts) return;
+    lane.wrote.hidden = lane.enlarge.hidden = !texts;
+    lane.open.tabIndex = texts ? -1 : 0;
+    lane.open.ariaHidden = texts ? 'true' : null;
   }
 
   // Not live: a reader finds it, and is not told of every change. The captions are what is read out.
@@ -316,7 +326,8 @@
     if (lane.w > 0 && lane.h > 0) fitCanvas(lane);
     lane.drawn = null;
     lane.el.classList.remove('over', 'bad', 'no-run');
-    lane.missing.hidden = lane.wrote.hidden = true;
+    lane.missing.hidden = true;
+    offer(lane, false);
     lane.row.result.classList.remove('bad');
     for (const el of [lane.count, lane.words, lane.left, lane.row.result, lane.row.money]) set(el, '');
   }
@@ -418,7 +429,7 @@
     for (const l of lanes) {
       l.choice.replaceChildren();
       l.row.name.textContent = '';
-      for (const e of [l.el, l.open, l.wrote]) e.removeAttribute('aria-label');
+      for (const e of [l.el, l.open, l.enlarge, l.wrote]) e.removeAttribute('aria-label');
     }
     $('about').textContent = $('which').textContent = '';
     caption();
@@ -608,6 +619,11 @@
     $('problem').hidden = view === 'field';
   }
 
+  // All runs on the big screen: whether the page goes on under the bar at the bottom.
+  function goesOn() {
+    $('field-more').hidden = view !== 'field' || document.documentElement.scrollHeight - innerHeight - scrollY <= 8;
+  }
+
   // ---- the badge and the key to the marks, and the note that each opens
 
   // With simulated agents the badge is a button that opens the note; otherwise it only says what the runs are.
@@ -743,6 +759,8 @@
       $(id).addEventListener('scroll', () => cue($(id)), { passive: true });
       new ResizeObserver(() => cue($(id))).observe($(id));
     }
+    for (const name of ['scroll', 'resize']) addEventListener(name, goesOn, { passive: true });
+    new ResizeObserver(goesOn).observe($('field'));
     $('marks').addEventListener('click', (e) => (opener === e.currentTarget ? closeNote(true) : openNote(e.currentTarget, $('marks-note'))));
     for (const id of ['badge-close', 'marks-close']) $(id).addEventListener('click', () => closeNote(true));
     // at once, and again when the browser has scrolled to what the keyboard reached
@@ -784,7 +802,10 @@
     wire();
     return app.set(sets[0].id);
   }).catch((e) => {
-    if (!sets.length) $('badge').hidden = $('where').hidden = $('race').hidden = true;      // none has anything to show, and no button would work
+    if (!sets.length) {
+      $('badge').hidden = $('where').hidden = $('race').hidden = true;      // none has anything to show, and no button would work
+      document.body.append($('problem'));   // out of the race, which is hidden
+    }
     fail('The recorded runs could not be loaded. Reload the page.');
     throw e;
   });

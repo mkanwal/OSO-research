@@ -129,7 +129,7 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 /* A set whose runs could not be loaded: only what still works, the choice of a world and Play, which tries again. */
 .no-set :is(#clock, #lanes, #side, #reading, #track, #speed, #marks, #choose) { display: none; }
 .no-run .open { pointer-events: none; visibility: hidden; }
-.close, .sim { display: none; }
+.close, .sim, .enlarge { display: none; }
 .nearest, #more button { border: 1px solid var(--line); background: var(--bg); }
 
 /* What an agent handed in for a step. Who made the text stands in the dashed frame, as on the card, and stays while the rest scrolls. */
@@ -201,7 +201,9 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 }
 #captions-toggle[aria-pressed="true"]::before { background: var(--ink); border-color: var(--ink); box-shadow: 0 0 8px var(--ink); }
 #captions-toggle[aria-pressed="false"] { color: var(--dim); }
-#problem { position: fixed; inset: auto 16px 76px; z-index: 2; background: var(--bg); border: 1px solid var(--bad); padding: 14px; font: 400 16px/1.4 var(--text); }     /* under the open list of worlds */
+/* That runs did not load: right over the play bar, wherever that is, as Play tries again. Under the open list of runs. */
+#problem { position: sticky; bottom: 65px; z-index: 2; margin: 8px 16px; background: var(--bg); border: 1px solid var(--bad); padding: 14px; font: 400 16px/1.4 var(--text); }
+body > #problem, .focusing #problem, .no-set #problem { position: fixed; inset: auto 16px 65px; margin: 0; }
 .focusing #problem { z-index: 5; }
 
 @media (hover: hover) {
@@ -307,6 +309,14 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   .over .left { display: none; }
   .real-tasks .lane footer { min-height: 48px; align-items: center; padding-bottom: 4px; }      /* it has the button of the panel */
   .lane.over .wrote { margin-left: auto; }
+  .enlarge { display: grid; place-items: center; padding: 0; margin-right: -14px; }      /* 44 px to tap, its corners in line with what stands under them */
+  .enlarge svg { width: 16px; height: 16px; fill: none; stroke: var(--dim); stroke-width: 1.7; }
+  .lane:has(.enlarge:not([hidden])) .count { margin-left: auto; }
+  .lane:has(.enlarge:not([hidden])) header { gap: 4px; }
+  /* Without a set the play bar is at the bottom of the screen too, and what is over it can be scrolled clear of the message. */
+  .no-set #transport { position: fixed; inset: auto 0 0; height: 56px; }
+  .no-set #race { padding-bottom: 136px; }
+  html:has(.no-set) { scroll-padding-bottom: 136px; }
   /* The panel: a sheet on the play bar, under the top bar and as much of its lane as there is room for. */
   body.reading-text { overflow: hidden; }
   .reading-text .lane:not(.read) { display: none; }
@@ -315,6 +325,7 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #wrote.unfolded { height: calc(100dvh - 56px - var(--top, 0px)); }
   .lane.focus header { padding-block: 8px; flex-wrap: wrap; }
   .lane.focus .sim { display: block; pointer-events: auto; }
+  .lane.focus .enlarge { display: none; }
   .lane.focus .close { display: block; border: 1px solid var(--line); }
   .lane.focus .stage, .lane.focus[data-setup^="best_of"]:not(.no-run) .stage { flex: 1; height: auto; }
   .lane.focus footer, .lane.focus .words { font-size: 17px; }
@@ -336,7 +347,31 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #card:not([hidden]) ~ #field-first { display: none; }    /* the card says the same */
   .score .ceiling { margin-top: 20px; }                    /* the bar lies between a score and that of the checker's pick */
   #field-bar { display: contents; }
+  #field-more { display: none; }
+  #tasks-sound-again { flex-basis: 100%; font: 400 15px/1.4 var(--text); }
+  #tasks-sound-again strong { font-weight: 600; }
   #picked button { flex: 0 1 auto; }
+}
+
+/* A low phone: closer lines on the card of runs on real tasks, so that who made the texts is on its first screen. */
+@media (max-width: 899.98px) and (max-height: 699.98px) {
+  .real-tasks #race > #card { padding-block: 4px 16px; font-size: 15px; line-height: 1.32; }
+  .real-tasks #card h2 { font-size: 21px; }
+  .real-tasks #race > #card #card-about { margin: 2px 0 8px; }
+  .real-tasks #race > #card #card-about p + p { margin-top: 5px; }
+  .real-tasks #race > #card #card-made { padding: 6px 14px; }
+}
+/* A phone on its side: the top bar in one row where it fits, and in the panel the state beside the step, which leaves the text its place. */
+@media (min-width: 600px) and (max-width: 899.98px) and (max-height: 559.98px) {
+  .real-tasks #top:has(#about-world:not([hidden])) #where { flex-basis: auto; }
+  #wrote { flex-flow: row wrap; align-content: flex-start; column-gap: 20px; }
+  #wrote > * { flex: 0 0 100%; min-width: 0; }
+  #wrote > #wrote-steps { flex: 0 0 auto; margin-top: 4px; }
+  #wrote > #wrote-tries { flex: 0 1 260px; align-self: flex-start; margin-top: 4px; }
+  #wrote > #wrote-about { flex: 1 1 200px; }
+  #wrote #wrote-text { flex: 0 0 100%; height: 104px; }
+  #wrote.unfolded #wrote-first { height: 190px; min-height: 0; }
+  .real-tasks #clock { margin-left: auto; }
 }
 
 @media (min-height: 560px) { #wrote { scroll-padding-top: 150px; } #wrote header { position: sticky; top: 0; z-index: 1; background: var(--bg); } }
@@ -357,7 +392,7 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
 
 /* Big screen: three tracks above one another, all in view, with captions and outcomes beside them. */
 @media (min-width: 900px) {
-  #problem { inset: 118px auto auto var(--edge); }           /* clear of the play button and the lane labels */
+  #problem, .focusing #problem { position: fixed; inset: 118px auto auto var(--edge); margin: 0; }           /* clear of the play button and the lane labels */
   .no-set #problem { inset: auto auto 76px var(--edge); }    /* no lanes: over Play, which tries again, and clear of the open list of worlds */
   :root { --edge: 28px; }
   #worlds { display: flex; padding: 4px 0 8px; }             /* its two groups beside one another */
@@ -474,6 +509,10 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #set-up[hidden] ~ #key { padding-top: 8px; }
   #field-side { grid-area: side; border-top: 0; border-left: 1px solid var(--line); padding: 2px var(--edge) 12px 22px; display: flex; flex-direction: column; }
   #field-side h2 { margin-top: 24px; }
+  #set-up[hidden] ~ #field-side h2 { margin-top: 8px; }      /* the line on the tasks stands above it too: this keeps the last verdict over the bar at 1200 by 800 */
+  #tasks-sound-again { display: none; }     /* the other is in view, beside the lights */
+  #field-more { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 9px; padding: 3px 14px; pointer-events: none; background: var(--bg); border: 1px solid var(--line); border-bottom: 0; border-radius: 4px 4px 0 0; }
+  #field-more::after { content: ''; width: 7px; height: 7px; margin-top: -4px; border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
   #field-bar { position: sticky; bottom: 0; z-index: 2; background: var(--bg); display: flex; flex-wrap: wrap-reverse; align-items: center; gap: 0 32px; padding: 6px var(--edge) 8px; border-top: 1px solid var(--line); }
   #picked { order: 2; flex: 1 1 560px; position: static; flex-wrap: nowrap; gap: 12px; padding: 0; border: 0; background: none; min-height: 68px; }
   #picked p, #picked.some p { flex: 1 1 0; }

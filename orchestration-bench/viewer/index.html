@@ -78,6 +78,7 @@
     </section>
   </div>
 
+  <p id="problem" role="alert" hidden></p>
   <div id="transport">
     <button id="play" type="button" aria-label="Play">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15l12.5-7.5z"/><path class="i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/><path class="i-again" d="M12 5a7 7 0 1 0 7 7h-2.4A4.6 4.6 0 1 1 12 7.4V11l6-4.8L12 1.4z"/></svg>
@@ -149,6 +150,7 @@
   </div>
 
   <div id="field-bar">
+  <span id="field-more" aria-hidden="true" hidden>More below</span>
   <div id="picked">
     <p aria-live="polite"><span id="which-run"></span> <span id="share"></span></p>
     <button id="watch" type="button" hidden>Watch this run</button>
@@ -158,11 +160,11 @@
   <div id="field-choose">
     <div class="pick"><span id="l-field-kinds">Kind of task</span><div id="field-kinds" class="seg" role="group" aria-labelledby="l-field-kinds"></div></div>
     <div class="pick"><span id="l-field-budgets">Money for each team</span><div id="field-budgets" class="seg" role="group" aria-labelledby="l-field-budgets"></div></div>
+    <p id="tasks-sound-again" role="status" hidden><strong>Are the tasks sound?</strong> <span></span></p>
   </div>
   </div>
   <div id="field-table" tabindex="0" role="region" aria-label="Table of how the runs ended" hidden></div>
 </main>
-<p id="problem" role="alert" hidden></p>
 
 <script src="js/core.js"></script>
 <script src="js/state.js"></script>

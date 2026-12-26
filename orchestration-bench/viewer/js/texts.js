@@ -76,11 +76,13 @@
       Race.drawMark($('mark'), mark(state), [team, team, team], 32, 32, scale);
     }
 
-    async function load(file) {
+    // `again`: asked for with "Try again", which has the keyboard once more if it fails, unless the reader went on meanwhile.
+    async function load(file, again = false) {
       broken = '';
       show();
       try { await Race.load(file); } catch { broken = file; }
       show();
+      if (again && lane && !$('failed').hidden && document.activeElement === $('title')) $('again').focus({ preventScroll: true });
     }
 
     // Brings the panel in step with the race. Called with every frame, so it touches only what has changed.
@@ -129,6 +131,7 @@
       $('prompt').hidden = !on;
       root.classList.toggle('unfolded', on);
       place();
+      if (on) root.scrollTop = root.scrollHeight;      // where the panel is too low for all of it, the prompt is at its end
     }
 
     // On the phone the panel stands on the play bar and leaves the top bar in view, and as much of the lane as there is
@@ -137,7 +140,8 @@
       if (!lane || !phone.matches) return;
       root.style.setProperty('--top', `${Math.ceil(document.getElementById('top').getBoundingClientRect().bottom)}px`);
       const top = root.getBoundingClientRect().top;
-      for (const e of lane.el.children) e.inert = e.getBoundingClientRect().bottom > top + 1;
+      // Not the map: it holds nothing for the keyboard, and the steps in sight can be tapped.
+      for (const e of lane.el.children) e.inert = !e.matches('.stage') && e.getBoundingClientRect().bottom > top + 1;
     }
 
     // `spot` is a step of the map, {scope, step}; without one the panel opens where the lane now is.
@@ -187,7 +191,7 @@
     $('earlier').addEventListener('click', () => go(-1));
     $('later').addEventListener('click', () => go(1));
     $('asked').addEventListener('click', () => unfold($('prompt').hidden));
-    $('again').addEventListener('click', () => load(look(lane).file));
+    $('again').addEventListener('click', () => load(look(lane).file, true));
     $('tries').addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;

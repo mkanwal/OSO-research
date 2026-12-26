@@ -954,6 +954,29 @@ async function captions(browser, size) {
   await shut.context.close();
 }
 
+// In every race of Hard to choose, as its captions come up on the screen: that an answer passed is never told after how that lane ended.
+async function passedFirst(browser, size) {
+  const { page, context } = await open(browser, size, { reducedMotion: 'reduce' });
+  await page.evaluate(() => Race.app.set('world-hard-to-choose'));
+  const { met, wrong } = await page.evaluate(async () => {
+    const seen = { met: 0, wrong: [] }, PASSED = 'an answer passed the checks the agent can see, but it was wrong.', END = /^(ran out of money|handed in an answer|finished in)/;
+    for (const [key, tasks] of Object.entries(theIndex().races)) for (const task of tasks) {
+      const [kind, budget, n] = key.split('|');
+      await Race.app.open(kind, budget, +n, task);
+      const { captions } = Race.app.state(), ended = new Set();
+      for (const c of captions) {
+        Race.app.seek(Math.min(1, c.u + 1e-6));
+        const [, , who, what] = document.querySelector('#caption').textContent.match(/^At ([^,]*), ([^:]*): (.*)$/);
+        if (END.test(what)) ended.add(who);
+        if (what.startsWith(PASSED)) { seen.met += 1; if (ended.has(who)) seen.wrong.push([key, task, who]); }
+      }
+    }
+    return seen;
+  });
+  check(`Hard to choose: that an answer passed is told before how its lane ended (${met} times)`, met > 20 && wrong.length === 0, wrong);
+  await context.close();
+}
+
 // All runs: the lights are the recorded runs, and picking one leads back to a race with it.
 async function allRuns(browser, size) {
   const { page, errors, context } = await open(browser, size);
@@ -1853,16 +1876,16 @@ async function wrote(browser, size) {
     check('the next Escape leaves the full screen', (await page.locator('.lane.focus').count()) === 0);
   }
 
-  // On the phone the map stays in reach above the panel, and still opens the lane on the full screen: the panel closes for it.
+  // On the phone the map and the control beside its name stay in reach above the panel, and still open the lane on the full screen: the panel closes for it.
   if (phone) {
     for (const [set, task] of [['code', 2], ['lean', 0]]) {
       await race(set, 'loose', '0.50', 9, task);
       await seek(1);
       for (const i of [0, 1]) {
-        for (const way of ['a tap between the steps', 'Enter on the map']) {
+        for (const way of ['a tap between the steps', 'Enter on its control']) {
           await button(i).click();
           if (way.startsWith('Enter')) {
-            await page.locator('.lane .open').nth(i).focus();
+            await page.locator('.lane .enlarge').nth(i).focus();
             await page.keyboard.press('Enter');
           } else {
             const free = await page.evaluate(([n]) => {
@@ -1881,7 +1904,7 @@ async function wrote(browser, size) {
           check(`${what}: the panel closes and the lane is on the full screen`, !(await panel.isVisible()) && s.wrote === null && s.full && s.said === 'false' && s.on === 'close', s);
           await page.locator('.lane.focus .close').click();
           const on = await walk('Tab');
-          await page.locator('.lane .open').nth(i).focus();
+          await page.locator('.lane .enlarge').nth(i).focus();
           const off = await walk('Shift+Tab');
           check(`${what}: once that closes, Tab reaches the rest of the page both ways, nothing covered`, on.under.length === 0 && off.under.length === 0 && on.stops.includes('another') && off.stops.includes('badge')
             && (await page.locator('[inert], .lane.focus, .lane.read').count()) === 0, [on, off]);
@@ -2319,15 +2342,357 @@ async function small(browser) {
   }
 }
 
+// ---- small and low screens, and the ways that the panel and the lanes share
+
+const PHONES = [[360, 640], [390, 664], [390, 844], [412, 915]], WIDE = [[900, 690], [1200, 690], [1200, 800]];
+
+// Runs `body` on each size, on a page of its own, with the fonts of the device.
+async function onSizes(browser, sizes, body, options = { reducedMotion: 'reduce' }) {
+  for (const [width, height] of sizes) {
+    screen = `${width} x ${height}`;
+    const { page, errors, context } = await open(browser, { width, height }, options);
+    await body(page, { width, height, phone: width < 900, upright: height > width });
+    check('no errors on this size', errors.length === 0, errors);
+    await context.close();
+  }
+}
+
+// Opens a race that stands still, with the card of its set closed.
+const still = (page, set, kind, budget, steps, task, u = 0) => page.evaluate(async (a) => {
+  if (Race.app.state().set !== a[0]) await Race.app.set(a[0]);
+  if (!document.querySelector('#card').hidden) document.querySelector('#card-close').click();
+  await Race.app.open(...a.slice(1, 5));
+  Race.app.pause();
+  Race.app.seek(a[5]);
+}, [set, kind, budget, steps, task, u]);
+
+// The controls that something else lies over, or that are out of view, once each has the keyboard.
+const covered = (page, within = 'body') => page.evaluate(async (q) => {
+  const off = [], was = [document.activeElement, scrollX, scrollY];
+  for (const e of document.querySelectorAll(`${q} :is(button, select, input, [tabindex="0"])`)) {
+    if (!e.checkVisibility({ visibilityProperty: true }) || e.disabled || e.closest('[inert], [aria-hidden="true"]')) continue;
+    e.focus();
+    await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+    if (!e.checkVisibility()) continue;                  // a list that closes as the keyboard leaves it
+    const b = e.getBoundingClientRect(), x = (Math.max(b.left, 0) + Math.min(b.right, innerWidth)) / 2, y = (Math.max(b.top, 0) + Math.min(b.bottom, innerHeight)) / 2;
+    if (!e.contains(document.elementFromPoint(x, y)) || e.id !== 'lights' && (b.left < -0.5 || b.right > innerWidth + 0.5)) off.push([e.id || e.className || e.value, Math.round(b.top), Math.round(b.bottom), document.elementFromPoint(x, y)?.id]);
+  }
+  was[0].focus({ preventScroll: true });
+  scrollTo(was[1], was[2]);
+  return off;
+}, within);
+
+// Whether something is whole in view, with nothing over its corners.
+const clearOf = (page, selector) => page.evaluate((q) => {
+  const e = document.querySelector(q), b = e.getBoundingClientRect();
+  const round = parseFloat(getComputedStyle(e).borderRadius) > 10 ? 14 : 3;       // the badge has no corners
+  return e.checkVisibility() && b.width > 0 && [[b.left + round, b.top + 3], [b.right - round, b.top + 3], [b.left + round, b.bottom - 3], [b.right - round, b.bottom - 3], [(b.left + b.right) / 2, (b.top + b.bottom) / 2]]
+    .every(([x, y]) => x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight && (e.contains(document.elementFromPoint(x, y)) || q === '#play' && document.elementFromPoint(x, y)?.id === 'transport'));
+}, selector);
+
+// The control named "Show ... on the full screen" does that wherever it is touched; a tap on a step is for the panel.
+async function fullScreen(browser) {
+  await onSizes(browser, PHONES, async (page) => {
+    for (const set of ['code', 'code-given', 'lean', 'lean-given', 'practice', 'world-plain']) {
+      const real = !set.startsWith('world') && set !== 'practice', off = [];
+      let tried = 0;
+      for (const steps of real ? [3, 9] : [13]) {
+        for (const setup of [null, 'manager_cheap_workers']) {
+          await still(page, set, 'loose', set === 'world-plain' ? '0.40' : '0.50', steps, undefined, 0.6);
+          if (setup && !(await page.evaluate((x) => theIndex().setups.some((s) => s.id === x), setup))) continue;
+          if (setup) await page.locator('.lane .who').nth(1).selectOption(setup);
+          for (const { setup: id, missing } of (await state(page)).lanes) {
+            if (missing) continue;
+            tried += 1;
+            const way = page.getByRole('button', { name: `Show ${SETUPS[id]} on the full screen`, exact: true }), count = await way.count();
+            const box = await way.first().boundingBox();
+            const own = await way.first().evaluate((e) => e.className);
+            await way.first().focus();                    // which brings it clear of the play bar
+            await way.first().click();                    // at its middle, as a touch screen reader does
+            const s = await page.evaluate(() => ({ full: document.querySelector('.lane.focus')?.dataset.setup ?? null, wrote: Race.app.state().wrote }));
+            if (s.full) await page.locator('.lane.focus .close').click();
+            const back = await way.first().evaluate((e) => e === document.activeElement && getComputedStyle(e).outlineStyle !== 'none');
+            if (await page.locator('#wrote').isVisible()) await page.keyboard.press('Escape');
+            if (count !== 1 || s.full !== id || s.wrote || !back || box.width < 44 || box.height < 44 || box.x < 0 || box.x + box.width > page.viewportSize().width || (own === 'enlarge') !== real) off.push([steps, id, count, s, back, box, own]);
+          }
+        }
+      }
+      check(`${set}: the control named for it opens each lane on the full screen, and has the keyboard again after (${tried} lanes)`, tried >= 3 && off.length === 0, off.sort((a, b) => !!a[3].full - !!b[3].full).slice(0, 3));
+      const cut = await page.evaluate(() => [...document.querySelectorAll('.lane header')].filter((h) => {
+        const of = (e) => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+        const who = h.querySelector('.who'), css = getComputedStyle(who), pen = document.createElement('canvas').getContext('2d'), count = h.querySelector('.count');
+        pen.font = `${css.fontWeight} ${css.fontSize} ${css.fontFamily}`;
+        return h.scrollWidth > h.clientWidth || pen.measureText(who.selectedOptions[0].text).width > who.clientWidth - parseFloat(css.paddingRight) + 1 || of(count).left < who.getBoundingClientRect().right || of(count).height > 44;
+      }).map((h) => h.innerText));
+      check(`${set}: the lane's name and count are whole beside it`, cut.length === 0, cut);
+      if (!real) check(`${set}: the map itself is that control, as before`, (await page.locator('.lane .enlarge:visible').count()) === 0 && (await page.getByRole('button', { name: /on the full screen$/ }).and(page.locator('.lane .open')).count()) === 3);
+    }
+    // from under the open panel too
+    if (page.viewportSize().height < 800) return;
+    await still(page, 'code', 'loose', '0.50', 9, 2, 0.6);
+    for (const i of [0, 1, 2]) {
+      await page.locator('.lane .wrote').nth(i).click();
+      await page.locator('.lane .enlarge').nth(i).click();
+      const s = await page.evaluate((n) => ({ full: document.querySelectorAll('.lane')[n].classList.contains('focus'), wrote: Race.app.state().wrote }), i);
+      check(`lane ${i + 1}: with the panel open it closes that and opens the lane`, s.full && s.wrote === null, s);
+      await page.locator('.lane.focus .close').click();
+    }
+  });
+}
+
+// On the phone every step of the map that can be seen over the open panel can be tapped, in every lane.
+async function stepsInSight(browser) {
+  await onSizes(browser, [[390, 844], [412, 915]], async (page) => {
+    for (const [set, task] of [['code', 2], ['lean-given', 0]]) {
+      await still(page, set, 'loose', '0.50', 9, task, 0.6);
+      for (const i of [0, 1, 2]) {
+        await page.locator('.lane .wrote').nth(i).click();
+        const spots = await page.evaluate((n) => {
+          const s = Race.app.state(), e = document.querySelectorAll('.lane')[n].querySelector('.stage'), b = e.getBoundingClientRect(), edge = parseFloat(getComputedStyle(e.nextElementSibling).paddingLeft), top = document.querySelector('#wrote').getBoundingClientRect().top;
+          const { nodes } = Race.get(`${s.set}|${s.kind}|${s.budget}|${s.steps}`).tasks[s.task], { copies } = Race.laneLayout(theIndex().setups.find((x) => x.id === s.lanes[n].setup).kind, nodes, b.width - 2 * edge, b.height);
+          return copies.flatMap((c, scope) => c.points.map((p, step) => ({ scope, step, x: b.left + edge + p.x, y: b.top + p.y }))).filter((p) => p.y < top - 2);
+        }, i);
+        const off = [];
+        for (const { scope, step, x, y } of spots) {
+          await page.mouse.click(x, y);
+          const { wrote } = await state(page);
+          if (wrote?.scope !== scope || wrote.step !== step) off.push([scope, step, wrote]);
+          if (!wrote) await page.evaluate((n) => { document.querySelector('.lane.focus .close')?.click(); document.querySelectorAll('.lane .wrote')[n].click(); }, i);
+        }
+        check(`${set}, lane ${i + 1}: a tap on each step in sight (${spots.length}) shows its text`, spots.length >= 9 && off.length === 0, off.slice(0, 3));
+        const hidden = await page.evaluate((n) => [...document.querySelectorAll('.lane')[n].querySelectorAll('button, select')].filter((e) => e.checkVisibility() && !e.closest('[inert]') && e.tabIndex >= 0 && e.getBoundingClientRect().bottom > document.querySelector('#wrote').getBoundingClientRect().top + 1).map((e) => e.className), i);
+        check(`${set}, lane ${i + 1}: nothing under the panel can have the keyboard`, hidden.length === 0, hidden);
+        await page.click('#wrote-close');
+      }
+    }
+  });
+}
+
+// "Try again" that fails again leaves the keyboard on itself.
+async function tryAgain(browser) {
+  await onSizes(browser, SCREENS.map((s) => [s.width, s.height]), async (page) => {
+    let blocked = true;
+    await page.route(/texts-loose-0\.50-9\.js/, (route) => (blocked ? route.fulfill({ body: '' }) : route.continue()));      // the file comes, and holds nothing
+    await still(page, 'code', 'loose', '0.50', 9, 2, 1);
+    await page.locator('.lane .wrote').first().focus();
+    await page.keyboard.press('Enter');
+    await page.locator('#wrote-failed').waitFor();
+    const on = () => page.evaluate(() => document.activeElement.id);
+    check('a first load that fails leaves the keyboard on the heading', (await on()) === 'wrote-title', await on());
+    for (const time of ['once', 'twice']) {
+      await page.focus('#wrote-again');
+      await page.keyboard.press('Enter');
+      await page.waitForFunction(() => document.querySelector('#wrote-loading').hidden && !document.querySelector('#wrote-failed').hidden);
+      await page.waitForTimeout(60);
+      check(`after it failed again, ${time}, the keyboard is on "Try again"`, (await on()) === 'wrote-again', await on());
+    }
+    // who went on meanwhile is not called back
+    let go = null;
+    await page.unroute(/texts-loose-0\.50-9\.js/);
+    await page.route(/texts-loose-0\.50-9\.js/, async (route) => { await new Promise((done) => { go = done; }); await (blocked ? route.fulfill({ body: '' }) : route.continue()); });
+    await page.keyboard.press('Enter');
+    while (!go) await page.waitForTimeout(20);
+    await page.focus('#play');
+    go();
+    await page.locator('#wrote-failed').waitFor();
+    await page.waitForTimeout(60);
+    check('who went to Play meanwhile stays there', (await on()) === 'play', await on());
+    blocked = false;
+    go = null;
+    await page.focus('#wrote-again');
+    await page.keyboard.press('Enter');
+    while (!go) await page.waitForTimeout(20);
+    go();
+    await page.locator('#wrote-text').waitFor();
+    check('once it loads the keyboard is on the heading, over the text', (await on()) === 'wrote-title', await on());
+  });
+}
+
+// The message that runs did not load is in view, and lies over no control: not over Play, which tries again.
+async function messageClear(browser) {
+  const sees = (page) => page.evaluate(() => {
+    const m = document.querySelector('#problem'), b = m.getBoundingClientRect();
+    const over = [...document.querySelectorAll('button, select, input')].filter((e) => {
+      if (!e.checkVisibility() || e.closest('[inert]')) return false;
+      const c = e.getBoundingClientRect();
+      return ['play', 'timeline', 'speed', 'marks'].includes(e.id) && c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top;
+    }).map((e) => e.id);
+    return { shown: m.checkVisibility() && b.top >= 0 && b.bottom <= innerHeight && m.contains(document.elementFromPoint(b.left + 5, b.top + 5)) && m.contains(document.elementFromPoint(b.right - 5, b.bottom - 5)), over, box: [b.top, b.bottom], text: m.innerText };
+  });
+  const good = (s) => s.shown && s.over.length === 0 && s.text === 'These runs could not be loaded.';
+  await onSizes(browser, [...PHONES, ...WIDE], async (page, { phone }) => {
+    for (const set of ['world-plain', 'world-agents-get-stuck', 'code', 'lean-given']) {
+      await page.evaluate((id) => { const load = Race.load; Race.load = (key) => (key === `${id}|index` ? Promise.reject(new Error('gone')) : load(key)); return Race.app.set(id).finally(() => { Race.load = load; }); }, set);
+      let s = await sees(page);
+      check(`${set}: a set that does not load, its card open: the message is in view and over no control of the race`, good(s) && await page.locator('#card').isVisible() && await clearOf(page, '#play'), s);
+      const under = await covered(page, '#card');
+      check(`${set}: and no control of the card stays under it`, under.length === 0, under);
+      await page.click('#card-close');
+      s = await sees(page);
+      check(`${set}: its card closed: the same`, good(s) && await clearOf(page, '#play'), s);
+      await page.click('#world');
+      const list = await page.evaluate(() => [document.querySelector('#worlds').getBoundingClientRect().bottom, document.querySelector('#problem').getBoundingClientRect().top]);
+      check(`${set}: nor does the open list of runs lie over it`, list[0] <= list[1], list);
+      await page.keyboard.press('Escape');
+      await page.click('#play');
+      await ready(page);
+      check(`${set}: Play loads it`, !(await page.locator('#problem').isVisible()) && (await state(page)).set === set);
+      // then one race of it, asked for from the top of the page and from its end
+      for (const where of ['the top', 'the end']) {
+        await page.evaluate((end) => { Race.app.pause(); scrollTo(0, end ? 1e5 : 0); const load = Race.load; Race.load = () => Promise.reject(new Error('gone')); const s = Race.app.state(); return Race.app.open(s.kind, s.budget, s.steps, s.task).finally(() => { Race.load = load; }); }, where === 'the end');
+        s = await sees(page);
+        const choices = await page.evaluate(() => { const b = document.querySelector('#problem').getBoundingClientRect(); return [...document.querySelectorAll('#choose button')].filter((e) => { const c = e.getBoundingClientRect(); return c.left < b.right && c.right > b.left && c.top < b.bottom && c.bottom > b.top; }).map((e) => e.textContent); });
+        check(`${set}: a race that does not load, from ${where} of the page: the same, and over none of the choices`, good(s) && choices.length === 0 && (phone ? await clearOf(page, '#play') : true), [s, choices]);
+        await page.evaluate(() => { const s2 = Race.app.state(); return Race.app.open(s2.kind, s2.budget, s2.steps, s2.task); });
+      }
+    }
+  }, {});
+}
+
+// All runs on the big screen: what lies under the bar at the bottom is said to be there, and can be scrolled to.
+async function underTheBar(browser) {
+  await onSizes(browser, WIDE, async (page, { width, height }) => {
+    const last = () => page.evaluate(() => {
+      const bar = document.querySelector('#field-bar').getBoundingClientRect().top, sign = document.querySelector('#field-more');
+      const low = (q) => Math.max(...[...document.querySelectorAll(q)].filter((e) => e.checkVisibility()).map((e) => e.getBoundingClientRect().bottom));
+      return { bar, verdicts: low('#field-side :is(li, p)'), scores: low('#labels .score > .stay > *'), more: document.documentElement.scrollHeight - innerHeight - scrollY,
+        sign: !!sign?.checkVisibility() && sign.innerText === 'More below' && (() => { const b = sign.getBoundingClientRect(); return b.bottom <= bar + 1 && b.top >= 0 && b.height >= 20; })() };
+    });
+    for (const { id } of await page.evaluate(() => Race.get('sets'))) {
+      await page.evaluate((x) => Race.app.set(x), id);
+      if (await page.locator('#card').isVisible()) await page.click('#card-close');
+      await page.evaluate(() => Race.app.field());
+      for (const [kind, budget] of await page.evaluate(() => theIndex().kinds.flatMap((k) => theIndex().budgets.map((b) => [k, b])))) {
+        if ((await page.locator('#field-kinds button').count()) > 0) { await page.click(`#field-kinds button[value="${kind}"]`); await page.click(`#field-budgets button[value="${budget}"]`); }
+        await page.evaluate(() => scrollTo(0, 0));
+        await page.waitForFunction(() => Race.app.state().field.settled);
+        await page.waitForTimeout(60);
+        const a = await last(), whole = a.verdicts <= a.bar && a.scores <= a.bar;
+        await page.evaluate(() => scrollTo(0, 1e5));
+        await page.waitForTimeout(60);
+        const z = await last();
+        check(`${id}, ${kind} $${budget}: all scores and verdicts are over the bar, or "More below" says so, and scrolling brings them there`, (whole || a.sign) && a.sign === a.more > 8 && z.verdicts <= z.bar && z.scores <= z.bar && !z.sign, [a, z]);
+        if (id === 'practice' && width === 1200 && height === 800) check(`${id}, ${kind} $${budget}: there the verdicts and notes are whole without scrolling`, a.verdicts <= a.bar, a);
+      }
+      await page.evaluate(() => Race.app.back());
+    }
+  });
+}
+
+// On the phone the kind and the money are chosen at the end of all runs. Whether the tasks are sound, for what was just chosen, stands there too.
+async function soundBeside(browser) {
+  await onSizes(browser, PHONES, async (page) => {
+    for (const { id, world } of await page.evaluate(() => Race.get('sets'))) {
+      await page.evaluate((x) => Race.app.set(x), id);
+      if (await page.locator('#card').isVisible()) await page.click('#card-close');
+      await page.evaluate(() => Race.app.field());
+      await page.waitForFunction(() => Race.app.state().field.settled);
+      const again = page.locator('#tasks-sound-again');
+      if (world) {
+        check(`${id}: with nothing to choose the line is not said twice`, !(await again.isVisible()));
+        continue;
+      }
+      const off = [], said = new Set();
+      for (const [kind, budget] of await page.evaluate(() => theIndex().kinds.flatMap((k) => theIndex().budgets.map((b) => [k, b])))) {
+        await page.click(`#field-kinds button[value="${kind}"]`);
+        await page.locator(`#field-budgets button[value="${budget}"]`).scrollIntoViewIfNeeded();
+        await page.click(`#field-budgets button[value="${budget}"]`);
+        await page.waitForFunction(() => Race.app.state().field.settled);
+        const text = await again.innerText(), wanted = `${SOUND} ${soundOf({ id }, { kind, budget })}`;
+        said.add(text);
+        const pressed = await clearOf(page, `#field-budgets button[value="${budget}"]`), clear = await clearOf(page, '#tasks-sound-again');
+        if (text.replace(/\s+/g, ' ') !== wanted || !clear || !pressed || (await page.locator('#tasks-sound').innerText()).replace(/\s+/g, ' ') !== wanted) off.push([kind, budget, text, clear, pressed]);
+      }
+      check(`${id}: after each choice its line is in view beside the choices, word for word`, off.length === 0 && said.size >= 1, off);
+      const [wide, inner] = await noSideScroll(page);
+      check(`${id}: no sideways scroll there`, wide <= inner, [wide, inner]);
+    }
+  });
+  await onSizes(browser, [[1200, 800]], async (page) => {
+    await page.evaluate(() => Race.app.field());
+    check('on the big screen it is said once, beside the lights', !(await page.locator('#tasks-sound-again').isVisible()) && await page.locator('#tasks-sound').isVisible());
+  });
+}
+
+// The four sets of runs on real tasks on small, low and sideways screens: the card, the panel with a text of 60 lines of 120 characters, the key and all runs.
+async function realSmall(browser) {
+  await onSizes(browser, [...PHONES, [844, 390], [900, 690], [1200, 690]], async (page, { phone, upright }) => {
+    const side = async (where) => { const [wide, inner] = await noSideScroll(page); check(`${where}: no sideways scroll`, wide <= inner, [wide, inner]); };
+    const bare = async (where, within) => { const off = await covered(page, within); check(`${where}: nothing lies over a control that the keyboard reaches`, off.length === 0, off); };
+    for (const set of ['code', 'code-given', 'lean', 'lean-given']) {
+      await page.evaluate((x) => Race.app.set(x), set);
+      await side(`${set}, its card open`);
+      if (upright || !phone) check(`${set}: who made the texts is whole on the first screen of the card, clear of the play bar`, (await page.evaluate(() => scrollY)) === 0 && await clearOf(page, '#card-made'), await page.locator('#card-made').boundingBox());
+      else {
+        await page.evaluate(() => document.querySelector('#card-made').scrollIntoView({ block: 'nearest' }));
+        check(`${set}: who made the texts is reached by scrolling, clear of the play bar`, await clearOf(page, '#card-made'));
+      }
+      await bare(`${set}, its card open`);
+      await page.evaluate(() => { document.querySelector('#card-close').click(); scrollTo(0, 0); });
+      await still(page, set, 'loose', '0.50', 9, undefined, 0.6);
+      await side(`${set}, 9 steps`);
+      await bare(`${set}, 9 steps`);
+      await page.evaluate(() => scrollTo(0, 0));
+      await page.click('#marks');
+      await bare(`${set}, the key open`, '#marks-note');
+      await side(`${set}, the key open`);
+      await page.keyboard.press('Escape');
+
+      // the longest texts there may be, in place of those of this race
+      await page.evaluate(async () => {
+        const s = Race.app.state(), file = await Race.load(`${s.set}|texts|${s.kind}|${s.budget}|${s.steps}`);
+        for (const key of Object.keys(file)) file[key] = Array.from({ length: 60 }, (_, i) => `${String(i + 1).padStart(3, '0')} ${'x'.repeat(115)}E`).join('\n');
+      });
+      for (const i of [0, 2]) {
+        const where = `${set}, lane ${i + 1}, the panel open`;
+        await page.locator('.lane .wrote').nth(i).click();
+        for (let n = 0; n < 9 && !(await page.locator('#wrote-text').isVisible()); n++) { await page.locator('#wrote-earlier').evaluate((e) => e.click()); await page.waitForTimeout(30); }      // to a step that has one
+        await side(where);
+        const first = await page.evaluate(() => {
+          const box = (q) => document.querySelector(q).getBoundingClientRect(), panel = box('#wrote'), bar = box('#transport'), text = box('#wrote-text');
+          return { panel: [panel.top, panel.bottom, bar.top], lines: (Math.min(text.bottom, panel.bottom) - Math.max(text.top, panel.top) - 9) / 20.3 };
+        });
+        check(`${where}: who made the text, the lane's name, Close, the time, Play and the badge are in view, and 3 lines of the text`, (await Promise.all(['#wrote-made', '#wrote-who', '#wrote-close', '#now', '#play', '#badge'].map((q) => clearOf(page, q)))).every(Boolean) && first.lines >= 3, first);
+        const read = await page.evaluate(async () => {
+          const e = document.querySelector('#wrote-text'), p = document.querySelector('#wrote'), b0 = e.getBoundingClientRect();
+          e.scrollTo(1e5, 1e5);
+          await new Promise((done) => requestAnimationFrame(done));
+          return { side: e.scrollLeft > 0 && e.scrollLeft + e.clientWidth >= e.scrollWidth - 1, down: e.scrollTop + e.clientHeight >= e.scrollHeight - 1, wide: [e.scrollWidth > 900, b0.left >= p.getBoundingClientRect().left && b0.right <= p.getBoundingClientRect().right], size: getComputedStyle(e).fontSize, page: scrollY };
+        });
+        check(`${where}: lines of 120 characters and 60 lines scroll inside the text, both ways to their end`, read.side && read.down && read.wide.every(Boolean) && read.size === '14px' && read.page === 0, read);
+        await bare(where);
+        await page.evaluate(() => document.querySelector('#wrote').scrollTo(0, 0));
+        await page.locator('#wrote-asked').click();
+        await page.waitForTimeout(60);
+        const open = await page.evaluate(() => {
+          const e = document.querySelector('#wrote-prompt').getBoundingClientRect(), p = document.querySelector('#wrote').getBoundingClientRect();
+          return { lines: (Math.min(e.bottom, p.bottom) - Math.max(e.top, p.top) - 9) / 20.3, whole: e.bottom <= p.bottom + 1 };
+        });
+        check(`${where}: what the agent was first asked opens in view, with 3 lines of it or more`, open.lines >= 3 && open.whole, open);
+        check(`${where}, the first prompt open: Play, the time and the badge are still in view`, (await Promise.all(['#now', '#play', '#badge'].map((q) => clearOf(page, q)))).every(Boolean));
+        await page.evaluate(() => document.querySelector('#wrote').scrollTo(0, 0));
+        check(`${where}, the first prompt open: at its top who made the text and Close are in view`, await clearOf(page, '#wrote-made') && await clearOf(page, '#wrote-close'));
+        await bare(`${where}, the first prompt open`);
+        await page.evaluate(() => document.querySelector('#wrote-close').click());
+      }
+      await page.evaluate(() => Race.app.field());
+      await page.waitForFunction(() => Race.app.state().field.settled);
+      await side(`${set}, all runs`);
+      await bare(`${set}, all runs`);
+      await page.evaluate(() => Race.app.back());
+    }
+  });
+}
+
 (async () => {
   const parts = process.argv[3]?.split(',');
   const browser = await chromium.launch();
   try {
     for (const size of SCREENS) {
       screen = `${size.width} px`;
-      for (const part of [race, honesty, key, unmarked, rests, noIndex, access, captions, allRuns, planted, worlds, realTasks, wrote, keyboard]) if (!parts || parts.includes(part.name)) await part(browser, size);
+      for (const part of [race, honesty, key, unmarked, rests, noIndex, access, captions, passedFirst, allRuns, planted, worlds, realTasks, wrote, keyboard]) if (!parts || parts.includes(part.name)) await part(browser, size);
     }
-    for (const part of [wayOut, uncovered, small]) if (!parts || parts.includes(part.name)) await part(browser);
+    for (const part of [wayOut, uncovered, small, fullScreen, stepsInSight, tryAgain, messageClear, underTheBar, soundBeside, realSmall]) if (!parts || parts.includes(part.name)) await part(browser);
     console.log(parts ? `the checks of ${parts.join(', ')} passed` : 'all checks passed');
   } catch (e) {
     console.error(e.message);
