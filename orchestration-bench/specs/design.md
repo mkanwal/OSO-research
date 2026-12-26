@@ -62,7 +62,7 @@ The scoring asks of each cell whether the single agent gets worse as steps rise,
 
 ### Texts (stage 3, the data)
 
-Four more sets, of runs on real tasks with real checkers, carry the texts of their pieces: `code`, `code-given`, `lean`, `lean-given`, from `runs/practice-<id>`. Written by `orchbench/viewer.py`; the page does not show the texts yet. The page's side is under "Runs on real tasks".
+Four more sets, of runs on real tasks with real checkers, carry the texts of their pieces: `code`, `code-given`, `lean`, `lean-given`, from `runs/practice-<id>`. Written by `orchbench/viewer.py`; shown by the panel `What it wrote` (next section).
 
 - **`data/sets.js`.** Every set is `{id, name, world, group, info}`. `group` is `"runs"` (`practice` and the four) or `"worlds"`. `info` is null but for the four: `{about: [sentence, …], more: [sentence, …], made: sentence, over_scores: sentence or null}`. `about` is shown as the card opens, `more` after a press, `over_scores` in all runs over the scores; all three come from `configs/set-notes.json`; the exporter fills in the task lengths, the number of runs and the budgets, counted from the run folder. `made` is the fixed sentence on who wrote the texts (`MADE` in the exporter). The order is `practice`, `code`, `code-given`, `lean`, `lean-given`, then the worlds.
 - **A TIMELINE of the four sets has two more fields,** at `tasks[<task>].runs[<setup>]` of the race file:
@@ -76,6 +76,29 @@ Four more sets, of runs on real tasks with real checkers, carry the texts of the
 - **Steps given.** A check names its step, so a call is drawn on the steps of all checks between it and the same agent's next call, also where the text did not change. A call cut short by the money, with no check after it, names no step. The `ok` of a visible `k` event there may be of one step, not of the whole answer.
 - `marks` is false in `code` (its checks call every piece `ok` and tell only whether the whole passes) and true in the other three.
 - A set without texts has no such fields and no such files.
+
+### The panel `What it wrote` (stage 3)
+
+Shows, for one lane, the text that stands for a step at the race's moment. In `viewer/js/texts.js`; `app.js` only gives it the lane and makes room. A lane has the button `What it wrote` only where its run has `texts`, so the seven other sets have none.
+
+- **Ways in.** The button of the lane: beside the lane's name on the big screen, under the map on the phone. Or a tap or click on a step of the map, up to 22 px from its middle, which opens the panel on that step (and try). A tap elsewhere on the map still opens the lane on the full screen on a phone. The panel offers all that the tap does.
+- **Where it opens.** On the step the lane's agent is at: the one its call works towards, else the one before it. With several workers at work, the first of their steps in the task's order. While no one is on a step (the manager plans), the step handed in last, or the first step. At the end of the run, the last step. Of three tries, the one handed in or outlined at the end, else the first. After that it stays on the step chosen, and the text follows the race's time.
+- **From top to bottom:** heading, the setup's name, `Close`; the fixed sentence on who made the text, from the set's `info.made`, in the dashed frame; `Try {k} of 3`; `Earlier step`, `Step {k} of {n}`, `Later step`; the version, the state and its mark; the text; `What this agent was first asked`, folded, which is the text of `asked` (the first call of the lane, so of the manager in its lane).
+- **Versions.** `Version {k} of {n} so far` counts the entries of `texts` up to the moment. The panel shows the one that stands, which is always the newest, so {k} and {n} are equal. A text that comes back counts again.
+- **The state in words** comes from the state of the step, not from the mark drawn. Each is the key's phrase for that state, with a capital:
+
+| State | Words |
+|---|---|
+| 1 | `A step that is right` |
+| 2 | `Passed the checks an agent sees, but wrong`; where the checks mark no step `Wrong, but no check has marked it` |
+| 3 | `Wrong, caught by a check` |
+| 4 | `Wrong, caught by the final check` |
+| 5 | `Right by itself, but a step it builds on is wrong or missing` |
+
+  The key has one line for 3 and 4, `wrong, caught by a check or the final check`; of one text it is known which. A step in state 3 has a dim ring on the map, and the sample beside the words is that ring; the words say more than the mark. Over all 960 runs, at and between all events, a text in state 1 or 5 is the task's own answer and one in state 2, 3 or 4 is not.
+- **Phone.** A sheet of at most 500 px on the play bar. The page goes to its top, the other two lanes step aside, and the lane read stands between the top bar and the sheet, as far as there is room. With the first prompt open the sheet reaches up to the top bar. A lane on the full screen gives that up and gets it back on closing. **Big screen:** beside the lanes, 42% of the width (370 to 560 px), over the captions and results, as the card is. Captions are not in view then, and on a phone are not read out either.
+- **It pauses nothing.** Another setup in the lane: the panel shows that one. Another race, another set, all runs or a card opened: it closes. If the texts file does not load: `The texts could not be loaded.` and `Try again`; the race goes on.
+- **Keyboard and screen readers.** A named region, not a dialog: the race goes on and its controls must stay in reach, so Tab leaves the panel for the play bar and the top bar. On a phone what lies under the sheet is out of reach until it closes. The focus goes to the heading on opening and back to the lane's button on `Close` or Escape; Escape closes an open note first, then the panel, then a full screen lane. Both blocks can be focused, and there the left and right arrows move the text instead of the race. At the first and last step the button stays focusable and says that it is off. Only `Step {k} of {n}` is read out by itself, and it changes only when the reader moves; the version and the state are there to be read, not announced. Nothing in the panel is animated.
 
 ### What each mark means
 
@@ -110,7 +133,8 @@ The log holds a call's cost once, at its end. While a call is running, the dolla
 - Outcomes: `Finished`, `Handed in a wrong answer`, `Out of money`. Setups: `Single agent`, `Manager + workers`, `Three separate tries`, `Manager + cheap workers`, and in one world `Single agent, clears its memory`. Kinds of task, where they are chosen: `Loose`, `Tight`.
 - Worlds, as named on screen: `Plain`, `Long conversations tire`, `Agents get stuck`, `Shared blind spots`, `Hard to choose`, `Slips add up`.
 - The chooser: `Runs`; its headings `Recorded runs`, `Practice worlds`. Sets of runs on real tasks: `Coding tasks`, `Coding tasks, steps given`, `Lean proofs`, `Lean proofs, steps given`. The buttons of a card: `About these runs`, `More about these runs`; of a world `About this world`, `More about this world`.
-- On the card of runs on real tasks, from the data: `No model wrote this. A simulated agent hands in the task's own answer for a step, or one of the wrong versions made with the task.`
+- The panel of texts: `What it wrote` (button and heading), `Step {k} of {n}`, `Try {k} of 3`, `Version {k} of {n} so far`, `Nothing handed in for this step yet.`, `What this agent was first asked`, `Earlier step`, `Later step`, `Close`, `The texts could not be loaded.`, `Try again`.
+- On the card of runs on real tasks and in the panel, from the data: `No model wrote this. A simulated agent hands in the task's own answer for a step, or one of the wrong versions made with the task.`
 - Every world, on its card and in all runs: `We set this world up to produce this pattern. It shows what the benchmark can see, not how real agents behave.`
 - Over the sentences of `beside`: `Also follows from our settings:`
 - What we planted always starts with `We set this up so that` and says `should`:

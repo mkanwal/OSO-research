@@ -669,7 +669,7 @@ async function access(browser, size) {
   };
   // `panel` is one that is open: Tab goes through it first, and it closes when the way leads under it, so what is in it is noted before.
   const look = async (where, panel) => {
-    const inPanel = panel ? await page.locator(`${panel} button`).evaluateAll((all) => all.map((e) => e.id || e.textContent)) : [];
+    const inPanel = panel ? await page.locator(`${panel} button`).evaluateAll((all) => all.filter((e) => e.checkVisibility()).map((e) => e.id || e.textContent)) : [];
     if (panel) check(`there are controls in it, ${where}`, inPanel.length > 0);
     const texts = await faint(), low = texts.filter(([, r]) => r < 4.5);
     check(`every text has a contrast of at least 4.5, ${where} (${texts.length} texts, least ${Math.min(...texts.map((x) => x[1])).toFixed(1)})`, texts.length > 8 && low.length === 0, low);

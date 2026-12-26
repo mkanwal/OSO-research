@@ -31,7 +31,7 @@ A team keeps its colour everywhere within a set, and the three main setups keep 
 - Lightness band: fails. The validator wants dark-mode colours between 0.48 and 0.70 lightness; ours are 0.71 to 0.82. Kept on purpose: the three colours are the ones on the mockup the client chose, they glow by design, and they sit within a narrow band of each other, so no team outweighs another. PM's call, open to the client.
 - The fourth colour was first a green, `#9be37a`. It failed colour-blind separation from the amber (4.9), so it was replaced by the violet above before the page was sent.
 
-**Type:** labels and numbers in `Chakra Petch`; captions and anything longer than a label in `IBM Plex Sans` at 15 px or more (the card noted small text is harder to read in this look); numbers with `font-variant-numeric: tabular-nums`.
+**Type:** labels and numbers in `Chakra Petch`; captions and anything longer than a label in `IBM Plex Sans` at 15 px or more (the card noted small text is harder to read in this look); numbers with `font-variant-numeric: tabular-nums`. One exception to the 15 px (stage 3, 2026-12-25): code, proofs and the first prompt, in the panel `What it wrote`, are set in `IBM Plex Mono` (400) at 14 px, in `--ink`, never wrapped, in a block that scrolls inside itself. No syntax colours. The words around the block keep to 15 px or more.
 
 **Marks:** a step is a small disc, dim ring when unsolved, lit in the team's colour when right; a thin red ring means it passed the checks an agent can see but is wrong; a cross means it broke at the final check. An agent is a bright light, hollow while its answer is being checked. Glow is additive and only on lit or moving things.
 
