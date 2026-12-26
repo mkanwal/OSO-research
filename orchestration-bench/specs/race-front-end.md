@@ -1,6 +1,6 @@
 # The race: a front end for watching recorded runs
 
-**Status:** approved by the client 2026-12-25 ("yes, approve the design and start stage 1"). Stage 1 is built and with the client (section 11). Stage 2, the practice worlds, is built after his "Yes" of the same day (section 12). Stage 3 (coding and Lean runs) waits until he has seen stage 2.
+**Status:** approved by the client 2026-12-25 ("yes, approve the design and start stage 1"). Stage 1 is built and with the client (section 11). Stage 2, the practice worlds, is built after his "Yes" of the same day (section 12). Stage 3, the coding and Lean runs, is built after his "Yes" of 2026-12-25 to "Should I start stage 3 now?" (section 13).
 **Owners once approved:** Designer (look), UI/UX Engineer (screens), Storyteller (captions), Implementation Lead (data, checks every claim on screen).
 **Sources:** chat 2026-12-25 (idea, approach), cards `race-look-1` (look, screen, captions).
 
@@ -256,4 +256,82 @@ Working choices with no effect on the product (which builder ran when, how brief
 - Numbers and texts against the run folders and settings, all seven sets: at the end of every race and in all runs, 53,301 values, 0 mismatches, all 3,360 runs seen; during races, 178,716 values, 0 mismatches. Each script was shown to fail on copies of the page with one thing changed (a number, a card sentence, a short-task count, a checker's pick line, an added sentence, a heading, a shown choice).
 - Reviews: one per task (two tasks after one fix round each, one after a text fix), a review of the whole branch on the most capable model (no Critical; four Important, all fixed in one round), and a re-check of that round (all addressed). The whole-branch reviewer's own comparison of three worlds with `scores.json` and `results.jsonl`: 568 values, 0 differences.
 - Nothing outside `orchestration-bench/` changed; the scoring and harness files are untouched; no real model was used.
+
+## 13. As built: stage 3, the coding and Lean runs (2026-12-26)
+
+The page: https://claude.ai/artifact/4e7AigzPPNzfVdDjU1QtXd (private to the client; the same page as stages 1 and 2). It now holds eleven sets of runs, chosen with `Runs` in two groups: `Recorded runs` (`Practice run`, `Coding tasks`, `Coding tasks, steps given`, `Lean proofs`, `Lean proofs, steps given`) and `Practice worlds` (the six worlds). 4,320 runs, 230 files, about 16 MB.
+
+### What the four new sets show
+
+- **What they are.** 240 runs each (three setups, budgets $0.15 and $0.50, loose and tight, 3 to 9 steps, five tasks per level) on real tasks with real checkers: Python run in a sandbox on shown examples and hidden inputs; Lean 4 with our checker and a second kernel. The agents are simulated: a simulated agent hands in the task's own answer for a step, or one of the wrong versions made with the task. No model wrote anything.
+- **A card** (`About these runs`): what the set is, how its runs were made, the fixed sentence `No model wrote this. A simulated agent hands in the task's own answer for a step, or one of the wrong versions made with the task.`, more behind `More about these runs`. In the two steps-given sets the card's first view says that the agents were told the steps and that the set is for diagnosis; the same sentence stands above the scores in all runs.
+- **The panel `What it wrote`** (a button on each lane, or a tap on a step): the text that stood for one step of that lane at the race's moment, with `Step {k} of {n}`, `Try {k} of 3` in the three tries, `Version {k}`, what state the step is in, and what the agent (in a manager's lane: the manager) was first asked. The step shown has a thin white ring on the lane's map. The fixed sentence stands in the panel at all times.
+- **A new mark:** a piece that is the task's own answer but that the final check does not count, because a step it builds on is wrong or missing (`right by itself, but a step it builds on is wrong or missing`). 357 steps in 147 runs end this way (Coding tasks 268 in 95, steps given 72 in 40, Lean proofs none, Lean steps given 17 in 12).
+- **In all runs, in all eleven sets:** the scoring's own line `Are the tasks sound?` with its answer word for word. Where the scoring says `does not fall: do not trust: …` (tight, $0.50, in both coding sets) the line carries a warning sign.
+
+### Decisions the PM took during the build, on the client's behalf
+
+In the order taken. Each can be reversed; the cost if it is wrong is given.
+
+1. **Code and proofs are set in IBM Plex Mono at 14 px,** an exception to the 15 px rule for reading text; the block scrolls sideways inside itself. A piece's lines are long and a phone is 390 px wide. Cost if wrong: small code on a phone.
+2. **The chooser's label is `Runs`, with two headed groups** (was `World`). Coding and Lean runs are not worlds. Cost: a label the client saw in stage 2 changes.
+3. **The two steps-given folders are sets of their own.** The client kept the diagnosis set (chat 2026-12-24). Cost: two more entries in the chooser.
+4. **The panel shows the version standing at the race's time; there are no buttons to page through versions.** Moving the race's time does that. Cost if wrong: one more control later.
+5. **The panel shows the lane's first prompt.** A piece cannot be read without the task. Cost: one more block in the panel.
+6. **No syntax colouring.** No library, no build step. Cost: plainer code.
+7. **In the four new sets a piece that a visible check passes counts as right during the race when its text is the task's own answer.** The checkers there do not say which pieces are right in the checks an agent can see; stage 1's rule would have shown right pieces as wrong 14,982 times. Cost if wrong: the count of right steps can fall when a team's run ends (in Coding tasks in 77 of 240 lanes, by up to 8 of 9), which a sentence behind `More about these runs` explains. The rule holds for simulated agents only; real models will need another.
+8. **The new mark and its words** (above), so that a correct piece is never called wrong and the count of right steps stays the scoring's. Cost: one more line in the key of the sets that can show it.
+9. **The scoring's line on whether the tasks are sound is shown in all runs of every set, word for word.** The page must not say less than the report where the report warns. Cost: the seven older sets gain a line.
+10. **Which sentence of a set's card stands where** (first view, behind More, above the scores) **is set in `configs/set-notes.json`,** never in the page's code. Cost: none.
+11. **`Every level has {n} runs of each setup.` / `Levels have different numbers of runs.`** is a sentence of the page, chosen from the counts in the data. Cost: one sentence in page code.
+12. **The version line reads `Version {k}`** (the plan had `Version {k} of {n} so far`; k always equals n, and "of n" suggests earlier versions can be opened). Cost: none seen.
+13. **New fixed words for states the plan did not name:** `Loading the text.`, `The texts could not be loaded.`, `Try again`, `Wrong, caught by a check`, `Wrong, caught by the final check`, `Nothing was handed in for this step.` (once the lane has ended; before that `Nothing handed in for this step yet.`), `What the manager was first asked` (in a manager's lane). Cost: words to change.
+14. **In a try that no final check judged, a piece that builds on a wrong or missing step gets the new mark when the lane ends, and the try's count leaves it out.** Task 5's checks found that such tries kept their last marks: in 10 tries in 8 coding runs the try's count was too high (for example "4 steps right" where the true count was 0). It changes 23 pieces in 16 tries (Coding tasks 21, steps given 2). For these tries the mark is our own derivation from the task's dependencies, not a checker's word; on the coding tasks it agrees with every recorded final check. Cost if wrong: in Lean, steps given, the real checker counted a piece over a wrong step in one judged run, so the rule could undercount an unjudged Lean try; none exists today.
+15. **The `do not trust` line has a warning look** (a sign, heavier weight, a red rule; never colour alone), set by a flag from the scoring output by the scoring's own rule. Cost: a look to tone down.
+16. **The step the panel shows has a thin white ring on the map.** Cost: one more mark; the panel's step line explains it, the key does not.
+17. **On a low screen (a phone on its side) the panel's heading, `Close` and the fixed sentence stay in place while the rest scrolls.** The plan requires the sentence in view wherever a piece's text is shown. Cost: less room for the text there.
+18. **Stage 2's three weak points were closed in this stage:** in every set the caption that an answer passed now comes before the caption of how the lane ended (16 captions read backwards before); the red ring sentence begins `In a race, a red ring on a step here means only …`; Hard to choose at 1200×800 has a `More below` tab.
+19. **The full screen lane has its own button in the four new sets** (a tap on the map opens the panel there). Cost: a sign without visible words (it has a title and a spoken name).
+20. **The independent checks were extended to every set and to every text the panel can show,** with a new script for the texts. Cost: about 25 minutes of machine time per full check.
+
+Working choices with no effect on the product are in the board log.
+
+### What changed in the seven sets the client has already seen
+
+- The header's control is `Runs`, with the groups `Recorded runs` and `Practice worlds`.
+- In all runs: the line `Are the tasks sound?` with the scoring's answer, and under the lights `Every level has {n} runs of each setup.` or `Levels have different numbers of runs.`
+- In every set the caption that an answer passed comes before the caption of how the lane ended, where both fall at the same moment.
+- The red ring sentence on the Hard to choose card is plainer.
+- On the phone a failed load's message no longer covers Play; in `Practice run`, loose, $0.50 at 1200×800 the last verdict no longer sits under the bar; after a choice of kind or money in all runs the page no longer jumps.
+
+### Left for later
+
+- **Sideways phones under 844 px wide:** in the three tries the panel opens with about one line of the text in view, and a swipe that starts on the code moves it only inside its small window. Everything is reachable. The browser check for "3 lines on opening" skips those sizes for every lane, not only the three tries.
+- **Where no map fits above the panel** (360×640, a phone on its side, the first prompt open on a phone) the white ring is not seen.
+- **On the phone the open panel hides** the captions, the outcome words and the money.
+- **A texts file that fails to load at the race's start is silent** until a step has a text; reopening the panel tries again.
+- **In the sets with hidden steps the first prompt says the split is up to the agent,** while the pieces shown are the task's own steps; the reason is behind `More about these runs` and in the fixed sentence.
+- **`No model wrote this.` on a card** has nothing to point at there (the words were fixed by the plan).
+- **In Hard to choose at 1200×800** the `More below` tab covers a small part of the one visible row of lights and looks pressable.
+- **The checks during a race** read 12 moments per lane from what the page reports it drew; whether there was room for a "passed" caption is judged from the page's marks; in the seven older sets states between the last moment read and the end go unread there (the end-of-race check reads the end).
+- **Code:** `orchbench/viewer.py`'s timeline function is long and nested; a call with no check takes the step of the next call's check (does not occur in the recorded runs); `viewer/js/core.js:16` picks a file's prefix by the number of key parts.
+- **Not tried at all:** the page inside claude.ai on a real phone, real touch, a screen reader, browsers other than Chromium.
+
+### Checks on the page as sent (2026-12-26, PM's own run on commit `10efa42` after the last fix)
+
+The page was built from commit `10efa42` with the eleven-set command of `CLAUDE.md` section 5 (4,320 runs, 230 files, 16,249,592 bytes, no file over 1 MB) and every check of that section was run on that build:
+
+| Check | Result |
+|---|---|
+| Exporter's and worlds' tests | 84 passed |
+| The page's unit tests | 103 passed |
+| The page in a browser, phone and big screen, every set (`browser.js`) | 4,256 checks, all passed |
+| End of race and all runs against the run folders (`numbers.js`) | 80,229 values (practice run 36,049; worlds 26,540; the four new sets 17,640), 0 mismatches |
+| During races against the logs (`mid.js`) | 285,402 values (seven older sets 222,794; the four new sets 62,608), 0 mismatches |
+| Every text the panel shows against the logs and `texts/` (`texts.js`) | 494,366 values (coding sets 246,250; Lean sets 248,116), 0 mismatches |
+
+- A value in `texts.js` is one part of one reading of the panel (about nine parts per reading), so the 494,366 values are about 55,000 readings.
+- The builders showed each new check failing on a copy of the page with the thing it guards broken (17 broken copies in Task 5, more in each fix round); the reviewers made broken copies of their own. These were not repeated in the PM's run.
+- Nothing outside `orchestration-bench/` changed in this stage.
+- The whole-stage review (most capable model) found nothing critical and nothing false on screen; its three important findings and six of its small ones were fixed in one wave and re-checked on the page; two small points found by that re-check are under "Left for later" (sideways phones).
 
