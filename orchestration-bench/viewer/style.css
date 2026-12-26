@@ -5,6 +5,7 @@
   --t1: #5ad1ff; --t2: #ffb347; --t3: #ff6fae; --t4: #a78bfa;
   --label: 'Chakra Petch', ui-sans-serif, system-ui, sans-serif;
   --text: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
   --edge: 16px;
 }
 * { box-sizing: border-box; margin: 0; }
@@ -102,7 +103,10 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 
 .lane { position: relative; border-top: 1px solid var(--line); display: flex; flex-direction: column; }
 .lane header, .lane footer { position: relative; z-index: 1; pointer-events: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 var(--edge); }
-.lane header > button, .lane header > select { pointer-events: auto; }
+.lane :is(header, footer) > button, .lane header > select { pointer-events: auto; }
+.lane .wrote { flex: none; border: 1px solid var(--line); background: var(--bg); }
+.lane .wrote[aria-expanded="true"] { border-color: var(--team); }
+.lane header:has(.wrote) .count { margin-left: auto; }
 .who {
   color: var(--team); font-size: 17px; font-weight: 600; padding: 0 22px 0 0; flex: none;
   background: linear-gradient(45deg, transparent 50%, var(--team) 50%) right 9px center / 5px 5px no-repeat,
@@ -127,6 +131,38 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 .no-run .open { pointer-events: none; visibility: hidden; }
 .close, .sim { display: none; }
 .nearest, #more button { border: 1px solid var(--line); background: var(--bg); }
+
+/* What an agent handed in for a step. Who made the text stands in the dashed frame, as on the card, and stays while the rest scrolls. */
+#wrote { background: var(--bg); padding: 0 var(--edge) 8px; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; font: 400 15px/1.35 var(--text); }
+#wrote > * { flex: none; }
+#wrote header > div { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 12px; padding-block: 4px; }
+#wrote-title, #wrote-who { grid-column: 1; }
+#wrote h2 { font: 600 20px/1.2 var(--label); }
+#wrote h3 { font: inherit; }
+#wrote-who { font: 600 16px/1.2 var(--label); }
+#wrote button { font: 500 15px/1.35 var(--label); }
+#wrote :is(#wrote-close, #wrote-steps button, #wrote-again, #wrote-asked) { border: 1px solid var(--line); background: var(--bg); }
+#wrote #wrote-close { grid-area: 1 / 2 / span 2; }
+#wrote-made { border: 1px dashed var(--dim); border-radius: 4px; padding: 5px 10px; font-weight: 500; line-height: 1.3; }
+#wrote-steps { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+#wrote-step { font: 600 16px/1.2 var(--label); }
+#wrote-steps [aria-disabled="true"] { color: var(--dim); cursor: default; }
+#wrote-about { display: flex; align-items: center; gap: 6px; min-height: 52px; padding-block: 4px; }
+#wrote-mark { flex: none; width: 32px; height: 32px; margin-left: -6px; }
+#wrote-version { display: block; color: var(--dim); }
+#wrote-state { display: block; font-weight: 500; }
+#wrote-none { flex: 1 0 auto; padding-block: 16px; color: var(--dim); }
+#wrote pre { font: 400 14px/1.45 var(--mono); tab-size: 4; white-space: pre; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 4px; padding: 8px 10px; scrollbar-width: thin; scrollbar-color: var(--dim) transparent; }
+#wrote pre:focus-visible { outline-offset: -2px; }
+#wrote #wrote-text { flex: 1 1 0; min-height: 120px; }
+#wrote-failed { flex: 1 0 auto; padding-block: 8px; }
+#wrote-again { margin-top: 8px; }
+#wrote-first { margin-top: 8px; }
+#wrote-asked { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; }
+#wrote-asked::after { content: ''; width: 7px; height: 7px; margin: -4px 4px 0 auto; border: solid var(--ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+#wrote-asked[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+#wrote.unfolded #wrote-first { flex: 1 1 0; min-height: 172px; display: flex; flex-direction: column; }
+#wrote #wrote-prompt { flex: 1; min-height: 0; margin-top: 6px; }
 
 #side { border-top: 1px solid var(--line); padding: 5px var(--edge) 0; }
 #caption { position: relative; font: 400 16px/1.35 var(--text); min-height: 87px; }   /* four lines, the longest ending, so that nothing below moves */
@@ -170,7 +206,7 @@ p.badge { display: grid; place-items: center; border-style: solid; }       /* re
 
 @media (hover: hover) {
   #worlds button:hover { background: var(--line); }
-  .seg button:hover, #about-world:hover, #card button:hover, #more button:not(:disabled):hover, #marks:hover, #marks-close:hover { color: var(--ink); border-color: var(--dim); }
+  .seg button:hover, #about-world:hover, #card button:hover, #more button:not(:disabled):hover, #marks:hover, #marks-close:hover, .lane .wrote:hover, #wrote-close:hover, #wrote-steps button:not([aria-disabled="true"]):hover, #wrote-again:hover, #wrote-asked:hover { color: var(--ink); border-color: var(--dim); }
 }
 
 /* All runs: a row of lights for each setup over one axis of levels, the scores under them on the same axis. */
@@ -269,6 +305,14 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #marks-note { position: absolute; inset: auto 0 100%; max-height: calc(100dvh - 57px); border-block: 1px solid var(--dim); border-bottom-color: var(--line); }     /* on the play bar, over the lanes while it is open */
   .lane.focus { position: fixed; inset: 0; z-index: 3; background: var(--bg); border: 0; padding-bottom: 60px; }
   .over .left { display: none; }
+  .real-tasks .lane footer { min-height: 48px; align-items: center; padding-bottom: 4px; }      /* it has the button of the panel */
+  .lane.over .wrote { margin-left: auto; }
+  /* The panel: a sheet on the play bar, under the top bar and as much of its lane as there is room for. */
+  body.reading-text { overflow: hidden; }
+  .reading-text .lane:not(.read) { display: none; }
+  .reading-text #transport { position: fixed; inset: auto 0 0; z-index: 4; height: 56px; }
+  #wrote { position: fixed; inset: auto 0 56px; z-index: 2; height: min(500px, 100dvh - 56px - var(--top, 0px)); border-top: 1px solid var(--dim); }
+  #wrote.unfolded { height: calc(100dvh - 56px - var(--top, 0px)); }
   .lane.focus header { padding-block: 8px; flex-wrap: wrap; }
   .lane.focus .sim { display: block; pointer-events: auto; }
   .lane.focus .close { display: block; border: 1px solid var(--line); }
@@ -294,6 +338,8 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #field-bar { display: contents; }
   #picked button { flex: 0 1 auto; }
 }
+
+@media (min-height: 560px) { #wrote header { position: sticky; top: 0; z-index: 1; background: var(--bg); } }
 
 /* A phone held upright has room in the play bar for a short word alone. The spoken name starts with it; the rest is there without a size. */
 @media (max-width: 599.98px) {
@@ -364,6 +410,8 @@ html:has(.field) { scroll-padding-bottom: 96px; }        /* what the keyboard re
   #reading { display: contents; }
   #race:has(> #card:not([hidden])) { grid-template-columns: minmax(0, 1fr) 420px; }      /* the lanes give way, so that the card fits beside them */
   #card { grid-area: side; z-index: 2; border: 0; border-left: 1px solid var(--dim); padding: 14px var(--edge) 14px 22px; overflow: auto; font-size: 15px; }
+  #race:has(> #wrote:not([hidden])) { grid-template-columns: minmax(0, 1fr) clamp(370px, 42vw, 560px); }
+  #wrote { grid-area: side; z-index: 2; border-left: 1px solid var(--dim); padding: 6px var(--edge) 12px 22px; }
   #map-note { grid-area: side; align-self: end; padding: 0 var(--edge) 12px 23px; }
   #marks-note li + li { margin-top: 5px; }
   #marks { grid-area: reading; margin: 6px var(--edge) 6px 23px; }

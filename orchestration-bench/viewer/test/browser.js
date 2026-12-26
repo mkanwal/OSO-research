@@ -701,6 +701,12 @@ async function access(browser, size) {
     await page.click('#card-close');
     await page.evaluate(() => { const other = theIndex().setups[3]?.id, all = document.querySelectorAll('.lane select')[1]; if (other) { all.value = other; all.dispatchEvent(new Event('change')); } Race.app.seek(1); });
     await look(`${name}, at the end of a race`);
+    if (info) {
+      await page.locator('.lane .wrote').last().click();
+      await page.click('#wrote-asked');
+      await look(`${name}, with the panel of texts open`, '#wrote');
+      await page.keyboard.press('Escape');
+    }
     await page.click('#see-all');
     await page.waitForFunction(() => Race.app.state().field?.settled, null, { timeout: 5000 });
     if (await page.locator('#field-table').isHidden()) await page.click('#as-table');
@@ -1609,7 +1615,7 @@ async function realTasks(browser, size) {
   };
   const sets = (await page.evaluate(() => Race.get('sets'))).filter((s) => s.info);
   check('there are four sets of runs on real tasks, by name', JSON.stringify(sets.map((s) => s.name)) === JSON.stringify(REAL), sets.map((s) => s.name));
-  const code = ['index.html', 'js/core.js', 'js/app.js', 'js/state.js', 'js/draw.js', 'js/field.js', 'js/captions.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join();
+  const code = ['index.html', 'js/core.js', 'js/app.js', 'js/state.js', 'js/draw.js', 'js/field.js', 'js/captions.js', 'js/texts.js'].map((f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8')).join();
   const copied = sets.flatMap((s) => [s.name, s.info.made, ...s.info.about, ...s.info.more]).filter((x) => code.includes(x));
   check("nothing about them is written into the page's code", copied.length === 0, copied);
 
@@ -1697,6 +1703,206 @@ async function realTasks(browser, size) {
   await choose('Practice run');
   check('the practice run still has no card', !(await card.isVisible()) && !(await about.isVisible()));
   check('no errors in these sets', errors.length === 0, errors);
+  await context.close();
+}
+
+// The panel `What it wrote`: the text that stood for a step at the race's moment. What it must show is worked out here from
+// the data files; that those hold the run folder's texts is for the exporter's tests.
+async function wrote(browser, size) {
+  const { page, errors, context } = await open(browser, size, { reducedMotion: 'reduce' });
+  const phone = size.width < 900, panel = page.locator('#wrote'), button = (i) => page.locator('.lane .wrote').nth(i);
+  const text = (id) => page.locator(`#wrote-${id}`).textContent();
+  const press = (id) => page.locator(`#wrote-${id}`).evaluate((e) => e.click());         // the tests' own click waits for a button at its end
+  const focused = (selector) => page.evaluate((s) => document.activeElement.matches(s), selector);
+  const seek = (u) => page.evaluate((x) => Race.app.seek(x), u);
+  const race = async (set, kind, budget, steps, task) => {
+    await page.evaluate(async (a) => {
+      if (Race.app.state().set !== a[0]) await Race.app.set(a[0]);
+      if (!document.querySelector('#card').hidden) document.querySelector('#card-close').click();
+      await Race.app.open(...a.slice(1));
+      Race.app.pause();
+    }, [set, kind, budget, steps, task]);
+  };
+  const here = () => page.evaluate(() => {
+    const s = Race.app.state(), id = `${s.kind}|${s.budget}|${s.steps}`, { runs } = Race.get(`${s.set}|${id}`).tasks[s.task], { setup, scope, step } = s.wrote;
+    const t = s.u * Math.max(...s.lanes.map((l) => runs[l.setup]?.wall ?? 0)), so = runs[setup].texts[scope][step].filter(([when]) => when <= t);
+    const show = (q) => { const e = document.querySelector(`#wrote-${q}`); return e.checkVisibility() ? e.textContent : null; };
+    return { ...s.wrote, is: s.lanes.find((l) => l.setup === setup).steps[scope][step], count: so.length, due: so.length ? Race.get(`${s.set}|texts|${id}`)?.[so.at(-1)[1]] : null,
+      text: show('text'), version: show('version'), state: show('state'), none: show('none'), line: show('step'), asked: Race.get(`${s.set}|texts|${id}`)?.[runs[setup].asked], marks: theIndex().marks };
+  });
+  const SAYS = { 1: 'A step that is right', 3: 'Wrong, caught by a check', 4: 'Wrong, caught by the final check', 5: 'Right by itself, but a step it builds on is wrong or missing' };
+  const good = (h) => h.line.startsWith(`Step ${h.step + 1} of `) && (h.count === 0 ? h.none === 'Nothing handed in for this step yet.' && h.text === null && h.version === null && h.state === null
+    : h.none === null && h.due.length > 0 && h.text === h.due && h.version === `Version ${h.count} of ${h.count} so far`
+      && h.state === (SAYS[h.is] ?? (h.marks ? 'Passed the checks an agent sees, but wrong' : 'Wrong, but no check has marked it')));
+
+  await page.evaluate(() => Race.app.pause());
+  check('the practice run has no button for texts', (await page.locator('.lane .wrote:visible').count()) === 0);
+  for (const [set, task] of [['code', 2], ['lean', 0]]) {
+    await race(set, 'loose', '0.50', 9, task);
+    await seek(0.35);
+    const u = (await state(page)).u;
+    check(`${set}: each lane has the button`, (await page.locator('.lane .wrote:visible').count()) === 3);
+    for (let i = 0; i < 3; i++) {
+      await button(i).click();
+      await page.waitForFunction(() => document.querySelector('#wrote-prompt').textContent !== '');
+      const at = await here(), setup = (await state(page)).lanes[i].setup;
+      check(`${set}, lane ${i + 1}: it opens on the lane's own text, on its heading, and leaves the race where it was`, await panel.isVisible() && at.setup === setup && good(at) && await focused('#wrote-title')
+        && (await button(i).getAttribute('aria-expanded')) === 'true' && (await state(page)).u === u, at);
+      const fits = await page.evaluate(() => {
+        const box = (q) => document.querySelector(q).getBoundingClientRect(), made = document.querySelector('#wrote-made'), m = box('#wrote-made'), p = box('#wrote'), bar = box('#play'), pre = document.querySelector('#wrote-text');
+        const seen = (e, b) => [[b.left + 3, b.top + 3], [b.right - 3, b.bottom - 3]].every(([x, y]) => e.contains(document.elementFromPoint(x, y)));
+        return { made: seen(made, m) && document.querySelector('#wrote').scrollTop === 0, words: made.textContent === Race.get('sets').find((s) => s.id === Race.app.state().set).info.made, play: seen(document.querySelector('#play'), bar) || document.querySelector('#play').contains(document.elementFromPoint(bar.left + bar.width / 2, bar.top + bar.height / 2)),
+          top: p.top >= box('#top').bottom - 1 && box('#top').top >= 0, wide: [document.documentElement.scrollWidth, innerWidth], size: getComputedStyle(pre).fontSize, wrap: getComputedStyle(pre).whiteSpace, font: getComputedStyle(pre).fontFamily, inside: p.left >= 0 && p.right <= innerWidth && p.bottom <= innerHeight };
+      });
+      check(`${set}, lane ${i + 1}: the fixed sentence is in view, the top bar and Play are clear, and nothing scrolls sideways`, fits.made && fits.words && fits.play && fits.top && fits.inside && fits.wide[0] <= fits.wide[1] && fits.size === '14px' && fits.wrap === 'pre' && fits.font.includes('IBM Plex Mono'), fits);
+      const small = await page.evaluate(() => [...document.querySelectorAll('#wrote button')].filter((e) => e.checkVisibility()).map((e) => [e.id, e.getBoundingClientRect()]).filter(([, b]) => b.width < 44 || b.height < 44).map(([n]) => n));
+      check(`${set}, lane ${i + 1}: its controls are at least 44 px`, small.length === 0, small);
+      const tries = await page.locator('#wrote-tries button:visible').allTextContents();
+      check(`${set}, lane ${i + 1}: ${i === 2 ? 'the tries can be chosen' : 'there is no choice of a try'}`, JSON.stringify(tries) === JSON.stringify(i === 2 ? ['Try 1 of 3', 'Try 2 of 3', 'Try 3 of 3'] : []), tries);
+
+      for (let n = 0; n < 9; n++) await press('earlier');
+      const first = await text('step'), off = await page.locator('#wrote-earlier').getAttribute('aria-disabled'), way = [];
+      for (let n = 0; n < 9; n++) { way.push(await text('step')); await press('later'); }
+      check(`${set}, lane ${i + 1}: the steps go from the first to the last and stop there`, first === 'Step 1 of 9' && off === 'true' && way.join() === Array.from({ length: 9 }, (_, n) => `Step ${n + 1} of 9`).join()
+        && (await text('step')) === 'Step 9 of 9' && (await page.locator('#wrote-later').getAttribute('aria-disabled')) === 'true', [first, off, way]);
+      const wrong = [], counts = new Set(), states = new Set();
+      for (const k of i === 2 ? [0, 1, 2] : [0]) {
+        if (i === 2) await page.locator('#wrote-tries button').nth(k).click();
+        for (let n = 0; n < 9; n++) await press('earlier');
+        for (let n = 0; n < 9; n++) {
+          for (const x of [0, 0.2, 0.4, 0.6, 0.8, 1]) {
+            await seek(x);
+            const h = await here();
+            counts.add(h.count); states.add(h.is);
+            if (!good(h) || h.scope !== k || h.step !== n) wrong.push([x, h]);
+          }
+          await press('later');
+        }
+      }
+      check(`${set}, lane ${i + 1}: at every step and moment the text, its count and its state are those of that moment`, wrong.length === 0 && counts.has(0) && counts.has(1), wrong.slice(0, 2));
+      await press('asked');
+      const asked = await here(), blocks = await page.evaluate(() => {
+        const pre = document.querySelector('#wrote-prompt');
+        pre.scrollTo(1e5, 1e5);
+        return { open: document.querySelector('#wrote-asked').getAttribute('aria-expanded'), side: pre.scrollLeft > 0, down: pre.scrollTop > 0, text: pre.textContent, high: pre.clientHeight, page: [document.documentElement.scrollWidth, innerWidth], size: getComputedStyle(pre).fontSize };
+      });
+      check(`${set}, lane ${i + 1}: what the agent was first asked opens, and scrolls inside itself`, blocks.open === 'true' && blocks.side && blocks.down && blocks.high >= 100 && blocks.text === asked.asked && blocks.text.length > 500
+        && blocks.page[0] <= blocks.page[1] && blocks.size === '14px', { ...blocks, text: blocks.text.slice(0, 50) });
+      await page.click('#wrote-close');
+      check(`${set}, lane ${i + 1}: Close closes it, back to the lane's button`, !(await panel.isVisible()) && await button(i).evaluate((e) => e === document.activeElement) && (await button(i).getAttribute('aria-expanded')) === 'false'
+        && (await page.locator('[inert]').count()) === 0);
+      await seek(0.35);
+    }
+  }
+
+  // Where it opens: with the agent, at the end on the last step, and in the try that was handed in.
+  await race('code', 'loose', '0.15', 4, 1);
+  await button(0).click();
+  let h = await here();
+  check('at the start it is on the step the agent works on, with nothing handed in', h.step === (await page.evaluate(() => Race.get('code|loose|0.15|4').tasks['1'].runs.single.ev.find((e) => e[0] === 'c')[5][0])) && h.count === 0 && good(h), h);
+  await page.keyboard.press('Escape');
+  await seek(1);
+  await button(0).click();
+  h = await here();
+  check('at the end it is on the last step, here right by itself over a wrong one', h.step === 3 && h.is === 5 && good(h) && !/wrong version|not right/.test(h.state), h);
+  await page.keyboard.press('Escape');
+  check('Escape closes it, back to the button', !(await panel.isVisible()) && await button(0).evaluate((e) => e === document.activeElement));
+  await button(2).click();
+  h = await here();
+  const handed = await page.evaluate(() => { const r = Race.get('code|loose|0.15|4').tasks['1'].runs.best_of_3; return r.handed[0] ?? r.checker ?? 0; });
+  check('of the three tries it opens on the one the lane sets apart', h.scope === handed && (await page.locator('#wrote-tries [aria-pressed="true"]').textContent()) === `Try ${handed + 1} of 3`, [h, handed]);
+  await page.keyboard.press('Escape');
+
+  // A tap on a step, and a tap beside all steps.
+  await seek(0.6);
+  const spot = await page.evaluate(() => {
+    const e = document.querySelectorAll('.lane')[2].querySelector('.stage'), b = e.getBoundingClientRect(), edge = parseFloat(getComputedStyle(e.nextElementSibling).paddingLeft), s = Race.app.state();
+    const { copies } = Race.laneLayout('best_of', Race.get('code|loose|0.15|4').tasks['1'].nodes, b.width - 2 * edge, b.height), p = copies[1].points[2];
+    return { x: b.left + edge + p.x + 3, y: b.top + p.y + 3, far: [b.left + edge + (p.x + copies[1].points[3].x) / 2, b.top + p.y], setup: s.lanes[2].setup };
+  });
+  await page.mouse.click(spot.x, spot.y);
+  h = await page.evaluate(() => Race.app.state().wrote);
+  check('a tap on a step of the map opens the panel on it', JSON.stringify(h) === JSON.stringify({ setup: spot.setup, scope: 1, step: 2 }), h);
+  await page.keyboard.press('Escape');
+  await page.mouse.click(...spot.far);
+  check(phone ? 'a tap beside the steps opens the lane on the full screen, as before' : 'a click beside the steps does nothing', !(await panel.isVisible()) && (await page.locator('.lane.focus').count()) === (phone ? 1 : 0));
+  if (phone) {
+    await page.locator('.lane.focus .wrote').click();
+    check('from the full screen it opens over the lane, clear of the play bar', await panel.isVisible() && (await page.locator('.lane.focus').count()) === 0
+      && await page.evaluate(() => document.querySelector('#wrote').getBoundingClientRect().bottom <= document.querySelector('#transport').getBoundingClientRect().top + 1));
+    await page.keyboard.press('Escape');
+    check('and closes back to it', (await page.locator('.lane.focus').count()) === 1 && await page.evaluate(() => document.activeElement.matches('.lane.focus .wrote')));
+    await page.keyboard.press('Escape');
+    check('the next Escape leaves the full screen', (await page.locator('.lane.focus').count()) === 0);
+  }
+
+  // By keyboard alone; the way goes on to the controls of the race, and nothing reached is covered.
+  await seek(1);
+  await button(0).focus();
+  await page.keyboard.press('Enter');
+  const stops = [], under = [];
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    const at = await page.evaluate(async () => {
+      await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+      const e = document.activeElement, b = e.getBoundingClientRect(), y = (Math.max(b.top, 0) + Math.min(b.bottom, innerHeight)) / 2;
+      return e === document.body ? null : { name: e.id || e.value || e.className, clear: e.contains(document.elementFromPoint((b.left + b.right) / 2, y)) };
+    });
+    if (!at) break;
+    stops.push(at.name);
+    if (!at.clear) under.push(at.name);
+  }
+  check('Tab goes through the panel and on to Play', stops.slice(0, 5).join(' ') === 'wrote-close wrote-earlier wrote-later wrote-text wrote-asked' && stops.includes('play') && stops.includes('timeline'), stops);
+  check('nothing that Tab reaches is under the panel', under.length === 0, under);
+  await page.focus('#wrote-later');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  check('Enter moves a step', (await text('step')) === 'Step 3 of 4' && good(await here()) && await focused('#wrote-earlier'));
+  await page.focus('#wrote-text');
+  const before = (await state(page)).u;
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(200);
+  check('in the text the arrows move the text, not the race', (await state(page)).u === before);
+  const quiet = await page.evaluate(() => [...document.querySelectorAll('#wrote [aria-live], #wrote [role="alert"]')].map((e) => e.id).join());
+  check('only the number of the step is read out by itself', quiet === 'wrote-step', quiet);
+
+  // It never keeps the text of another run.
+  await page.keyboard.press('Escape');
+  await button(0).click();
+  const [mine, other] = await page.evaluate(() => Race.app.state().lanes.map((l) => l.setup));
+  await page.evaluate((x) => { const e = document.querySelector('.lane .who'); e.value = x; e.dispatchEvent(new Event('change')); }, other);
+  h = await here();
+  check('another setup in the lane: its text and its name', h.setup === other && other !== mine && good(h) && (await text('who')) === SETUPS[other], h);
+  await page.evaluate(() => Race.app.open('loose', '0.15', 6));
+  check('another race closes it', !(await panel.isVisible()) && (await state(page)).wrote === null && (await page.locator('[inert]').count()) === 0);
+  await button(0).click();
+  await page.evaluate(() => Race.app.set('practice'));
+  check('another set closes it, and has no button', !(await panel.isVisible()) && (await page.locator('.lane .wrote:visible').count()) === 0);
+  for (const id of await page.evaluate(() => Race.get('sets').filter((s) => !s.info).map((s) => s.id))) {
+    await page.evaluate((x) => Race.app.set(x), id);
+    if ((await page.locator('.lane .wrote:visible').count()) !== 0) check(`${id}: no button for texts`, false);
+  }
+  check('no set without texts has the button', true);
+  check('no errors around the panel', errors.length === 0, errors);
+
+  // The texts file does not load.
+  await race('lean', 'tight', '0.15', 4);
+  await seek(1);
+  let blocked = true;
+  await page.route(/texts-tight-0\.15-4\.js/, (route) => (blocked ? route.abort() : route.continue()));
+  await button(0).click();
+  await page.locator('#wrote-failed').waitFor({ state: 'visible' });
+  check('a texts file that does not load is told in words', (await page.locator('#wrote-failed p').innerText()) === 'The texts could not be loaded.' && !(await page.locator('#wrote-text').isVisible()) && !(await page.locator('#problem').isVisible()));
+  await seek(0);
+  await page.click('#play');
+  await page.waitForFunction(() => Race.app.state().u > 0.01);
+  check('and the race goes on', (await state(page)).playing && await page.locator('#wrote-failed').isVisible());
+  await page.evaluate(() => { Race.app.pause(); Race.app.seek(1); });
+  blocked = false;
+  await page.click('#wrote-again');
+  await page.locator('#wrote-failed').waitFor({ state: 'hidden' });
+  h = await here();
+  check('"Try again" brings them', good(h) && h.text.length > 0 && await focused('#wrote-title'), h);
   await context.close();
 }
 
@@ -2043,7 +2249,7 @@ async function small(browser) {
   try {
     for (const size of SCREENS) {
       screen = `${size.width} px`;
-      for (const part of [race, honesty, key, unmarked, rests, noIndex, access, captions, allRuns, planted, worlds, realTasks, keyboard]) if (!parts || parts.includes(part.name)) await part(browser, size);
+      for (const part of [race, honesty, key, unmarked, rests, noIndex, access, captions, allRuns, planted, worlds, realTasks, wrote, keyboard]) if (!parts || parts.includes(part.name)) await part(browser, size);
     }
     for (const part of [wayOut, uncovered, small]) if (!parts || parts.includes(part.name)) await part(browser);
     console.log(parts ? `the checks of ${parts.join(', ')} passed` : 'all checks passed');

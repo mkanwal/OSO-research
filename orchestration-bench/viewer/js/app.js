@@ -1,5 +1,5 @@
 // The race view: controls, the playback clock, and keeping the page in step with Race.stateAt; the way between the
-// race and all runs (field.js); and the choice of the set of runs shown, with the card of a world or of runs on real tasks.
+// race and all runs (field.js); the way into the panel of texts (texts.js); and the choice of the set of runs shown, with the card of a world or of runs on real tasks.
 (() => {
   const NAMES = {
     single: 'Single agent', manager: 'Manager + workers', best_of_3: 'Three separate tries',
@@ -34,6 +34,7 @@
   let wall = 1, seconds = 30, after = AFTERGLOW;
   let lanes = [], asked = 0, frame = 0, before = 0;
   let all = null;                           // the view of all runs
+  let texts = null;                         // the panel `What it wrote`
   let view = 'race', left = null;           // left: how the race was when all runs were opened
   let captions = [];                        // of the lanes and the task now shown
   let told = -Infinity;                     // when the lanes were last put in words
@@ -59,9 +60,11 @@
       canvas.setAttribute('aria-hidden', 'true');
       Object.assign(canvas.style, { top: `${-SPILL}px`, height: `calc(100% + ${2 * SPILL}px)` });
       const open = make('button', { type: 'button', className: 'open', disabled: !phone.matches }, canvas);
+      const wrote = make('button', { type: 'button', className: 'wrote', textContent: 'What it wrote', hidden: true, ariaExpanded: 'false' });
+      wrote.setAttribute('aria-controls', 'wrote');
       const show = make('button', { type: 'button', className: 'nearest', textContent: 'Show a task all three ran' });
       const lane = {
-        setup: setup.id, choice, close, canvas, open, show,
+        setup: setup.id, choice, close, canvas, open, show, wrote,
         // the count, the outcome and the warning are part of `story`, the lane in words for a screen reader
         count: make('p', { className: 'count', ariaHidden: 'true' }), words: make('p', { className: 'words', ariaHidden: 'true' }),
         story: make('p', { className: 'spoken story' }), left: make('p', { className: 'left' }),
@@ -78,16 +81,68 @@
       choice.addEventListener('change', () => swap(lane, choice.value));
       open.addEventListener('click', () => focusLane(lane));
       close.addEventListener('click', () => focusLane(null));
+      wrote.addEventListener('click', () => (texts.on(lane) ? texts.close(true) : texts.open(lane)));
+      // before the button that opens the lane on the full screen hears of a tap; a press of a key has no place
+      lane.stage.addEventListener('click', (e) => {
+        const step = e.detail > 0 && stepUnder(lane, e);
+        if (step) { e.stopPropagation(); texts.open(lane, step); }
+      }, true);
+      lane.stage.addEventListener('pointermove', (e) => { lane.stage.style.cursor = stepUnder(lane, e) ? 'pointer' : ''; });
       show.addEventListener('click', () => { focusLane(null); app.open(now.kind, now.budget, now.steps, nearest()); });
       lane.watcher = new ResizeObserver(() => { measure(lane); draw(); });
       lane.watcher.observe(lane.stage);
       $('lanes').append(lane.el);
+      placeWrote(lane);
       return lane;
     });
     lanes.forEach(name);
   }
 
+  // The button of the panel: beside the lane's name, or on the phone, which has no room there, under the map.
+  function placeWrote({ wrote, choice, left }) { (phone.matches ? left : choice).after(wrote); }
+
+  // The step whose text a tap on a lane's map opens, or null: only where the run has texts.
+  function stepUnder(lane, { clientX, clientY }) {
+    if (!race?.runs[lane.setup]?.texts) return null;
+    const box = lane.stage.getBoundingClientRect();
+    return Race.texts.hit(lane.layout, clientX - box.left - lane.edge, clientY - box.top);
+  }
+
+  // What the panel shows of a lane, or null.
+  function readable(lane) {
+    const timeline = race?.runs[lane.setup];
+    return timeline?.texts ? {
+      name: NAMES[lane.setup] ?? lane.setup, team: lane.team, timeline, state: stateOf(lane), t: now.u * wall,
+      marks: index.marks, made: shown().info.made, file: `${now.set}|texts|${key()}`,
+    } : null;
+  }
+
+  // Makes room for the panel. On the phone it takes the place of all but the top bar, this lane and the play bar; a lane
+  // on the full screen gives that up until the panel closes. Returns what puts it all back.
+  function enterTexts(lane) {
+    const small = phone.matches, full = lane.el.classList.contains('focus');
+    closeNote();
+    if (!$('card').hidden) showCard(false);
+    focusLane(null);
+    const y = scrollY, under = ['side', 'reading', 'choose'];
+    if (small) {
+      lane.el.classList.add('read');
+      document.body.classList.add('reading-text');
+      for (const id of under) $(id).inert = true;
+      scrollTo(0, 0);
+    }
+    return (back) => {
+      if (!small) return;
+      lane.el.classList.remove('read');
+      document.body.classList.remove('reading-text');
+      for (const id of under) $(id).inert = false;
+      scrollTo(0, y);
+      if (full && back) focusLane(lane);
+    };
+  }
+
   function dropLanes() {
+    texts.close();
     $('badge').after($('badge-note'));      // it may lie in a lane, after that lane's badge
     lanes.forEach((l) => l.watcher.disconnect());
     lanes = [];
@@ -105,6 +160,7 @@
     lane.el.setAttribute('aria-label', lane.row.name.textContent);
     told = -Infinity;
     lane.open.setAttribute('aria-label', `Show ${lane.row.name.textContent} on the full screen`);
+    lane.wrote.setAttribute('aria-label', `What it wrote: ${lane.row.name.textContent}`);
     lane.layout = null;
   }
 
@@ -233,6 +289,7 @@
     lane.el.classList.toggle('bad', bad);
     lane.el.classList.toggle('no-run', state.missing);
     lane.missing.hidden = !state.missing;
+    lane.wrote.hidden = !timeline?.texts;
     lane.show.hidden = nearest() === null || nearest() === now.task;
     set(lane.count, state.missing ? '' : `${tries && !state.over ? 'Best try: ' : ''}${state.right} of ${steps}${tries && !state.over ? '' : ' steps'}`);
     set(lane.words, state.missing ? '' : state.words || Race.warning(fx));
@@ -256,13 +313,14 @@
     if (lane.w > 0 && lane.h > 0) fitCanvas(lane);
     lane.drawn = null;
     lane.el.classList.remove('over', 'bad', 'no-run');
-    lane.missing.hidden = true;
+    lane.missing.hidden = lane.wrote.hidden = true;
     lane.row.result.classList.remove('bad');
     for (const el of [lane.count, lane.words, lane.left, lane.row.result, lane.row.money]) set(el, '');
   }
 
   function draw() {
     lanes.forEach(race ? drawLane : clear);
+    texts?.show();
     say(race ? latest() : undefined);
     const at = !race ? 0 : now.u;
     set($('now'), at < 1 ? Race.mmss(at * wall) : Race.mmss(wall));
@@ -295,6 +353,7 @@
 
   function show(which) {
     closeNote();
+    texts.close();
     if (!$('card').hidden && view !== which) showCard(false);
     view = which;
     const field = view === 'field';
@@ -343,6 +402,7 @@
   // Takes the set shown so far off the screen, before the next one has come.
   function leaveSet() {
     if (view === 'field') show('race');
+    texts.close();
     focusLane(null);
     closeNote();
     index = race = null;
@@ -355,7 +415,7 @@
     for (const l of lanes) {
       l.choice.replaceChildren();
       l.row.name.textContent = '';
-      for (const e of [l.el, l.open]) e.removeAttribute('aria-label');
+      for (const e of [l.el, l.open, l.wrote]) e.removeAttribute('aria-label');
     }
     $('about').textContent = $('which').textContent = '';
     caption();
@@ -402,7 +462,7 @@
 
   // The card is read before a race, not over it: opening it pauses the race, and playing closes it.
   function showCard(on) {
-    if (on) { closeNote(); app.pause(); }
+    if (on) { closeNote(); texts.close(); app.pause(); }
     $('card').hidden = !on;
     $('about-world').setAttribute('aria-expanded', String(on));
   }
@@ -410,6 +470,7 @@
   async function start(kind, budget, steps, task, plays) {
     if (!index) return;                     // its set is still on its way
     const turn = ++asked;
+    texts.close();
     if (view === 'field') { show('race'); scrollTo(0, 0); }
     const first = index.races[`${kind}|${budget}|${steps}`]?.[0] ?? 0;
     Object.assign(now, { kind, budget, steps: Number(steps), task: task ?? first, u: 0 });
@@ -500,6 +561,7 @@
     // Shows all runs of the open race's kind and budget: its lanes shrink into their three lights.
     field() {
       if (view === 'field' || !index) return;
+      texts.close();
       focusLane(null);
       left = { playing: now.playing, scroll: scrollY };
       app.pause();
@@ -521,11 +583,12 @@
     },
     speed(x) { now.speed = Number(x) || 1; $('speed').value = String(now.speed); },
     // `field` is null in the race; while it shows, the rest still tells of the race it was opened from.
-    // `lanes` is empty while a race loads. `drawn` is what Race.drawLane last put on the lane's canvas.
+    // `wrote` is null while the panel is closed. `lanes` is empty while a race loads. `drawn` is what Race.drawLane last put on the lane's canvas.
     state() {
       const { set: id, kind, budget, steps, task, u, playing } = now;
       return {
         view, set: id, kind, budget, steps, task, u, playing, field: view === 'field' ? all.state() : null,
+        wrote: texts.state(),
         captions: captions.map((c) => ({ ...c, u: c.t / wall })),
         lanes: race ? lanes.map((l) => {
           const s = stateOf(l);
@@ -690,11 +753,11 @@
     document.addEventListener('keydown', (e) => {
       if (view === 'field' || e.altKey || e.ctrlKey || e.metaKey) return;
       const on = e.target.closest?.('button, select');
-      if (e.key === 'Escape') { focusLane(null); return; }
+      if (e.key === 'Escape') { if (!texts.close(true)) focusLane(null); return; }
       if (e.key === ' ' && !on) {
         e.preventDefault();
         if (!e.repeat) app[now.playing ? 'pause' : 'play']();
-      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && on?.tagName !== 'SELECT') {
+      } else if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && on?.tagName !== 'SELECT' && !e.target.closest?.('pre')) {       // there they move a long line
         e.preventDefault();
         app.seek(now.u + (e.key === 'ArrowRight' ? NUDGE : -NUDGE));
       }
@@ -702,8 +765,10 @@
     calm.addEventListener('change', () => { if (calm.matches) app.pause(); });
     phone.addEventListener('change', () => {
       closeNote();
+      texts.close();
       focusLane(null);
       placeKey();
+      lanes.forEach(placeWrote);
       lanes.forEach((l) => { l.open.disabled = !phone.matches; });      // only the phone has a full screen for a lane
     });
     document.fonts?.ready.then(() => { draw(); cue($('card')); });
@@ -712,6 +777,7 @@
   Race.load('sets').then((value) => {
     sets = value;
     all = Race.fieldView({ names: (id) => NAMES[id] ?? id, teams: colours, outcomes: RESULT, calm, phone, honest: $('card-note').textContent, watch, back: () => app.back() });
+    texts = Race.texts.panel({ look: readable, enter: enterTexts, phone });
     wire();
     return app.set(sets[0].id);
   }).catch((e) => {

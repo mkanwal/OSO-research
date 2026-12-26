@@ -9,11 +9,11 @@ var Race = globalThis.Race || (globalThis.Race = {});
   Race.get = (key) => data.get(key);
 
   // "sets" -> data/sets.js; "practice|index" -> data/practice/index.js;
-  // "practice|loose|0.50|13" -> data/practice/race-loose-0.50-13.js
+  // "practice|loose|0.50|13" -> data/practice/race-loose-0.50-13.js; "lean|texts|loose|0.50|3" -> data/lean/texts-loose-0.50-3.js
   const file = (key) => {
     const [set, ...rest] = key.split('|');
     if (!rest.length) return `data/${set}.js`;
-    return `data/${set}/${rest.length > 1 ? `race-${rest.join('-')}` : rest[0]}.js`;
+    return `data/${set}/${rest.length === 3 ? 'race-' : ''}${rest.join('-')}.js`;
   };
 
   // A script tag, not fetch, so that the page also works from a local file.

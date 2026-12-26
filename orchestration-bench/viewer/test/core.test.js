@@ -26,13 +26,15 @@ test('load adds the data file once and then answers from the cache', async () =>
     'data/sets.js': () => Race.put('sets', [{ id: 'x' }]),
     'data/x/index.js': () => Race.put('x|index', { name: 'x' }),
     'data/x/race-loose-0.50-13.js': () => Race.put('x|loose|0.50|13', { tasks: {} }),
+    'data/x/texts-loose-0.50-13.js': () => Race.put('x|texts|loose|0.50|13', { a1: 'def f' }),
   });
   assert.deepEqual(await Race.load('sets'), [{ id: 'x' }]);
   const [a, b] = await Promise.all([Race.load('x|index'), Race.load('x|index')]);
   assert.equal(a, b);
   assert.deepEqual(await Race.load('x|index'), { name: 'x' });
   assert.deepEqual(await Race.load('x|loose|0.50|13'), { tasks: {} });
-  assert.deepEqual(added, ['data/sets.js', 'data/x/index.js', 'data/x/race-loose-0.50-13.js']);
+  assert.deepEqual(await Race.load('x|texts|loose|0.50|13'), { a1: 'def f' });
+  assert.deepEqual(added, ['data/sets.js', 'data/x/index.js', 'data/x/race-loose-0.50-13.js', 'data/x/texts-loose-0.50-13.js']);
 });
 
 test('a data file that does not load rejects, and is tried again next time', async () => {
