@@ -2473,6 +2473,22 @@ async function stepsInSight(browser) {
         check(`${set}, lane ${i + 1}: a tap on each step in sight (${spots.length}) shows its text`, spots.length >= 9 && off.length === 0, off.slice(0, 3));
         const hidden = await page.evaluate((n) => [...document.querySelectorAll('.lane')[n].querySelectorAll('button, select')].filter((e) => e.checkVisibility() && !e.closest('[inert]') && e.tabIndex >= 0 && e.getBoundingClientRect().bottom > document.querySelector('#wrote').getBoundingClientRect().top + 1).map((e) => e.className), i);
         check(`${set}, lane ${i + 1}: nothing under the panel can have the keyboard`, hidden.length === 0, hidden);
+        // Nor does the panel's edge, or that of the strip over it, cut a control of the lane or the ring around it.
+        await page.keyboard.press('Tab');                 // from here on the ring shows
+        const cut = await page.evaluate((n) => {
+          const strip = document.querySelector('#lanes').getBoundingClientRect(), on = document.activeElement;
+          const off = [...document.querySelectorAll('.lane')[n].querySelectorAll('header > *, footer > *')].filter((e) => {
+            if (!e.checkVisibility({ visibilityProperty: true })) return false;
+            const b = e.getBoundingClientRect(), whole = b.top >= strip.top - 1 && b.bottom <= strip.bottom + 1;
+            if (!e.matches('button, select')) return !whole;
+            e.focus({ preventScroll: true });
+            const css = getComputedStyle(e), out = parseFloat(css.outlineOffset) + parseFloat(css.outlineWidth);
+            return !whole || css.outlineStyle === 'none' || b.top - out < strip.top - 0.5 || b.bottom + out > strip.bottom + 0.5;
+          }).map((e) => e.className);
+          on.focus({ preventScroll: true });
+          return off;
+        }, i);
+        check(`${set}, lane ${i + 1}: no control of the lane, nor the ring around it, is cut at the edge of the panel`, cut.length === 0, cut);
         await page.click('#wrote-close');
       }
     }
@@ -2677,8 +2693,8 @@ async function chosen(browser) {
       const s = Race.app.state(), lane = document.querySelectorAll('.lane')[n], e = lane.querySelector('.stage'), b = e.getBoundingClientRect(), edge = parseFloat(getComputedStyle(e.nextElementSibling).paddingLeft);
       const { nodes } = Race.get(`${s.set}|${s.kind}|${s.budget}|${s.steps}`).tasks[s.task], kind = theIndex().setups.find((x) => x.id === s.lanes[n].setup).kind, { copies } = Race.laneLayout(kind, nodes, b.width - 2 * edge, b.height);
       const { scope, step } = s.wrote, c = copies[scope], p = c.points[step], head = lane.querySelector('header'), h = head.getBoundingClientRect();
-      const frame = c.frame ?? { y: p.y - 12, h: 24 };
-      return { x: edge + p.x, y: p.y + b.top - lane.querySelector('canvas').getBoundingClientRect().top, r: c.r + 9.5, top: b.top + Math.max(0, frame.y), bottom: b.top + frame.y + frame.h, under: head.inert ? document.querySelector('#top').getBoundingClientRect().bottom : h.bottom, over: document.querySelector('#wrote').getBoundingClientRect().top,
+      const frame = c.frame ?? { y: p.y - 12, h: 24 }, ring = c.r + 10.2;
+      return { x: edge + p.x, y: p.y + b.top - lane.querySelector('canvas').getBoundingClientRect().top, r: c.r + 9.5, top: b.top + Math.max(0, frame.y), bottom: b.top + frame.y + frame.h, ring: [b.top + p.y - ring, b.top + p.y + ring], under: head.inert ? document.querySelector('#top').getBoundingClientRect().bottom : h.bottom, over: document.querySelector('#wrote').getBoundingClientRect().top,
         spots: c.points.map((q) => [b.left + edge + q.x, b.top + q.y]) };
     }, i);
     for (const [set, task] of [['code', 2], ['lean-given', 0]]) {
@@ -2691,7 +2707,8 @@ async function chosen(browser) {
           const s = await seen(), own = s.wrote && JSON.stringify([s.wrote.scope, s.wrote.step]), at = await place(i), drawn = await white(i, at.x, at.y, at.r);
           ways.push(way);
           if (!s.wrote || s.rings.some((x, n) => (n === i ? JSON.stringify(x) !== own : x !== null)) || drawn < 22) off.push([way, s, drawn]);
-          if (phone && (at.top < at.under - 1 || at.bottom > at.over + 1)) off.push([`${way}: the map is not in sight`, s.wrote, at]);
+          if (phone && (at.ring[0] < at.under - 1 || at.ring[1] > at.over + 1)) off.push([`${way}: the ring is cut`, s.wrote, at]);
+          if (phone && (at.top < at.under - 6 || at.bottom > at.over + 6)) off.push([`${way}: the map is not in sight`, s.wrote, at]);      // but for what the ring needs beyond it
           return at;
         };
         await page.locator('.lane .wrote').nth(i).click();

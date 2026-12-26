@@ -331,6 +331,8 @@ p:not(.warned) > .sign { display: none; }
   .reading-text #lanes { height: var(--room, 0); overflow: hidden; }      /* the strip over the panel: app.js brings the map read into it */
   .lane.read header { position: sticky; top: 0; z-index: 2; background: var(--bg); pointer-events: auto; }
   .lane.read.nameless header { position: relative; }
+  .lane.read .stage { margin-top: 8px; }        /* the ring around a step of the top row is clear of the name */
+  .lane.read header > :focus-visible { outline-offset: -2px; }       /* whole at the edge of the strip */
   .lane.read footer[inert] { visibility: hidden; }     /* cut by the panel's edge otherwise */
   .reading-text #transport { position: fixed; inset: auto 0 0; z-index: 4; height: 56px; }
   #wrote { position: fixed; inset: auto 0 56px; z-index: 2; height: calc(100dvh - 56px - var(--top, 0px)); border-top: 1px solid var(--dim); }

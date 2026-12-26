@@ -162,8 +162,10 @@
     let { y: from, h } = copy.frame ?? { y: 0, h: lane.h };
     if (h > high) [from, h] = [copy.points[at.step].y - high / 2, high];           // not all of it: the step in the middle
     strip.scrollTop = Race.clamp(strip.scrollTop, Math.ceil(top + from + h - high), Math.floor(top + from));
+    const ring = top + copy.points[at.step].y, reach = copy.r + 11;                  // the ring around the step is never cut
+    strip.scrollTop = Race.clamp(strip.scrollTop, Math.ceil(ring + reach - high), Math.floor(ring - reach));
     const end = strip.getBoundingClientRect().top + room;
-    for (const e of lane.el.children) if (e !== lane.stage) e.inert = e === head ? !named : e.getBoundingClientRect().bottom > end + 1;
+    for (const e of lane.el.children) if (e !== lane.stage) e.inert = e === head ? !named : e.getBoundingClientRect().bottom > end + 0.5;
   }
 
   function dropLanes() {
