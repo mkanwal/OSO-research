@@ -2,7 +2,7 @@
 
 **Owner:** UI/UX Engineer (reports to the Implementation Lead). How the Designer's look (`specs/style.md`) is applied to screens: on-screen wording, interaction and accessibility (WCAG 2.2 AA). Mockups go to the client as decision cards before significant builds.
 
-## The race front end (`viewer/`), stages 1 and 2
+## The race front end (`viewer/`), stages 1 to 3
 
 Built 2026-12-25 from `specs/race-front-end.md`, in the Night circuit look of `specs/style.md`. Pictures: `docs/race/`. Two views: **The race** (one task, three setups) and **All runs** (every run of one kind and budget). Stage 2, the same day, added six practice worlds to the same page: see "The worlds". Stage 3 added four sets of runs on real tasks: see "Runs on real tasks".
 
@@ -74,7 +74,7 @@ Four more sets, of runs on real tasks with real checkers, carry the texts of the
 - **`data/<id>/texts-<kind>-<budget>-<steps>.js`** calls `Race.put('<id>|texts|<kind>|<budget>|<steps>', {key: text, …})`, for example `lean|texts|loose|0.15|4` with `"1877ccc71ff8": "theorem uv : ∀ n, T.u4 n = T.v4 n := by\n  intro n; …"`. It holds the texts its race file names and no others. A key is the first 12 hex digits of the text's sha256, the name of its file in the run's `texts/`; the export fails if two texts of one file share a key.
 - **What "stands" means.** The last text for the step in a `check` or `propose` event of that try. The state of the step comes from the checks; in these runs no `propose` names a text that the step's last check did not, so the text shown and the state shown belong together. A text that a check turned down stands until the log names another. A text that comes back is listed again. Two entries may have the same `t` (a visible check, then the final one): the last holds. Not counted: a final check of a worker's own answer, and what the root of the tries held before it chose.
 - **When a step is right (state 1).** The checkers of code never say before the final check which pieces are the right ones (`matched` is empty), nor does Lean's with the steps hidden, except for the last step. Taken as stage 1 does, right pieces would have been called wrong 14,982 times in checks an agent can see. In these sets a piece that such a check calls `ok` is therefore right if its text is the task's own answer, which is what the toy checker's `matched` means. At the final check a step is right only if that check matches it, and it matches a piece only if all that it builds on is right too. So the number of right steps is the scoring's own at the end, and can fall there (in `code` 74 of 240 runs, `code-given` 38, `lean-given` 12, `lean` none).
-- **When a step is right by itself (state 5).** A piece in the final check of an answer handed in, or of a try's, that is the task's own answer and that the check does not match. Something it builds on, directly or further down, is then wrong or was never handed in. It is not a right step and is counted nowhere as one, but it is not wrong either, so it gets a mark of its own and no cross. A made wrong version still gets state 2 or 3. The cross comes only if the step looked right until then; a step that a visible check had already turned down keeps the dim ring. It is on 334 steps of 142 runs: `code` 247 in 92, `code-given` 70 in 38, `lean-given` 17 in 12, `lean` none. (The number 4 is the page's own, for a step that broke at the final check; the data never holds it.) The index of each of the four sets has `rests`: whether any of its runs has such a step, worked out from the logs. The key has its line only where `rests` is true. The other sets have neither.
+- **When a step is right by itself (state 5).** A piece in the final check of an answer handed in, or of a try's, that is the task's own answer and that the check does not match. Something it builds on, directly or further down, is then wrong or was never handed in. It is not a right step and is counted nowhere as one, but it is not wrong either, so it gets a mark of its own and no cross. A made wrong version still gets state 2 or 3. The cross comes only if the step looked right until then; a step that a visible check had already turned down keeps the dim ring. It is on 334 steps of 142 runs: `code` 247 in 92, `code-given` 70 in 38, `lean-given` 17 in 12, `lean` none. (The number 4 is the page's own, for a step that broke at the final check; the data never holds it.) The index of each of the four sets has `rests`: whether any of its runs has such a step, worked out from the logs. The key has its line only where `rests` is true. The other sets have neither. Only a try whose answer had a final check can have the state: a try that was neither handed in nor judged at the end keeps the states of its last visible checks, so there 23 pieces (21 in `code`, 2 in `code-given`) show as right although something they build on is wrong or missing. The lane's own count at the end is the scoring's all the same.
 - **Steps given.** A check names its step, so a call is drawn on the steps of all checks between it and the same agent's next call, also where the text did not change. A call cut short by the money, with no check after it, names no step. The `ok` of a visible `k` event there may be of one step, not of the whole answer.
 - `marks` is false in `code` (its checks call every piece `ok` and tell only whether the whole passes) and true in the other three.
 - A set without texts has no such fields and no such files.
@@ -192,37 +192,61 @@ Script time per frame at 40 steps in Slips add up, which has the largest 40 step
 
 ### Number check
 
-Two scripts, both of 2026-12-25, compare what the built page shows with the run folders, a set of the page for each folder. Neither takes an expected value from the page's code, the exporter or the page's data files. Both take one folder or several and give a result for each; a folder that cannot be read counts as a mismatch, and the others are still checked.
+Three scripts compare what the built page shows with the run folders, a set of the page for each folder. What they share is `viewer/test/folder.js`. None takes an expected value from the page's code, the exporter or the page's data files. Each takes one folder or several and gives a result for each; a folder that cannot be read counts as a mismatch, and the others are still checked. The exit code is 1 on any mismatch. The task of a run is read from `tasks/`, and only if its hash is the one in the run's log; a text only if its hash is its name.
 
-| Set | Ends of races and all runs, `numbers.js` | During a race, `mid.js` |
-|---|---|---|
-| `Practice run`, 1,840 runs | 30,416 | 122,093 |
-| `Plain`, 240 runs | 3,485 | 6,283 |
-| `Long conversations tire`, 320 runs | 5,803 | 12,523 |
-| `Agents get stuck`, 240 runs | 3,630 | 6,277 |
-| `Shared blind spots`, 240 runs | 3,262 | 11,763 |
-| `Hard to choose`, 240 runs | 3,348 | 11,057 |
-| `Slips add up`, 240 runs | 3,357 | 8,720 |
-| **All seven: values compared, mismatches** | **53,301, 0** | **178,716, 0** |
+| Set | Ends of races and all runs, `numbers.js` | During a race, `mid.js` | The panel `What it wrote`, `texts.js` |
+|---|---|---|---|
+| `Practice run`, 1,840 runs | 33,346 | 152,159 | no texts |
+| `Coding tasks`, 240 runs | 4,104 | 15,651 | 121,164 |
+| `Coding tasks, steps given`, 240 runs | 4,108 | 15,678 | 123,358 |
+| `Lean proofs`, 240 runs | 4,105 | 15,627 | 123,310 |
+| `Lean proofs, steps given`, 240 runs | 4,117 | 15,646 | 123,078 |
+| `Plain`, 240 runs | 3,765 | 7,835 | no texts |
+| `Long conversations tire`, 320 runs | 6,302 | 15,625 | no texts |
+| `Agents get stuck`, 240 runs | 3,910 | 7,837 | no texts |
+| `Shared blind spots`, 240 runs | 3,542 | 14,675 | no texts |
+| `Hard to choose`, 240 runs | 3,628 | 13,765 | no texts |
+| `Slips add up`, 240 runs | 3,637 | 10,855 | no texts |
+| **All: values compared, mismatches** | **74,564, 0** | **285,353, 0** | **490,910, 0** |
 
-`numbers.js` takes about 3 minutes for `Practice run` and half a minute for a world. `mid.js` takes about 2 minutes for all seven.
+The commands, from this folder, for a page built into `build/viewer` with all eleven sets. Sets can be run as separate commands at the same time.
+
+| Command | Measured time |
+|---|---|
+| `node viewer/test/numbers.js build/viewer runs/practice-toy` | 192 s |
+| `node viewer/test/numbers.js build/viewer runs/world-*` | 189 s |
+| `node viewer/test/numbers.js build/viewer runs/practice-code runs/practice-code-given runs/practice-lean runs/practice-lean-given` | 95 s |
+| `node viewer/test/mid.js build/viewer runs/practice-toy` | 72 s |
+| `node viewer/test/mid.js build/viewer runs/world-*` | 48 s |
+| `node viewer/test/mid.js build/viewer runs/practice-code runs/practice-code-given runs/practice-lean runs/practice-lean-given` | 46 s |
+| `node viewer/test/texts.js build/viewer runs/practice-code runs/practice-code-given` | 155 s |
+| `node viewer/test/texts.js build/viewer runs/practice-lean runs/practice-lean-given` | 152 s |
+| `node viewer/test/browser.js build/viewer` (not a number check) | 17 min |
+
+Measured on 2026-12-26 on four processors, each group of one script at the same time, `browser.js` by itself. `texts.js` without folders takes the four sets on real tasks.
 
 #### Ends of races and all runs
 
-The script works out every expected value itself from `results.jsonl`, `scores.json`, `report.md` and, for the count of each try, the run's own log; what is said of a world, from `configs/practice-worlds.json`, `configs/world-notes.json` and the templates above, written out again in the script. It uses the built page by its controls, and reads the screen. In all runs it knows a row by the name on it, not by its place, so a row with the wrong name is a mismatch.
+The script works out every expected value itself from `results.jsonl`, `scores.json`, `report.md` and, for the count of each try, the run's own log; what is said of a world, from `configs/practice-worlds.json`, `configs/world-notes.json` and the templates above, written out again in the script; what is said of runs on real tasks, from `configs/set-notes.json`, with the steps, budgets and numbers of runs counted from the run folder by the script. It uses the built page by its controls, and reads the screen. In all runs it knows a row by the name on it, not by its place, so a row with the wrong name is a mismatch.
 
 One thing comes from the page's own state: where the lights of all runs lie, and how many there are. The script clicks every one, reads which run it is, and requires that every run of `results.jsonl` is met exactly once, which backs the count up.
 
 Compared, in every set:
 - Every run at the end of a race, on the big screen: steps right, outcome sentence, outcome, dollars and time in the list, dollars left, and the screen reader text. Those that the race's own buttons do not reach are opened through their light in all runs. On the phone, one task for each kind, budget and level: steps, outcome sentence, screen reader text.
-- The caption of how a lane ended, in every race above, on both screens: time and dollars of a finished run, steps right and step count of a run out of money, and for a wrong answer that the caption says so (it has no number). Some lane ends have no caption, because the page keeps captions apart (193 in `Practice run`, 83 in the worlds); every race showed at least one.
-- Three separate tries: the final count of each try. The page gives it as a number only in the text for a screen reader; on the map it is the number of lit steps. The expected count is the pieces of the try's last proposal that the log's `result` lines match with a step.
+- The caption of how a lane ended, in every race above, on both screens: time and dollars of a finished run, steps right and step count of a run out of money, and for a wrong answer that the caption says so (it has no number). Some lane ends have no caption, because the page keeps captions apart (193 in `Practice run`, 83 in the worlds, 62 in the sets on real tasks); every race showed at least one.
+- Three separate tries: the final count of each try. The page gives it as a number only in the text for a screen reader; on the map it is the number of lit steps. The expected count is the pieces of the try's last proposal that the log's `result` lines match with a step. In runs on real tasks such a line does not say it of a try (a piece is matched only with all it builds on, so one that is right in one try can be unmatched in another), and there it is what the final check of the try's answer matched, or for a try without one the pieces its last check called `ok` that are the task's own answer.
+- What each lane says to a screen reader of steps that look right but are wrong, that broke at the final check and that are right by themselves: how many, for each try, from the log.
 - Every light: each run has exactly one, and its sentence gives the right outcome, dollars, time and share finished.
 - Every kind and budget in all runs, on both screens: runs, finished, wrong answers and out of money for each setup and level, the score texts, the line of the checker's pick, the verdict texts, the scoring's notes on setups (beside the verdicts and in the table), the headings of the scores and of the verdicts, and the sentence on "not resolved", which must also be in `report.md`.
 - The kind and money chosen, in the race and in all runs, exactly as shown, capitals included.
+- In all runs, for every kind and budget: whether the tasks are sound, against `scores.json` and against the line of that cell in `report.md`, and on the phone its second place beside the choices; the sentence on diagnosis over the scores, or that there is none; `The scoring gives no verdict here.`, or that it is not there; both sentences under the lights, with the runs counted from `results.jsonl`; what a screen reader says of the lights after their name, whole, as the browser works it out.
+- The heading of all runs, the names in the chooser and their order, the name of the set shown and the badge.
+- In the key, that the line of the half disc is there exactly where a run of the set ends with such a step.
+
+Of runs on real tasks, on both screens: the card, every text in order as it opens and with more, in the race and in all runs, then all the text it shows, buttons included, as of a world's card.
 
 And of the worlds, on both screens:
-- The names in the chooser and their order, the name of the set shown, the badge, and that `Practice run` has no card and no block.
+- That `Practice run` has no card and no block.
 - The card: every text, in order, as it opens and with more, in the race and in all runs. Then all the text the card shows, its buttons' words included, whatever it stands in, so that there is no other text on it. Only the words `More below` at its end may be there or not.
 - The block `What we set up` and the caption of the table: every sentence, what also follows from our settings with its heading (from `configs/world-notes.json`, or that there is none), the scores or the counts under a planted sentence, and `The scoring makes no comparison of these two.` exactly where `scores.json` holds no contrast of the two.
 - That each folder's `world.json` agrees with the config on name, pattern, note and money.
@@ -231,33 +255,51 @@ Two faults were the script's, not the page's. Its very first run reported 78 mis
 
 #### During a race
 
-`mid.js` opens every task that the three main setups all ran, for every kind, budget and level, then again with the set's fourth setup in the second lane where it ran the task: 2,575 of the 3,360 runs. (In stage 1 it opened the first three tasks of each, 384 runs.) It moves the timeline to 12 moments of each race and reads the big screen.
+`mid.js` opens every task that the three main setups all ran, for every kind, budget and level, then again with the set's fourth setup in the second lane where it ran the task: 2,575 of the 3,360 runs of the seven older sets, and all 960 on real tasks. (In stage 1 it opened the first three tasks of each, 384 runs.) It moves the timeline to 12 moments of each race and reads the big screen.
 
 Compared:
 - the kind and money chosen, exactly as shown
-- steps right: the pieces that, when last checked before that moment, were `ok` and matched the step; of the three tries, the best one's
+- steps right: the pieces that, when last checked before that moment, were `ok` and matched the step, or in runs on real tasks were `ok` and the task's own answer; of the three tries, the best one's
+- what each lane says to a screen reader of its steps: the count of each try, and how many look right but are wrong, broke at the final check, or are right by themselves, each worked out from the log
+- that the end of a lane is the last caption told of it, also where its answer passed the checks and was handed in at the same moment
 - dollars spent and dollars left: the cost of every call in the log up to that moment, that of a call under way spread evenly over it, as the page does
 - the clock and the time beside the dollars
-- the number in `{n} workers were on different steps at once` and the time in front of that caption, against the first moment at which workers' calls on different steps overlap in the log. In 203 more lanes workers overlapped and the page has no such caption, because it keeps captions apart.
+- the number in `{n} workers were on different steps at once` and the time in front of that caption, against the first moment at which workers' calls on different steps overlap in the log. In 234 more lanes workers overlapped and the page has no such caption, because it keeps captions apart.
 - the caption that a wrong answer passed the checks an agent can see: its words and the time in front of it, against the first check in the log that such an answer passed. Where no check of the set's logs ever marks a single step, only a check of the whole answer counts
 
 The page's data holds times to 0.01 s and dollars to 6 places. So a moment is moved to the nearest place on the timeline that is at least 0.02 s from every call, check and full second, and an amount within $0.00005 of half a cent may be rounded either way.
 
-#### What neither script checks
+#### The panel `What it wrote`
 
-- the state of single steps during a race (only how many are right), and where the agents are
-- during a race: the runs of tasks that not all three main setups ran, the phone, each try's own count, and the fuses of single tries
+`texts.js` opens the panel by the lane's button in every race of the four sets on real tasks, in every lane, and goes through every try and step. It reads each at five moments (the start, three spread through, the end) and once more for every text that stood for the step in between, while it stood. So every text that the logs name for a step, at every place it stood, is read from the screen. On the phone it does the same for the first race of each kind, budget and level. A text that stood too briefly for any place on the timeline would be listed; there is none.
+
+The text expected is the file `texts/<sha256>` named by the last `check` or `propose` event of that try at or before the moment. Compared at each reading:
+- the text, to the last character, and that what is on the screen is that text
+- the step, the try chosen, the version (how many texts have stood so far), the state in words, or `Nothing handed in for this step yet.`
+- the fixed sentence on who wrote the texts, and the text under `What this agent was first asked`, against the prompt of the run's first call
+- all the text of the panel, in order, so that nothing else can stand in it
+
+And once for each lane: the spoken names of its button and of the panel, that the panel closes, and that the steps called right at the end are as many as `steps_standing` in `results.jsonl` (of the tries, in those that ended with the answer handed in).
+
+The state is worked out in `folder.js` from the checks in the log by the rules under "Texts", written out again there and not taken from the exporter. The rules themselves are our reading of the log: that a piece which a visible check calls `ok` is right if it is the task's own answer is not something the log says.
+
+#### What no script checks
+
+- the state of single steps in the sets without texts: only how many of each try are in each state, and never which. In the four sets on real tasks each step's state is compared, in the words of the panel
+- the marks as drawn on the maps and in the panel, for all sets, and where the agents are
+- a tap on a step of the map, and the step and try on which the panel opens (`viewer/test/browser.js` and the unit tests do)
+- during a race: the runs of tasks that not all three main setups ran, the phone (but for the panel), and the fuses of single tries
+- in the sets without texts, a step that a visible check turned down and that still has the dim ring: no lane says it in words
 - the captions of the other moments before a lane's end (the plan, a caught answer) and the time in front of them, and what a caption says of the pick of the tries
-- the marks for the try handed in and the checker's pick
+- the marks for the try handed in and the checker's pick, and the same in a lane's words for a screen reader, with `out of money` of a try and the warning of too little money
 - where lines, bars and lights are drawn (only the numbers in words)
-- whether the tasks are sound, and the sentence on diagnosis over the scores (`viewer/test/browser.js` compares the first with `scores.json` and `report.md`, in every set)
-- fixed words with no number in them: the badge's note, the key, the notes under the lights, `The scoring gives no verdict here.`, `slide sideways for more`
-- text that should not be there, anywhere but on a world's card, in the block `What we set up` and in the caption of the table: a sentence added elsewhere would not be reported
+- fixed words with no number in them: the badge's note, the key (but for whether it has the half disc), `Agents are not shown these steps.`, `slide sideways for more`
+- text that should not be there, anywhere but on a card, in the block `What we set up`, in the caption of the table and in the panel: a sentence added elsewhere would not be reported
 - on the card, words that are not text of the page: those drawn by its style sheet, and names given only to a screen reader
-- whether the sentences of `configs/world-notes.json` are true of the settings: only that the page shows them unchanged
+- whether the sentences of `configs/world-notes.json` and `configs/set-notes.json` are true of the settings, the tasks and the checkers: only that the page shows them unchanged, and that the numbers filled in are those of the run folder
 - the recorded data itself: a mistake in `results.jsonl` or `scores.json` would show on the page unchanged
 
-The first four are covered by the exporter's and the page's own tests, not by an independent reading of the logs.
+The marks, the agents, the fuses and the captions are covered by the exporter's and the page's own tests, not by an independent reading of the logs.
 
 #### The checks themselves
 
@@ -289,6 +331,30 @@ Each script was tried on copies of the page with one thing wrong, and reported e
 
 The nine before the last four passed, or in the case of the folder ended the whole run, before a review of 2026-12-25; the scripts were then mended. Until then an added sentence on a card was not reported, though this record said it was.
 
+In stage 3, in the sets on real tasks:
+
+| Wrong on the copy | Script | Mismatches |
+|---|---|---|
+| One character of one text (Coding tasks) | `texts.js` | 8 |
+| The two texts of one step in each other's place (Coding tasks) | `texts.js` | 16 |
+| The first two of three texts of one step likewise (Lean proofs) | `texts.js` | 4 |
+| Another text as what one agent was first asked (Lean proofs) | `texts.js` | 128 |
+| `A model wrote this` for `No model wrote this` (Coding tasks) | `texts.js`, `numbers.js` | 26,644, 16 |
+| One step right by itself said to be right (Coding tasks) | `texts.js`, `numbers.js` | 6, 2 |
+| One right step said to look right but be wrong (Lean proofs) | `mid.js` | 21 |
+| A sentence added to the card (Coding tasks) | `numbers.js` | 48 |
+| A sentence of the card moved behind `More about these runs` (Coding tasks) | `numbers.js` | 28 |
+| Whether the tasks are sound, one cell with the line of another (Coding tasks) | `numbers.js` | 7 |
+| The sentence on diagnosis over the scores removed (Coding tasks, steps given) | `numbers.js` | 24 |
+| The steps right at the end of one run, one fewer (Coding tasks) | `numbers.js`, `mid.js` | 4, 8 |
+| The half disc left out of the key (Coding tasks) | `numbers.js` | 2 |
+| One run left out of the index (Coding tasks) | `numbers.js` | 17 |
+| The end of a lane told before the answer that passed at the same moment (Coding tasks) | `mid.js` | 2 |
+
+`mid.js` does not report the step right by itself said to be right: that lane is the last to end, and the last of the 12 moments is before the end of the race. `numbers.js` reads the end.
+
+One fault was the script's. When `numbers.js` was first run on these sets it reported 58 mismatches in `Coding tasks` and 4 with the steps given, all in the count of each try. It took a `result` line of the log as true of every try. In `best_of_3__0.50__code-tight-004-0003` the third try's own n01 is wrong, so its final check matches none of its four steps and the page says 0; the `result` lines, written for the first try's answer, match three of the same pieces.
+
 ### Known to be weak
 
 - Tested only in Chromium. Never tried with real touch or with a real screen reader.
@@ -310,4 +376,5 @@ The nine before the last four passed, or in the case of the folder ended the who
 - The plain world's recorded note covers Agents get stuck, Shared blind spots, Hard to choose and Slips add up, and is not shown there word for word, only in plain words.
 - An open panel may stay over the control that has the keyboard after a resize or a rotation, until the keyboard next moves.
 - The lights' spoken description has the fixed sentence, what was changed and whether the tasks are sound, not what also follows from our settings; a screen reader meets that in the block before the lights and in the table.
+- In the three tries the count of a try that no final check judged can be higher than the final check would have given (see "When a step is right by itself").
 - In Hard to choose a failed check of the whole answer is not shown as an event of its own; the card and the block say so in words.
