@@ -1728,12 +1728,29 @@ async function wrote(browser, size) {
     const t = s.u * Math.max(...s.lanes.map((l) => runs[l.setup]?.wall ?? 0)), so = runs[setup].texts[scope][step].filter(([when]) => when <= t);
     const show = (q) => { const e = document.querySelector(`#wrote-${q}`); return e.checkVisibility() ? e.textContent : null; };
     return { ...s.wrote, is: s.lanes.find((l) => l.setup === setup).steps[scope][step], count: so.length, due: so.length ? Race.get(`${s.set}|texts|${id}`)?.[so.at(-1)[1]] : null,
-      text: show('text'), version: show('version'), state: show('state'), none: show('none'), line: show('step'), asked: Race.get(`${s.set}|texts|${id}`)?.[runs[setup].asked], marks: theIndex().marks };
+      text: show('text'), version: show('version'), state: show('state'), none: show('none'), loading: show('loading'), failed: show('failed'), line: show('step'), asked: Race.get(`${s.set}|texts|${id}`)?.[runs[setup].asked], marks: theIndex().marks };
   });
   const SAYS = { 1: 'A step that is right', 3: 'Wrong, caught by a check', 4: 'Wrong, caught by the final check', 5: 'Right by itself, but a step it builds on is wrong or missing' };
-  const good = (h) => h.line.startsWith(`Step ${h.step + 1} of `) && (h.count === 0 ? h.none === 'Nothing handed in for this step yet.' && h.text === null && h.version === null && h.state === null
-    : h.none === null && h.due.length > 0 && h.text === h.due && h.version === `Version ${h.count} of ${h.count} so far`
+  const good = (h) => h.line.startsWith(`Step ${h.step + 1} of `) && h.loading === null && h.failed === null && (h.count === 0 ? h.none === 'Nothing handed in for this step yet.' && h.text === null && h.version === null && h.state === null
+    : h.none === null && h.due.length > 0 && h.text === h.due && h.version === `Version ${h.count}`
       && h.state === (SAYS[h.is] ?? (h.marks ? 'Passed the checks an agent sees, but wrong' : 'Wrong, but no check has marked it')));
+
+  // Goes on with Tab or Shift+Tab until the page ends; what it reached, and which of that something else lies over.
+  const walk = async (keys) => {
+    const stops = [], under = [];
+    for (let i = 0; i < 60; i++) {
+      await page.keyboard.press(keys);
+      const at = await page.evaluate(async () => {
+        await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+        const e = document.activeElement, b = e.getBoundingClientRect(), y = (Math.max(b.top, 0) + Math.min(b.bottom, innerHeight)) / 2;
+        return e === document.body ? null : { name: e.id || e.value || e.className, clear: e.contains(document.elementFromPoint((b.left + b.right) / 2, y)) };
+      });
+      if (!at) break;
+      stops.push(at.name);
+      if (!at.clear) under.push(at.name);
+    }
+    return { stops, under };
+  };
 
   await page.evaluate(() => Race.app.pause());
   check('the practice run has no button for texts', (await page.locator('.lane .wrote:visible').count()) === 0);
@@ -1836,24 +1853,60 @@ async function wrote(browser, size) {
     check('the next Escape leaves the full screen', (await page.locator('.lane.focus').count()) === 0);
   }
 
+  // On the phone the map stays in reach above the panel, and still opens the lane on the full screen: the panel closes for it.
+  if (phone) {
+    for (const [set, task] of [['code', 2], ['lean', 0]]) {
+      await race(set, 'loose', '0.50', 9, task);
+      await seek(1);
+      for (const i of [0, 1]) {
+        for (const way of ['a tap between the steps', 'Enter on the map']) {
+          await button(i).click();
+          if (way.startsWith('Enter')) {
+            await page.locator('.lane .open').nth(i).focus();
+            await page.keyboard.press('Enter');
+          } else {
+            const free = await page.evaluate(([n]) => {
+              const s = Race.app.state(), e = document.querySelectorAll('.lane')[n].querySelector('.stage'), b = e.getBoundingClientRect(), edge = parseFloat(getComputedStyle(e.nextElementSibling).paddingLeft);
+              const layout = Race.laneLayout(theIndex().setups.find((x) => x.id === s.lanes[n].setup).kind, Race.get(`${s.set}|${s.kind}|${s.budget}|${s.steps}`).tasks[s.task].nodes, b.width - 2 * edge, b.height);
+              for (let y = 4; y < b.height; y += 4) for (let x = 4; x < b.width - 2 * edge; x += 4) {
+                const at = [b.left + edge + x, b.top + y];
+                if (!Race.texts.hit(layout, x, y) && document.elementFromPoint(...at)?.closest('.open')) return at;
+              }
+              return null;
+            }, [i]);
+            await page.mouse.click(...free);
+          }
+          const what = `${set}, lane ${i + 1}, ${way} with the panel open`;
+          const s = await page.evaluate((n) => ({ wrote: Race.app.state().wrote, full: [...document.querySelectorAll('.lane')].findIndex((l) => l.classList.contains('focus')) === n, said: document.querySelectorAll('.lane .wrote')[n].ariaExpanded, on: document.activeElement.className }), i);
+          check(`${what}: the panel closes and the lane is on the full screen`, !(await panel.isVisible()) && s.wrote === null && s.full && s.said === 'false' && s.on === 'close', s);
+          await page.locator('.lane.focus .close').click();
+          const on = await walk('Tab');
+          await page.locator('.lane .open').nth(i).focus();
+          const off = await walk('Shift+Tab');
+          check(`${what}: once that closes, Tab reaches the rest of the page both ways, nothing covered`, on.under.length === 0 && off.under.length === 0 && on.stops.includes('another') && off.stops.includes('badge')
+            && (await page.locator('[inert], .lane.focus, .lane.read').count()) === 0, [on, off]);
+        }
+      }
+    }
+    await race('code', 'loose', '0.15', 4, 1);
+  }
+
   // By keyboard alone; the way goes on to the controls of the race, and nothing reached is covered.
   await seek(1);
   await button(0).focus();
   await page.keyboard.press('Enter');
-  const stops = [], under = [];
-  for (let i = 0; i < 40; i++) {
-    await page.keyboard.press('Tab');
-    const at = await page.evaluate(async () => {
-      await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
-      const e = document.activeElement, b = e.getBoundingClientRect(), y = (Math.max(b.top, 0) + Math.min(b.bottom, innerHeight)) / 2;
-      return e === document.body ? null : { name: e.id || e.value || e.className, clear: e.contains(document.elementFromPoint((b.left + b.right) / 2, y)) };
-    });
-    if (!at) break;
-    stops.push(at.name);
-    if (!at.clear) under.push(at.name);
-  }
+  const ring = await page.evaluate(() => {
+    const e = document.querySelector('#wrote-title'), s = getComputedStyle(e), of = (x) => { const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); };
+    return { shown: s.outlineStyle, gap: document.querySelector('#wrote-who').getBoundingClientRect().top - e.getBoundingClientRect().bottom - parseFloat(s.outlineOffset) - parseFloat(s.outlineWidth), name: of(document.querySelector('#wrote-who')).height > 0 };
+  });
+  check("the ring around the panel's heading stands clear of the setup's name", ring.shown === 'solid' && ring.gap >= 2 && ring.name, ring);
+  const { stops, under } = await walk('Tab');
   check('Tab goes through the panel and on to Play', stops.slice(0, 5).join(' ') === 'wrote-close wrote-earlier wrote-later wrote-text wrote-asked' && stops.includes('play') && stops.includes('timeline'), stops);
   check('nothing that Tab reaches is under the panel', under.length === 0, under);
+  await page.focus('#wrote-title');
+  const back = await walk('Shift+Tab');
+  check('Shift+Tab goes from the panel to its lane and on to the top bar', back.stops.includes('single') && back.stops.includes('badge'), back.stops);
+  check('nor is anything that Shift+Tab reaches', back.under.length === 0, back);
   await page.focus('#wrote-later');
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Enter');
@@ -1888,18 +1941,41 @@ async function wrote(browser, size) {
   // The texts file does not load.
   await race('lean', 'tight', '0.15', 4);
   await seek(1);
-  let blocked = true;
-  await page.route(/texts-tight-0\.15-4\.js/, (route) => (blocked ? route.abort() : route.continue()));
+  let blocked = true, answer = null;                                 // answer: lets the file that is waited for come, or fail
+  await page.route(/texts-tight-0\.15-4\.js/, async (route) => {
+    await new Promise((done) => { answer = done; });
+    await (blocked ? route.abort() : route.continue());
+  });
+  const loading = (x) => x.count > 0 && x.loading === 'Loading the text.' && x.version === `Version ${x.count}` && x.state !== null && x.text === null && x.none === null && x.failed === null && x.line === `Step ${x.step + 1} of 4`;
+  const nothing = (x) => x.count === 0 && good(x);
+  const about = page.locator('#wrote-asked');
   await button(0).click();
+  h = await here();
+  check('while the texts file is on its way the panel says so in the place of the text', loading(h) && !(await about.isVisible()), h);
+  await seek(0);
+  h = await here();
+  check('and where nothing is handed in yet, only that', nothing(h), h);
+  await seek(1);
+  answer();
   await page.locator('#wrote-failed').waitFor({ state: 'visible' });
+  h = await here();
+  check('a text whose file did not load: only that is said, with "Try again"', h.count > 0 && h.failed === 'The texts could not be loaded.Try again' && [h.loading, h.none, h.version, h.state, h.text].every((x) => x === null) && !(await about.isVisible()), h);
   check('a texts file that does not load is told in words', (await page.locator('#wrote-failed p').innerText()) === 'The texts could not be loaded.' && !(await page.locator('#wrote-text').isVisible()) && !(await page.locator('#problem').isVisible()));
   await seek(0);
+  h = await here();
+  check('a step with nothing handed in says only that, whether the file came or not', nothing(h), h);
   await page.click('#play');
   await page.waitForFunction(() => Race.app.state().u > 0.01);
-  check('and the race goes on', (await state(page)).playing && await page.locator('#wrote-failed').isVisible());
+  check('and the race goes on', (await state(page)).playing);
   await page.evaluate(() => { Race.app.pause(); Race.app.seek(1); });
   blocked = false;
+  answer = null;
   await page.click('#wrote-again');
+  h = await here();
+  check('"Try again" says that it is loading, also while the race stands still', loading(h), h);
+  while (!answer) await page.waitForTimeout(20);
+  answer();
+  await page.locator('#wrote-loading').waitFor({ state: 'hidden' });
   await page.locator('#wrote-failed').waitFor({ state: 'hidden' });
   h = await here();
   check('"Try again" brings them', good(h) && h.text.length > 0 && await focused('#wrote-title'), h);

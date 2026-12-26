@@ -174,18 +174,21 @@
     draw();
   }
 
+  // Shows a lane on the full screen, or with null none. It and the panel are never open together, as each says what of the
+  // page is out of reach: the panel closes first, and with no lane on the full screen there is nothing to put back.
   function focusLane(lane) {
     const was = lanes.find((l) => l.el.classList.contains('focus'));
-    if (lane && !phone.matches) return;
-    if (lane || was) closeNote();
+    if (lane ? !phone.matches : !was) return;
+    closeNote();
+    if (lane) texts.close();
     lanes.forEach((l) => { l.el.classList.toggle('focus', l === lane); l.el.inert = !!lane && l !== lane; });
     for (const id of ['top', 'side', 'reading', 'choose']) $(id).inert = !!lane;
     // the caption goes where the eyes are: between the full screen lane's map and its words
     if (lane) lane.el.insertBefore($('caption'), lane.stage.nextSibling);
-    else if (was) $('side').prepend($('caption'));
+    else $('side').prepend($('caption'));
     document.body.classList.toggle('focusing', !!lane);
     if (lane) lane.close.focus();
-    else if (was) was.open.focus({ preventScroll: true });
+    else was.open.focus({ preventScroll: true });
   }
 
   // ---- the race that is open

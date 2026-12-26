@@ -45,6 +45,11 @@
     return found;
   }
 
+  // What stands in the place of the text. That nothing was handed in is known without the file of the texts.
+  const stands = (version, loaded, failed) => (!version ? 'none' : loaded ? 'text' : failed ? 'failed' : 'loading');
+
+  const numbered = (version) => (version ? `Version ${version.count}` : '');
+
   // The panel is a region beside the race, not a dialog: the race goes on, and its controls stay in reach.
   // `page.look(lane)` -> what the lane shows now {name, team, timeline, state, t, marks, made, file}, or null without texts;
   // `page.enter(lane)` makes room for the panel and returns what undoes that.
@@ -73,6 +78,7 @@
 
     async function load(file) {
       broken = '';
+      show();
       try { await Race.load(file); } catch { broken = file; }
       show();
     }
@@ -88,7 +94,7 @@
         scope = tries > 1 ? firstTry(state) : 0;
         rewind();
       }
-      const steps = timeline.texts[scope].length, version = at(timeline.texts[scope][step], t), all = Race.get(file), failed = broken === file;
+      const steps = timeline.texts[scope].length, version = at(timeline.texts[scope][step], t), all = Race.get(file), shows = stands(version, !!all, broken === file);
       set($('who'), seen.name);
       $('who').style.color = seen.team;
       set($('made'), seen.made);
@@ -100,16 +106,17 @@
       set($('step'), `Step ${step + 1} of ${steps}`);
       $('earlier').setAttribute('aria-disabled', String(step === 0));
       $('later').setAttribute('aria-disabled', String(step === steps - 1));
-      part($('none'), !version);
-      part($('about'), !!version);
+      part($('none'), shows === 'none');
+      part($('about'), shows === 'text' || shows === 'loading');
       const is = state.steps[scope][step];
-      set($('version'), version ? `Version ${version.count} of ${version.count} so far` : '');
+      set($('version'), numbered(version));
       set($('state'), version ? Race.capital(words(is, seen.marks)) : '');
       if (version) sample(is, seen.team);
       set($('text'), (version && all?.[version.key]) ?? '');
-      part($('text'), !!version && !failed);
-      part($('failed'), failed);
-      part($('first'), timeline.asked !== null && !failed);
+      part($('text'), shows === 'text');
+      part($('loading'), shows === 'loading');
+      part($('failed'), shows === 'failed');
+      part($('first'), timeline.asked !== null && !!all);
       set($('prompt'), all?.[timeline.asked] ?? '');
     }
 
@@ -193,7 +200,7 @@
     return { open, close, show, state: () => (lane ? { setup: lane.setup, scope, step } : null), on: (which) => which === lane };
   }
 
-  Race.texts = { at, words, mark, current, firstTry, hit, panel };
+  Race.texts = { at, words, mark, current, firstTry, hit, stands, numbered, panel };
 })();
 
 if (typeof module !== 'undefined') module.exports = Race;

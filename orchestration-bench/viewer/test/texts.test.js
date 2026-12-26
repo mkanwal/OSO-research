@@ -23,6 +23,20 @@ test('of two versions with the same time the last holds', () => {
   assert.deepEqual(texts.at([[10, 'a'], [10, 'b']], 10), { key: 'b', count: 2 });
 });
 
+test("what stands in the text's place: nothing handed in needs no file, and a text without its file is on its way or failed", () => {
+  const some = { key: 'a', count: 1 };
+  for (const loaded of [false, true]) for (const failed of [false, true]) assert.equal(texts.stands(null, loaded, failed), 'none');
+  assert.equal(texts.stands(some, false, false), 'loading');
+  assert.equal(texts.stands(some, false, true), 'failed');
+  assert.equal(texts.stands(some, true, false), 'text');
+  assert.equal(texts.stands(some, true, true), 'text');         // it came after all
+});
+
+test('the version is said by its number alone', () => {
+  assert.equal(texts.numbered(null), '');
+  assert.equal(texts.numbered({ key: 'a', count: 3 }), 'Version 3');
+});
+
 const key = (name) => Race.marks.find((m) => m.name === name);
 
 test("each state is said in the key's words", () => {
